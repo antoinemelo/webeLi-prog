@@ -24,6 +24,42 @@ import { python as pythonStream } from "@codemirror/legacy-modes/mode/python";
 import { standardSQL as sqlStream } from "@codemirror/legacy-modes/mode/sql";
 export { Compartment } from "@codemirror/state";
 
+const embeddedModes={script:jsStream,style:cssStream};
+const embeddedEnd={script:/<\/script(?=[\s/>])/ig,style:/<\/style(?=[\s/>])/ig};
+const copyStreamState=(mode,state)=>mode.copyState?mode.copyState(state):
+  Object.fromEntries(Object.entries(state).map(([key,value])=>[key,Array.isArray(value)?value.slice():value]));
+
+const mixedHtmlStream={
+  startState:unit=>({markup:htmlStream.startState(unit),unit,embedded:null}),
+  copyState(state){
+    return {...state,markup:copyStreamState(htmlStream,state.markup),
+      inner:state.embedded?copyStreamState(embeddedModes[state.embedded],state.inner):null,line:null};
+  },
+  token(stream,state){
+    if(state.embedded){
+      if(stream.sol() || state.line!==stream.string){
+        state.line=stream.string;
+        const end=embeddedEnd[state.embedded];
+        end.lastIndex=stream.pos;
+        state.limit=end.exec(stream.string)?.index ?? stream.string.length;
+      }
+      if(stream.pos<state.limit){
+        const full=stream.string;
+        if(state.limit<full.length)stream.string=full.slice(0,state.limit);
+        try{return embeddedModes[state.embedded].token(stream,state.inner);}
+        finally{stream.string=full;}
+      }
+      state.embedded=null;state.inner=null;
+    }
+    const tag=state.markup.tagName?.toLowerCase();
+    const style=htmlStream.token(stream,state.markup);
+    if((tag==='script' || tag==='style') && stream.current()==='>' && state.markup.context?.tagName.toLowerCase()===tag){
+      state.embedded=tag;state.inner=embeddedModes[tag].startState(state.unit);state.line=null;
+    }
+    return style;
+  }
+};
+
 // Bound Markdown parsing to a line even when a document is a single long paragraph.
 const markdownStream = {
   startState: () => ({fence:""}),
@@ -45,5 +81,7 @@ const markdownStream = {
   }
 };
 export const largeLanguages = Object.fromEntries(Object.entries({
-  html:htmlStream, css:cssStream, javascript:jsStream, python:pythonStream, sql:sqlStream, markdown:markdownStream
+  html:mixedHtmlStream, css:cssStream, javascript:jsStream, python:pythonStream, sql:sqlStream, markdown:markdownStream
 }).map(([key,mode])=>[key,StreamLanguage.define(mode)]));
+
+export { workshopHighlighter, workshopWords } from "./palette.mjs";

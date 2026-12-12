@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Erreurs courantes · TEC</title>
+  <link rel="icon" href="../images/tec-domino.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/dist/bootstrap@5.3.8/bootstrap_min.css">
+  <link rel="stylesheet" href="../css/references.css">
+  <script defer src="../js/theme.js"></script>
+  <script defer src="../js/error-guide.js"></script>
+</head>
+<body>
+  <header class="guide-header"><a href="../../"><img src="../images/tec-logo.svg" width="100" height="32" alt="TEC"></a>
+    <a href="lexique.html" id="glossary-link">Lexique</a>
+    <select id="locale" class="form-select form-select-sm" aria-label="Langue">
+      <option value="fr">Français</option><option value="de">Deutsch</option><option value="en">English</option>
+    </select>
+  </header>
+  <main class="reference-guide">
+    <h1>Erreurs courantes</h1>
+    <div class="filters">
+      <label><span id="workshop-label">Atelier</span><select id="workshop" class="form-select"></select></label>
+      <label><span id="search-label">Rechercher une erreur</span><input id="search" type="search" class="form-control"></label>
+    </div>
+    <p id="count" role="status"></p>
+    <div id="results"></div>
+  </main>
+</body>
+</html>

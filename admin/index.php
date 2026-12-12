@@ -16,7 +16,6 @@ if (($_SERVER['HTTPS'] ?? '') !== 'on' || 'https://' . ($_SERVER['HTTP_HOST'] ??
 }
 $method = $_SERVER['REQUEST_METHOD'];
 if (isset($_GET['feed']) && in_array($method, ['GET', 'HEAD'], true)) {
-    $folder = $instance['state'] . '/distribution/';
     if ($_GET['feed'] === 'diagnostics') {
         $path = dirname(__DIR__) . '/assets/aide/diagnostics.json';
         if (!is_file($path)) { http_response_code(404); exit; }
@@ -49,17 +48,7 @@ if (isset($_GET['feed']) && in_array($method, ['GET', 'HEAD'], true)) {
         } catch (Throwable $error) { http_response_code(503); }
         exit;
     }
-    $revision = $_GET['revision'] ?? '';
-    if ($_GET['feed'] === 'release') {
-        $path = $folder . 'release.json';
-        header('Content-Type: application/json');
-    } elseif ($_GET['feed'] === 'package' && is_string($revision) && preg_match('/^[a-f0-9]{64}$/D', $revision)) {
-        $path = $folder . $revision . '.zip';
-        header('Content-Type: application/zip');
-    } else { http_response_code(404); exit; }
-    if (!is_file($path)) { http_response_code(404); exit; }
-    header('Content-Length: ' . filesize($path));
-    if ($method === 'GET') readfile($path);
+    http_response_code(404);
     exit;
 }
 if (($_GET['contact'] ?? '') === '1') {

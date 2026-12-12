@@ -11,11 +11,41 @@ Les cinq éditeurs de code utilisent CodeMirror 6 embarqué. L’état de chaque
 document inclut sa sélection et son historique. À partir de 1 501 lignes ou
 au-delà de 128 K caractères, la coloration utilise des analyseurs ligne par
 ligne. Les moteurs des ateliers travaillent sur le texte complet.
+Le retour à la ligne visuel conserve les numéros de ligne du fichier, les sélections et les positions de diagnostic.
 Le bundle se reconstruit dans `tools/editor` avec `npm ci` puis `node build.mjs`.
 
 Le lexique SQLite et les messages de diagnostic JSON dans `assets/aide/` ont
 des versions indépendantes. L’Admin local et la passerelle PHP de l’hébergement
 utilisent les mêmes validations et gardent la version antérieure de chaque base.
+
+### Édition et aide pédagogique
+
+Squamata regroupe les extensions CodeMirror dans un fichier distribué avec le
+logiciel. Son interpréteur web travaille dans un worker et envoie les sorties par
+paquets. Son analyse des erreurs distingue le type de l’exception, la ligne
+d’élève et le conseil de correction. TEC embarque ses extensions pour ses cinq
+langages, conserve son moteur Python et rend le conseil, la ligne et le message
+original accessibles séparément. [Éditeur de Squamata](https://github.com/nivivier/Squamata/tree/bc0411802b700da51021c1bf4c950e4251a89b27/interface_src),
+[diagnostics](https://github.com/nivivier/Squamata/blob/bc0411802b700da51021c1bf4c950e4251a89b27/squamata/erreurs.py),
+[exécution web](https://github.com/nivivier/Squamata/blob/bc0411802b700da51021c1bf4c950e4251a89b27/web/worker.js).
+
+PyTogether utilise un éditeur CodeMirror dans son interface React, des fichiers
+par projet et un moteur Python web. La synchronisation collaborative utilise
+Yjs et des services serveur. Dans TEC, chaque onglet conserve son document, son
+historique et son curseur dans le navigateur. Le HTML, le JavaScript embarqué,
+le Markdown, Python et SQL partagent les opérations de sélection et de retour à
+la ligne. Le serveur local distribue les mêmes fichiers que l’hébergement PHP.
+[Éditeur de PyTogether](https://github.com/SJRiz/PyTogether/blob/52021a40fdfffb61559f7fc9697ffbe13c7e88b8/frontend/reactapp/src/pages/PyIDE.jsx),
+[dépendances](https://github.com/SJRiz/PyTogether/blob/52021a40fdfffb61559f7fc9697ffbe13c7e88b8/frontend/reactapp/package.json).
+
+L’atelier Python examine la ligne source avant de proposer une insertion. Une
+suggestion de guillemet ou de parenthèse doit former une instruction valide.
+SQLite fournit le message d’origine lors de l’exécution. L’atelier HTML parcourt
+dans un worker l’arbre syntaxique et signale aussi les problèmes fréquents
+d’attribut, de structure et d’image. Le catalogue peut être consulté dans les
+ressources, dans les ateliers et depuis Admin. [Exceptions Python](https://docs.python.org/fr/3/tutorial/errors.html),
+[contraintes SQLite](https://www.sqlite.org/lang_createtable.html),
+[syntaxe HTML](https://html.spec.whatwg.org/multipage/syntax.html).
 
 ```text
 Navigateur

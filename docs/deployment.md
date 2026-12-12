@@ -73,11 +73,20 @@ le compteur trimestriel, par exemple `2026Q4.1` puis `2026Q4.2`. Le manifeste
 Le script crée la clé privée de signature au premier envoi dans
 `~/.config/informaticli/tec-signing/publisher.pem`. En conserver une copie privée
 pour la migration du poste de publication. Seule la clé publique entre dans Git.
-Après le push, déposer le paquet de `dist/` dans l’Admin central de webe.li.
-Le dépôt vérifie la signature et rend la version téléchargeable. Le bouton
-**Installer sur cette instance** applique ensuite la version au site central.
-Une instance utilisant l’ancienne administration installe d’abord la version de
-transition depuis son bouton **Vérifier sur GitHub**.
+Le script signe le manifeste dans `RELEASE.sig` et inclut les deux fichiers dans
+le commit de diffusion. Après le push, chaque administrateur ouvre **Vérifier sur
+GitHub**, puis **Installer la version …**. Le serveur consulte la référence
+`main`, lit le manifeste du commit désigné et télécharge ses fichiers à l’installation.
+
+#### Transition depuis 2026Q4.5
+
+L’Admin 2026Q4.5 de webe.li interroge encore son ancien catalogue PHP de logiciels.
+Pousser la première version Git suivante ne change pas ce client déjà installé.
+Pour cette seule migration, l’exploitant de l’hébergement doit amorcer le nouveau
+client en reprenant `tec_release.py` et `site_admin.py` du **même commit de diffusion**
+dans la racine de l’instance. Sur une copie ServeurHTTP, relancer le processus.
+Se connecter ensuite à Admin, utiliser **Vérifier sur GitHub** et **Installer la version …** pour le reste de la version. Cette intervention initiale demande
+un accès à l’hébergement. Les versions suivantes se gèrent intégralement dans Admin.
 
 **Première mise en ligne.** `python3 scripts/tec.py bootstrap` regroupe la
 publication GitHub et l’initialisation du serveur Hostpoint. Fournir le compte
@@ -91,9 +100,9 @@ préciser `--url`, `--web-dir`, `--private-dir`, `--ftps-host`, `--python` et
 aléatoire. Le fichier suivant conserve le mot de passe initial remis sur le poste de publication, sous
 `~/.config/informaticli/access/webe-li-tec.json`, avec des droits privés. Après un changement depuis l’administration, utiliser le nouveau mot de passe.
 
-L’amorçage prépare le compte, la passerelle et le premier paquet. Ouvrir
+L’amorçage prépare le compte, la passerelle et l’autorisation d’installer le premier commit. Ouvrir
 la rubrique Admin pour installer la version. Sur un site déjà initialisé,
-les publications et installations passent par cette rubrique.
+les installations passent par cette rubrique.
 
 **Instances locales.** `python3 scripts/tec.py instance ../tec-classe` extrait
 les fichiers du commit local dans un nouveau dossier que l’on peut copier sur un
@@ -104,11 +113,14 @@ créée avant la séparation des comptes par racine, définir explicitement
 compte et ses sauvegardes. Conserver ce chemin pour cette seule instance.
 
 **Application d’une version.** L’écran des versions lit le manifeste local hors
-ligne. Une vérification explicite interroge le catalogue signé de webe.li. Un paquet
-déposé sur cette instance est également utilisable hors ligne. L’installation
-vérifie la signature du manifeste et les empreintes de ses fichiers
-avant les écritures. Les bases pédagogiques déjà présentes, le PDF du cours,
-`partage/`, les mots de passe et les configurations d’hébergement sont conservés.
+ligne. Une vérification explicite compare le manifeste installé à celui du commit Git.
+L’installation vérifie sa signature avec la clé publique de l’instance, puis les
+empreintes des fichiers. Les lexiques, le PDF du cours, `partage/`, les comptes et
+les configurations d’hébergement sont conservés. Le catalogue des erreurs livré
+avec le logiciel avance automatiquement si sa copie installée est intacte. Si elle
+a été personnalisée, utiliser **Explications des erreurs → Versions → Compléter
+avec le catalogue TEC installé** et valider l’aperçu pour ajouter les fiches et
+exemples manquants en conservant les textes déjà présents.
 Une modification locale incompatible est signalée par son chemin. Les versions
 précédentes des fichiers modifiés sont conservées sous `before-*` dans le dossier
 privé. Un journal permet la restauration après une erreur ou au redémarrage de
@@ -203,8 +215,8 @@ dans l'atelier après publication.
 
 Les mises à jour passent par la rubrique **Versions et mises à jour**. Les deux
 bases pédagogiques peuvent être publiées séparément dans **Lexiques** et
-**Explications des erreurs**. La passerelle PHP de webe.li sert le catalogue,
-les paquets et les bases depuis l’hébergement de TEC. Les six ateliers consultent
+**Explications des erreurs**. La passerelle PHP de webe.li sert les numéros de version et les deux bases
+pédagogiques depuis l’hébergement de TEC. Les six ateliers consultent
 les fichiers pédagogiques de leur propre instance.
 
 ## Serveur HTTP de fichiers

@@ -18,7 +18,7 @@ import subprocess
 import sys
 import tempfile
 from urllib.parse import urlsplit
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -70,21 +70,6 @@ def publisher_key():
     return key
 
 
-def distribution(commit, key):
-    raw, files = snapshot(commit)
-    signature = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(key)], input=raw,
-                               check=True, capture_output=True).stdout
-    release.verify_signature(raw, signature)
-    package = io.BytesIO()
-    with ZipFile(package, "w", ZIP_DEFLATED) as archive:
-        for name, data in (files | {release.MANIFEST: raw, "RELEASE.sig": signature}).items():
-            archive.writestr(name, data)
-    version = release.manifest(raw)["version"]
-    dest = ROOT / "dist" / f"TEC-{version}.zip"
-    release.write(dest, package.getvalue())
-    return dest
-
-
 def publish(remote, additions):
     subprocess.run([sys.executable, "tools/check_project.py"], cwd=ROOT, check=True)
     subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=ROOT, check=True)
@@ -118,13 +103,17 @@ def publish(remote, additions):
         git("add", "--", release.MANIFEST)
     else:
         version = old["version"]
+    raw = (ROOT / release.MANIFEST).read_bytes()
+    signature = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(key)], input=raw,
+                               check=True, capture_output=True).stdout
+    release.verify_signature(raw, signature)
+    release.write(ROOT / "RELEASE.sig", signature)
+    git("add", "--", "RELEASE.sig")
     if git("diff", "--cached", "--name-only"):
         git("-c", "user.name=WebeLi TEC", "-c", "user.email=noreply@webe.li",
             "commit", "-m", f"Publier TEC {version}")
     commit = git("rev-parse", "HEAD")
-    package = distribution(commit, key)
     git("push", remote, "HEAD:refs/heads/" + release.BRANCH)
-    print(f"Paquet signé à déposer depuis Admin : {package}")
     print(f"GitHub · {release.BRANCH} · {version} · {commit}", flush=True)
     return commit
 
@@ -247,16 +236,9 @@ def bootstrap(args):
         ftp_create(ftp, args.private_dir + "/account.json", json.dumps({k: account[k] for k in ("salt", "hash")}).encode(), True)
         marker = args.private_dir + "/bootstrap-commit"
         prior = ftp_read(ftp, marker)
-        revision = release.sha(raw)
         for name in ["site_admin.py", "tec_release.py", "admin/hosted.py", "admin/index.html",
-                     "admin/.htaccess", "admin/index.php", "admin/editor.js", release.PUBLIC_KEY]:
+                     "admin/.htaccess", "admin/index.php", release.PUBLIC_KEY]:
             ftp_create(ftp, args.web_dir + "/" + name, files[name])
-        artifact = ROOT / "dist" / f"TEC-{version}.zip"
-        with ZipFile(artifact) as signed:
-            catalog = release.catalogue(raw, signed.read("RELEASE.sig"))
-        store = args.private_dir + "/distribution/"
-        ftp_create(ftp, store + revision + ".zip", artifact.read_bytes(), private=True)
-        ftp_create(ftp, store + "release.json", json.dumps(catalog).encode(), private=True)
         relative_state = posixpath.relpath(args.private_dir, args.web_dir)
         # JSON double-quoted literals are valid PHP strings for these restricted values.
         if not re.fullmatch(r"/[\w./-]+", args.python) or not re.fullmatch(r"[a-zA-Z0-9.-]+(:[0-9]+)?", parts.netloc):
@@ -265,7 +247,7 @@ def bootstrap(args):
                   + ", 'origin' => " + json.dumps("https://" + parts.netloc) + ", 'python' => "
                   + json.dumps(args.python) + "];\n")
         ftp_create(ftp, args.web_dir + "/admin/instance.php", config.encode())
-        ftp_create(ftp, marker, revision.encode(), True, previous=prior)
+        ftp_create(ftp, marker, commit.encode(), True, previous=prior)
     print(f"Amorçage prêt. Installez {version} depuis {url}/admin/. Accès : {receipt}")
 
 
@@ -317,7 +299,7 @@ def main():
     if args.command == "publish":
         publish(args.remote, args.add)
         print("Sur chaque instance, ouvrez Administration → Versions et mises à jour, "
-              "puis déposez le paquet signé sur webe.li ou choisissez « Vérifier sur webe.li », puis « Installer ».")
+              "puis choisissez « Vérifier sur GitHub », puis « Installer ».")
     elif args.command == "bootstrap":
         bootstrap(args)
     else:

@@ -207,7 +207,7 @@ const assert = require('node:assert/strict');
     }
     assert.equal(await run('import sys\nprint("avant")\nsys.exit("Abandon")'), 'avant\nAbandon\n');
     const error = await run('print("avant")\nopen("absent.txt")');
-    assert(error.includes('avant\nErreur :: à la ligne 2') && error.includes('FileNotFoundError'), error);
+    assert(error.startsWith('avant') && error.includes('Voir la ligne 2') && error.includes('FileNotFoundError') && error.includes('absent.txt'), error);
     assert.equal(await page.locator('#code').evaluate(el=>el.tecView.state.doc.lineAt(el.selectionStart).number), 2);
     assert.equal(await run('with open("essai.txt", "a") as fd:\n    print("FIN", file=fd)\nwith open("essai.txt") as fd:\n    print(fd.readlines())'), "['NOUVEAU TEXTE\\n', 'FIN\\n']\n");
     console.log('OK: bounded console, retained writes, input, exceptions, append and readlines.');

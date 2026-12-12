@@ -1,7 +1,6 @@
 """Paquets TEC provenant de la branche de diffusion. Aucune requête au démarrage."""
 from __future__ import annotations
 
-import base64
 import subprocess
 import contextlib
 import hashlib
@@ -24,7 +23,8 @@ MANIFEST = "RELEASE.json"
 SPECIAL = {"admin/.htaccess", "assets/aide/.htaccess", "labs/python/.htaccess", "admin/index.php"}
 LAUNCHERS = {"ServeurHTTP_Web.py", "ServeurHTTP_Complet.py", "ServeurFTP_Fichiers.py",
              "ServeurHTTP_Fichiers.py", "python_bridge.py", "site_admin.py", "tec_release.py", "requirements.txt"}
-SEEDS = {"assets/aide/aide.db", "assets/aide/diagnostics.json", "assets/liens/link.db", "assets/supports/Th_Ex.pdf"}
+DIAGNOSTICS = "assets/aide/diagnostics.json"
+SEEDS = {"assets/aide/aide.db", DIAGNOSTICS, "assets/liens/link.db", "assets/supports/Th_Ex.pdf"}
 LIMIT = 64 * 1024 * 1024
 
 
@@ -87,7 +87,8 @@ def download(url, limit):
         with urlopen(request, timeout=30) as response:
             data = response.read(limit + 1)
     except (URLError, TimeoutError, OSError) as exc:
-        raise ReleaseError("Le dépôt de versions webe.li est indisponible. La version installée reste utilisable.") from exc
+        source = "webe.li" if url.startswith(FEED) else "GitHub"
+        raise ReleaseError(f"{source} est indisponible. Vérifiez la connexion puis réessayez.") from exc
     if len(data) > limit:
         raise ReleaseError("Téléchargement trop volumineux.")
     return data
@@ -125,53 +126,16 @@ def verify_signature(raw, signature, public_key=None):
             raise ReleaseError("Signature du paquet TEC invalide.") from exc
 
 
-def catalogue(raw, signature):
-    return {"manifest": base64.b64encode(raw).decode(), "signature": base64.b64encode(signature).decode()}
-
-
-def read_catalogue(data, public_key=None):
-    try:
-        entry = json.loads(data)
-        raw = base64.b64decode(entry["manifest"], validate=True)
-        signature = base64.b64decode(entry["signature"], validate=True)
-    except (ValueError, KeyError, TypeError) as exc:
-        raise ReleaseError("Catalogue TEC invalide.") from exc
-    verify_signature(raw, signature, public_key)
-    return sha(raw), manifest(raw)
-
-
 def latest():
-    return read_catalogue(download(FEED + "release", 2 * 1024 * 1024))
-
-
-def signed_payload(data, expected=None, public_key=None):
     try:
-        with ZipFile(io.BytesIO(data)) as archive:
-            if archive.getinfo("RELEASE.sig").file_size > 4096 or archive.getinfo(MANIFEST).file_size > 1024 * 1024:
-                raise ReleaseError("Signature ou manifeste trop volumineux.")
-            signature = archive.read("RELEASE.sig")
-            raw = archive.read(MANIFEST)
-    except (KeyError, BadZipFile) as exc:
-        raise ReleaseError("Paquet TEC signé attendu.") from exc
-    verify_signature(raw, signature, public_key)
-    manifest_raw, files = payload(data, expected)
-    return manifest_raw, files, signature
-
-
-def deposit(root, state, data):
-    raw, files, signature = signed_payload(data, public_key=root / PUBLIC_KEY)
-    info = manifest(raw)
-    revision = sha(raw)
-    folder = state / "distribution"
-    with instance_lock(state):
-        pointer = folder / "release.json"
-        if pointer.exists():
-            old_id, old = read_catalogue(pointer.read_bytes(), root / PUBLIC_KEY)
-            if old_id != revision and version_key(old["version"]) >= version_key(info["version"]):
-                raise ReleaseError("Une version égale ou plus récente est déjà disponible.")
-        write(folder / (revision + ".zip"), data, 0o600)
-        write(pointer, json.dumps(catalogue(raw, signature)).encode(), 0o600)
-    return revision, info
+        ref = json.loads(download(f"https://api.github.com/repos/{REPO}/git/ref/heads/{BRANCH}", 256000))
+        commit = ref["object"]["sha"]
+        if ref["object"]["type"] != "commit" or not re.fullmatch("[0-9a-f]{40}", commit):
+            raise ValueError
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ReleaseError("Référence GitHub invalide.") from exc
+    raw = download(f"https://raw.githubusercontent.com/{REPO}/{commit}/{MANIFEST}", 1024 * 1024)
+    return commit, manifest(raw)
 
 
 def payload(archive, expected=None):
@@ -276,12 +240,17 @@ def install(root, state, raw, contents, *, bootstrap=False):
         if old and version_key(new["version"]) <= version_key(old["version"]):
             raise ReleaseError("La version proposée doit être plus récente.")
         previous = old["files"] if old else {}
+        # A pristine copy lets the admin supplement a customized database offline.
+        if DIAGNOSTICS in contents:
+            digest = new["files"][DIAGNOSTICS]
+            write(state / "catalogues" / (digest + ".json"), contents[DIAGNOSTICS], 0o600)
         changed = {}
         for name in sorted(set(previous) | set(new["files"])):
             target = safe_path(root, name)
             current = sha(target.read_bytes()) if target.exists() else None
             wanted = new["files"].get(name)
-            if current == wanted or (name in SEEDS and current is not None):
+            pristine_diagnostics = name == DIAGNOSTICS and wanted and current == previous.get(name)
+            if current == wanted or (name in SEEDS and current is not None and not pristine_diagnostics):
                 continue
             if old and name in previous and previous[name] == wanted:
                 continue  # local edits in files untouched by the new release
@@ -319,20 +288,22 @@ def install(root, state, raw, contents, *, bootstrap=False):
 
 
 def apply_latest(root, state, selected):
-    local = state / "distribution" / "release.json"
-    key = root / PUBLIC_KEY
-    cached = read_catalogue(local.read_bytes(), key) if local.is_file() else None
-    if cached and cached[0] == selected:
-        commit, info = cached
-        source = (local.parent / (commit + ".zip")).read_bytes
-    else:
-        commit, info = latest()
-        source = lambda: download(FEED + "package&revision=" + commit, LIMIT)
+    commit, info = latest()
     if selected != commit:
         raise ReleaseError("Une nouvelle publication est disponible. Vérifiez de nouveau sa version.")
     if installed(root) == info:
         return False
-    raw, files, _ = signed_payload(source(), info, key)
+    archive = download(f"https://codeload.github.com/{REPO}/zip/{commit}", LIMIT)
+    raw, files = payload(archive, info)
+    with ZipFile(io.BytesIO(archive)) as z:
+        names = [n for n in z.namelist() if n == MANIFEST or re.fullmatch(r"[^/]+/RELEASE\.json", n)]
+        signature_name = names[0][:-len(MANIFEST)] + "RELEASE.sig"
+        try:
+            if z.getinfo(signature_name).file_size > 4096:
+                raise ReleaseError("Signature du manifeste Git trop volumineuse.")
+            verify_signature(raw, z.read(signature_name), root / PUBLIC_KEY)
+        except KeyError as exc:
+            raise ReleaseError("Le commit Git ne contient pas de signature de publication.") from exc
     permit = state / "bootstrap-commit"
     first = permit.is_file() and permit.read_text(encoding="ascii").strip() == commit
     restart = install(root, state, raw, files, bootstrap=first)

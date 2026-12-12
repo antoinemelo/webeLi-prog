@@ -69,6 +69,7 @@
     </div>
   </div>
 
+  <p><a id="error-guide" href="erreurs.html">Erreurs courantes</a></p>
   <div class="accordion" id="accordionResults"></div>
 
 <script>
@@ -98,15 +99,19 @@ async function init() {
 
   const response = await fetch("aide.db", {cache: "no-store"});
   const buffer = await response.arrayBuffer();
+  db?.close();
   db = new SQL.Database(new Uint8Array(buffer));
 
   const { atelier, lang } = getParams();
+  const guide=document.getElementById('error-guide');
+  guide.href='erreurs.html?'+new URLSearchParams({atelier:atelier || '',lang:lang || 'fr',source:'atelier'});
+  guide.textContent=({de:'Häufige Fehler',en:'Common errors'})[lang] || 'Erreurs courantes';
 
   // Stockage global (utilisé dans render)
   window.selectedLang = lang;
   window.selectedAtelier = atelier;
 
-  render("", "chap");
+  update();
 }
 
 function normalizeExample(s) {
@@ -145,7 +150,7 @@ function render(q, mode) {
   if (mode === "alpha") {
     orderBy = "ORDER BY t.terme COLLATE NOCASE";
   } else if (mode === "chap") {
-    orderBy = "ORDER BY c.rang, sc.rang, t.rang";
+    orderBy = "ORDER BY th.nom, l.code, c.rang, c.id, sc.rang, sc.id, t.rang, t.id";
   }
 
   let whereLang = "";
@@ -187,56 +192,25 @@ function render(q, mode) {
   acc.innerHTML = "";
 
   if (mode === "chap") {
-    const chapitres = {};
-    rows.forEach(r => {
-      if (!chapitres[r.id_chapitre]) {
-        chapitres[r.id_chapitre] = {
-          titre: r.chapitre,
-          termes: [],
-          souschapitres: {}
-        };
+    const chapters=new Map();
+    for(const row of rows){
+      if(!chapters.has(row.id_chapitre))chapters.set(row.id_chapitre,{name:row.chapitre,terms:[],subs:new Map()});
+      const chapter=chapters.get(row.id_chapitre);
+      if(row.id_souschapitre==null){chapter.terms.push(row);continue;}
+      if(!chapter.subs.has(row.id_souschapitre))chapter.subs.set(row.id_souschapitre,{name:row.souschapitre,terms:[]});
+      chapter.subs.get(row.id_souschapitre).terms.push(row);
+    }
+    const parts=[];
+    for(const chapter of chapters.values()){
+      parts.push('<h4>'+escapeHtml(chapter.name)+'</h4><div class="ms-3 mb-2">',...chapter.terms.map(t=>renderTerm(t)));
+      for(const sub of chapter.subs.values()){
+        parts.push('<h6>'+escapeHtml(sub.name)+'</h6>',...sub.terms.map(t=>renderTerm(t)));
       }
-      if (r.id_souschapitre) {
-        if (!chapitres[r.id_chapitre].souschapitres[r.id_souschapitre]) {
-          chapitres[r.id_chapitre].souschapitres[r.id_souschapitre] = {
-            titre: r.souschapitre,
-            termes: []
-          };
-        }
-        chapitres[r.id_chapitre].souschapitres[r.id_souschapitre].termes.push(r);
-      } else {
-        chapitres[r.id_chapitre].termes.push(r);
-      }
-    });
-
-    Object.values(chapitres).forEach(ch => {
-      acc.innerHTML += `<h4><i class="bi bi-journals me-2"></i>${escapeHtml(ch.titre)}</h4>`;
-      const container = document.createElement("div");
-      container.classList.add("ms-3", "mb-2");
-
-      ch.termes.forEach(t => {
-        container.innerHTML += renderTerm(t);
-      });
-
-      Object.values(ch.souschapitres).forEach(sc => {
-        let scHtml = `
-          <div class="ms-3 mb-2">
-            <h6><i class="bi bi-bookmark me-2"></i>${escapeHtml(sc.titre)}</h6>
-        `;
-        sc.termes.forEach(t => {
-          scHtml += renderTerm(t);
-        });
-        scHtml += `</div>`;
-        container.innerHTML += scHtml;
-      });
-
-      acc.appendChild(container);
-    });
+      parts.push('</div>');
+    }
+    acc.innerHTML=parts.join('');
   } else {
-    rows.forEach(r => {
-      const context = `${r.chapitre || ""}${r.souschapitre ? " › " + r.souschapitre : ""}`;
-      acc.innerHTML += renderTerm(r, context);
-    });
+    acc.innerHTML=rows.map(row=>renderTerm(row,[row.chapitre,row.souschapitre].filter(Boolean).join(' › '))).join('');
   }
 }
 
@@ -415,6 +389,9 @@ window.addEventListener("keydown", (e) => {
 });
 
 // Démarrage
+const publicationKey = 'tec-references:'+new URL('../../',location.href).pathname+':lexicon';
+window.addEventListener('storage',e=>{ if(e.key===publicationKey)init(); });
+window.addEventListener('pageshow',e=>{ if(e.persisted)init(); });
 init();
 </script>
 </body>

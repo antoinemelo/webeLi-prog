@@ -687,13 +687,36 @@ textarea[hidden] { display:none!important }
 .tec-editor .cm-tooltip { color:var(--text-main); background:var(--surface-1); border-color:var(--border) }
 .tec-file-editor { height:clamp(14rem,42vh,36rem); min-height:12rem; resize:vertical; overflow:hidden }
 
-.tec-editor { --cm-key:#c6a8ff; --cm-string:#93dfb7; --cm-value:#ffc48d; --cm-name:#8dd4ff }
-html[data-theme="light"] .tec-editor { --cm-key:#693898; --cm-string:#186044; --cm-value:#8a4107; --cm-name:#135a85 }
-.tec-editor :is(.tok-keyword,.tok-meta,.tok-operatorKeyword) { color:var(--cm-key) }
-.tec-editor :is(.tok-string,.tok-string2,.tok-regexp) { color:var(--cm-string) }
-.tec-editor :is(.tok-number,.tok-atom,.tok-bool,.tok-literal) { color:var(--cm-value) }
-.tec-editor :is(.tok-typeName,.tok-propertyName,.tok-labelName,.tok-variableName.tok-definition) { color:var(--cm-name) }
-.tec-editor .tok-comment { color:var(--text-muted); font-style:italic }
-.tec-editor .tok-heading { color:var(--cm-name); font-weight:700 }
-.tec-editor .tok-emphasis { font-style:italic }
-.tec-editor .tok-strong { font-weight:700 }
+.tec-editor {
+  --cm-red:#ff6b6b; --cm-key:#60a5fa; --cm-string:#98e089; --cm-number:#f59e0b;
+  --cm-violet:#b48cf2; --cm-property:#a78bfa; --cm-doc:#ff9ad5; --cm-comment:#a0acc0;
+  --cm-table:#fca5a5; --cm-h1:#93c5fd; --cm-h2:#7dd3fc; --cm-h3:#a5b4fc;
+  --cm-bold:#ffd166; --cm-italic:#fca5a5; --cm-code:#86efac; --cm-quote:#c4b5fd;
+}
+html[data-theme="light"] .tec-editor {
+  --cm-red:#cf222e; --cm-key:#0550ae; --cm-string:#22863a; --cm-number:#e67200;
+  --cm-violet:#6f42c1; --cm-property:#6f42c1; --cm-doc:#6f42c1; --cm-comment:#808080;
+  --cm-table:#d6336c; --cm-h1:#0550ae; --cm-h2:#56c3bf; --cm-h3:#6f42c1;
+  --cm-bold:#e67200; --cm-italic:#d6336c; --cm-code:#22863a; --cm-quote:#808080;
+}
+.tec-editor :is(.tok-keyword,.tok-meta,.tec-keyword,.tok-typeName,.tec-attribute){color:var(--cm-key);font-weight:600}
+.tec-editor :is(.tok-string,.tok-string2,.tec-string){color:var(--cm-string)}
+.tec-editor .tok-number,.tec-editor .tec-list{color:var(--cm-number)}
+.tec-editor :is(.tok-bool,.tok-atom,.tok-literal){color:var(--cm-violet)}
+.tec-editor .tec-property{color:var(--cm-property)}
+.tec-editor :is(.tec-tag,.tec-function){color:var(--cm-red);font-weight:600}
+.tec-editor .tok-comment{color:var(--cm-comment);font-style:italic}
+.tec-editor .tok-heading,.tec-editor .tec-h1{color:var(--cm-h1);font-weight:700}
+.tec-editor .tec-h2{color:var(--cm-h2)} .tec-editor .tec-h3{color:var(--cm-h3)}
+.tec-editor .tok-strong{color:var(--cm-bold);font-weight:700}
+.tec-editor .tok-emphasis{color:var(--cm-italic);font-style:italic}
+.tec-editor :is(.tec-link,.tok-url){color:var(--cm-key);text-decoration:underline}
+.tec-editor .tec-code{color:var(--cm-code)} .tec-editor .tec-quote{color:var(--cm-quote)}
+.tec-editor [class^="tec-word-"],.tec-editor [class^="tec-word-"] *{color:var(--word-color)}
+.tec-word-red{--word-color:var(--cm-red)} .tec-word-blue{--word-color:var(--cm-key)}
+.tec-word-violet{--word-color:var(--cm-violet)} .tec-word-docstring{--word-color:var(--cm-doc)}
+.tec-word-table{--word-color:var(--cm-table)}
+
+.py-diagnostic{white-space:normal;padding:.8rem;border-left:3px solid var(--cm-red,#cf4449)}
+.py-diagnostic p,.py-diagnostic pre,#consoleOutput button{white-space:pre-wrap}.py-diagnostic details{margin-top:.7rem}
+.py-diagnostic pre{color:var(--text-main);margin:.4rem 0 .8rem}

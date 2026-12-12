@@ -150,6 +150,8 @@ class AdminTests(unittest.TestCase):
         csrf = Form(page).inputs["csrf"]
         self.assertEqual(self.request(data=dict(action="save", csrf=csrf, file=self.name,
                                                 revision="", content="modifié"))[0], 400)
+        self.assertNotIn("Déposer une version", page)
+        self.assertEqual(self.request(data=dict(action="release_chunk",csrf=csrf))[0],400)
         self.assertEqual(self.source.read_bytes(), self.original)
 
     def test_reference_data_roundtrip_independent_versions_and_stale_preview(self):
@@ -189,6 +191,8 @@ class AdminTests(unittest.TestCase):
         export = get_json("export=diagnostics")
         export["version"] = 52
         export["entries"]["python.NameError"]["fr"] = "Un nom manque."
+        export["examples"]["python.NameError"]["fr"] = "age = 12\nprint(age)"
+        export["order"] = list(reversed(export.get("order", list(export["entries"]))))
         review = post("diagnostics_preview", contents=json.dumps(export), base=errors["base"])
         self.assertEqual(get_json("diagnostics=data"), errors)
         post("diagnostics_publish", draft=review["draft"], base=errors["base"])
@@ -256,7 +260,7 @@ class AdminTests(unittest.TestCase):
             self.login()
             _, _, screen = self.request("/admin/?versions=1")
             csrf = Form(screen).inputs["csrf"]
-            self.assertIn("Vérifier sur webe.li", screen)
+            self.assertIn("Vérifier sur GitHub", screen)
             latest.assert_not_called()
             self.assertEqual(self.request(data={"action": "install_release", "commit": "a"*40})[0], 403)
             install.assert_not_called()

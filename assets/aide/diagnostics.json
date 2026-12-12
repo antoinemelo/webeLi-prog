@@ -5,10 +5,65 @@
       "en": "Check syntax here or immediately before this point.",
       "fr": "Syntaxe à vérifier ici ou juste avant."
     },
+    "html.DuplicateAttribute": {
+      "de": "Das Attribut kommt zweimal vor. Eine Angabe behalten, mehrere Klassen durch Leerzeichen trennen.",
+      "en": "This tag repeats an attribute. Keep one value. Separate multiple class names with spaces.",
+      "fr": "Le même attribut apparaît deux fois dans cette balise. Gardez une seule valeur. Pour plusieurs classes, séparez les noms par des espaces."
+    },
+    "html.DuplicateId": {
+      "de": "Diese ID ist bereits vergeben. Eindeutige IDs verwenden, damit Verweise das richtige Element erreichen.",
+      "en": "This ID already exists in the document. Use unique IDs so links and labels reach the intended element.",
+      "fr": "Cet identifiant figure déjà dans le document. Donnez un id unique à chaque élément pour que les liens et les étiquettes visent le bon."
+    },
+    "html.ImageAlt": {
+      "de": "Einen Alternativtext für die Bildinformation angeben. Bei rein dekorativen Bildern alt=\"\" verwenden.",
+      "en": "Provide alternative text conveying the image’s information. For a purely decorative image use alt=\"\".",
+      "fr": "Ajoutez un texte de remplacement qui transmet l’information de l’image. Pour une image uniquement décorative, utilisez alt=\"\"."
+    },
+    "html.ImageSource": {
+      "de": "Weder src noch srcset angegeben. Bildpfad oder geeignete Bildquellen ergänzen.",
+      "en": "This image has neither src nor srcset. Give the image path or a suitable source set.",
+      "fr": "Cette image ne précise ni src ni srcset. Indiquez le chemin de l’image ou les sources adaptées à la résolution."
+    },
+    "html.MissingClosingTag": {
+      "de": "Dieses Element braucht ein Endtag. Nach dem Inhalt in umgekehrter Verschachtelungsreihenfolge schließen.",
+      "en": "This element requires an end tag. Close it after its content, in reverse nesting order.",
+      "fr": "Cette balise demande une fermeture. Fermez-la après son contenu, dans l’ordre inverse des ouvertures."
+    },
+    "html.MissingDoctype": {
+      "de": "Ein vollständiges HTML-Dokument sollte mit <!doctype html> beginnen. Dies aktiviert den Standardmodus.",
+      "en": "A full HTML document should start with <!doctype html> to enable standards mode.",
+      "fr": "Une page HTML complète commence normalement par <!doctype html>. Cette déclaration demande au navigateur le mode standard."
+    },
+    "html.NestedForm": {
+      "de": "Ein Formular ist in einem anderen verschachtelt. Erstes Formular schließen oder Felder darin zusammenfassen.",
+      "en": "A form starts inside another form. Close the first form or keep the fields together in one form.",
+      "fr": "Un formulaire est ouvert à l’intérieur d’un autre. Fermez le premier avant de commencer le suivant ou regroupez les champs."
+    },
+    "html.SelfClosingTag": {
+      "de": "Der Schrägstrich schließt dieses HTML-Element nicht. Ein Endtag ergänzen.",
+      "en": "A slash does not close this HTML element. Add an explicit end tag.",
+      "fr": "En HTML, une barre oblique ne ferme pas cet élément. Ajoutez une balise de fin explicite."
+    },
     "html.SyntaxError": {
-      "de": "Syntax hier oder unmittelbar davor prüfen.",
-      "en": "Check syntax here or immediately before this point.",
-      "fr": "Syntaxe à vérifier ici ou juste avant."
+      "de": "Der Browser kann fehlerhaftes Markup still korrigieren. Anführungszeichen, > und Verschachtelung prüfen.",
+      "en": "Browsers can silently repair broken markup. Check quotation marks, the > character and tag nesting here.",
+      "fr": "Le navigateur peut réparer silencieusement ce balisage. Vérifiez la fermeture des guillemets, le caractère > et l’ordre des balises à cet endroit."
+    },
+    "html.UnclosedAttribute": {
+      "de": "Der Attributwert enthält ein offenes Anführungszeichen. Vor dem Tagende schließen.",
+      "en": "The attribute value has an unmatched opening quote. Close it before the end of the tag.",
+      "fr": "La valeur de cet attribut commence par un guillemet sans fermeture correspondante. Fermez-la avant la fin de la balise."
+    },
+    "html.UnexpectedClosingTag": {
+      "de": "Kein passendes Starttag an dieser Stelle. Namen und Verschachtelung prüfen.",
+      "en": "There is no matching opening tag here. Check nearby tag names and nesting order.",
+      "fr": "Cette fermeture ne correspond à aucune ouverture à cet endroit. Vérifiez le nom et l’ordre des balises voisines."
+    },
+    "html.VoidClosingTag": {
+      "de": "Dieses HTML-Element ist ein leeres Element. Das zusätzliche Endtag entfernen.",
+      "en": "This is a void HTML element. Remove its extra closing tag.",
+      "fr": "Cet élément HTML est vide par définition. Il se termine à la fin de sa balise ouvrante. Retirez la balise fermante."
     },
     "javascript.ReferenceError": {
       "de": "Variablennamen und Ladereihenfolge der Skripte prüfen.",
@@ -35,55 +90,225 @@
       "en": "Code block extends to the end of the document.",
       "fr": "Bloc de code ouvert jusqu’à la fin du document."
     },
+    "python.AttributeError": {
+      "de": "Das Objekt besitzt dieses Attribut nicht. Typ und Schreibweise nach dem Punkt prüfen.",
+      "en": "This object has no such attribute or method. Check its type and the spelling after the dot.",
+      "fr": "Cet objet ne possède pas l’attribut ou la méthode demandée. Vérifiez son type et l’orthographe après le point."
+    },
+    "python.FileNotFoundError": {
+      "de": "Die Datei fehlt. Namen, Erweiterung und Dateien im Workshopprojekt prüfen.",
+      "en": "The requested file is missing. Check the name, extension and files in this workshop project.",
+      "fr": "Le fichier demandé est absent. Vérifiez le nom, l’extension et les fichiers présents dans le projet de l’atelier."
+    },
+    "python.ImportError": {
+      "de": "Der Import ist fehlgeschlagen. Bei from … import … den exportierten Namen überprüfen.",
+      "en": "The import failed. For from … import … check that the requested name is exported by the module.",
+      "fr": "Le module a été trouvé mais l’importation a échoué. Pour from … import …, vérifiez que le nom demandé appartient au module."
+    },
     "python.IndentationError": {
-      "de": "Anweisungen im selben Block gleich einrücken.",
-      "en": "Indent statements in the same block equally.",
-      "fr": "Alignez les instructions du même bloc."
+      "de": "Einrückung passt nicht zum Block. Nach dem Doppelpunkt einrücken und Anweisungen im selben Block ausrichten.",
+      "en": "Indentation does not match the block. Indent after the colon and align statements at the same level.",
+      "fr": "Le retrait de cette ligne ne correspond pas au bloc. Indentez après les deux-points et alignez les instructions d’un même bloc."
     },
     "python.IndexError": {
-      "de": "Länge und Index der Liste prüfen.",
-      "en": "Check the list length and index.",
-      "fr": "Vérifiez la longueur de la liste et l’indice."
+      "de": "Der Index liegt außerhalb der Sequenz. Bei 0 beginnen und die Länge einer eventuell leeren Sequenz prüfen.",
+      "en": "The index is outside the sequence. Indexing starts at zero. Check the length, including whether the sequence is empty.",
+      "fr": "L’indice dépasse les limites de la séquence. Le premier élément porte l’indice 0 et le dernier l’indice len(sequence) - 1. Vérifiez aussi si la séquence est vide."
+    },
+    "python.InvalidInteger": {
+      "de": "int() erwartet hier eine ganze Zahl als Text. Buchstaben oder ein Dezimalzeichen verhindern die Konvertierung.",
+      "en": "int() expects text representing a whole number here. Letters or a decimal point prevent conversion.",
+      "fr": "int() attend ici du texte représentant un entier. Une virgule, un point décimal ou des lettres empêchent cette conversion."
+    },
+    "python.KeyError": {
+      "de": "Der Schlüssel fehlt. Schreibweise prüfen oder get() für optionale Werte verwenden.",
+      "en": "This dictionary key is missing. Check its value or use get() if it is optional.",
+      "fr": "Cette clé est absente du dictionnaire. Vérifiez sa valeur ou utilisez get() si l’absence est prévue."
+    },
+    "python.MismatchedDelimiter": {
+      "de": "Die schließende Klammer passt nicht zur letzten öffnenden. Klammern von innen nach außen paaren.",
+      "en": "The closing delimiter does not match the last opening one. Match (), [] and {} from the inside out.",
+      "fr": "Le délimiteur fermant ne correspond pas au dernier délimiteur ouvert. Faites correspondre (), [] et {} en partant de l’intérieur."
+    },
+    "python.MissingArgument": {
+      "de": "Dem Aufruf fehlt ein Pflichtargument. Argumente mit der Funktionsdefinition vergleichen.",
+      "en": "A required argument is missing. Compare the values in the call with the function definition.",
+      "fr": "L’appel oublie au moins un paramètre obligatoire. Comparez les arguments entre parenthèses avec la définition de la fonction."
+    },
+    "python.MissingClosingQuote": {
+      "de": "Das schließende Anführungszeichen fehlt vor der Klammer.",
+      "en": "Close the quoted text before the closing parenthesis.",
+      "fr": "Le texte commence par un guillemet. Ajoutez le guillemet fermant avant la parenthèse."
     },
     "python.MissingColon": {
-      "de": "Doppelpunkt am Zeilenende prüfen.",
-      "en": "Check for a colon at the end of the line.",
-      "fr": "Vérifiez les deux-points à la fin de la ligne."
+      "de": "Am Blockanfang fehlt wahrscheinlich der Doppelpunkt. Den Block darunter einrücken.",
+      "en": "The block header probably needs a colon. Indent the block on the next line.",
+      "fr": "Il manque probablement les deux-points à la fin de l’en-tête du bloc. Placez ensuite le corps sur une ligne indentée."
+    },
+    "python.MissingOpeningQuote": {
+      "de": "Vor dem Text fehlt das öffnende Anführungszeichen. Verwenden Sie dasselbe Zeichen vor und nach dem Text.",
+      "en": "The opening quotation mark is missing before the text. Use matching quotation marks around it.",
+      "fr": "Il manque le guillemet ouvrant avant le texte à afficher ou à saisir. Entourez le texte avec deux guillemets de même type."
+    },
+    "python.ModuleNotFoundError": {
+      "de": "Das Modul ist in dieser Umgebung nicht auffindbar. Namen und Verfügbarkeit prüfen.",
+      "en": "The workshop cannot find this module. Check its spelling and whether it is available in the bundled runtime.",
+      "fr": "Ce module est introuvable dans l’atelier. Vérifiez son nom et sa disponibilité dans le Python embarqué."
     },
     "python.NameError": {
-      "de": "Namen und seine vorherige Definition prüfen.",
-      "en": "Check the spelling and where this name was defined.",
-      "fr": "Vérifiez le nom et sa définition avant cette ligne."
+      "de": "Python kennt diesen Namen hier noch nicht. Schreibweise prüfen und die Variable zuerst setzen. Text in Anführungszeichen setzen.",
+      "en": "This name has no value here. Check spelling and case, then assign it before use. Put literal text in quotes.",
+      "fr": "Python ne connaît pas ce nom à cette ligne. Vérifiez les majuscules et créez la variable avant de la lire. Pour afficher du texte, entourez-le de guillemets."
+    },
+    "python.NotCallable": {
+      "de": "Klammern rufen eine Funktion auf. Prüfen Sie den Wert hinter dem Namen. Elemente mit eckigen Klammern lesen.",
+      "en": "Parentheses call a function. Check that the name still refers to one. Use square brackets to read a list item.",
+      "fr": "Les parenthèses appellent une fonction. Vérifiez que le nom appelé ne contient pas un nombre, une chaîne ou une liste. Pour lire un élément, utilisez des crochets."
+    },
+    "python.RecursionError": {
+      "de": "Zu viele verschachtelte Aufrufe. Abbruchbedingung und Fortschritt zur Abbruchbedingung prüfen.",
+      "en": "Too many nested calls. Check the stopping condition and whether each recursive call approaches it.",
+      "fr": "Les appels imbriqués dépassent la limite de Python. Pour une fonction récursive, vérifiez le cas d’arrêt et que chaque appel s’en rapproche."
+    },
+    "python.SyntaxError": {
+      "de": "Diese Anweisung lässt sich nicht lesen. Trennzeichen, Klammern und die vorherige Zeile prüfen. Die Originalmeldung zeigt die Fundstelle.",
+      "en": "Python cannot parse this statement. Check separators, delimiters and the preceding line. Open the original message for the parser location.",
+      "fr": "Python ne peut pas lire cette instruction. Vérifiez les séparateurs, les délimiteurs et la fin de la ligne précédente. Ouvrez le message original pour voir le repère de Python."
+    },
+    "python.TabError": {
+      "de": "Tabulatoren und Leerzeichen ergeben widersprüchliche Einrückungen. Im Block einheitlich einrücken.",
+      "en": "Tabs and spaces produce inconsistent indentation. Use one indentation style throughout the block.",
+      "fr": "Des tabulations et des espaces donnent des retraits incompatibles. Utilisez la même indentation dans tout le bloc."
     },
     "python.TypeError": {
-      "de": "Datentypen der Werte prüfen.",
-      "en": "Check the types of the values used.",
-      "fr": "Vérifiez le type des valeurs utilisées."
+      "de": "Eine Operation erhält einen unerwarteten Typ. Typen in der Meldung prüfen und den Wert bei Bedarf umwandeln.",
+      "en": "An operation or call received an unexpected type. Read the types in the Python message and convert a value where appropriate.",
+      "fr": "Une opération ou un appel reçoit un type inattendu. Consultez les types dans le message Python et convertissez la valeur si nécessaire."
+    },
+    "python.UnboundLocalError": {
+      "de": "Die lokale Variable wird vor der Zuweisung gelesen. Geben Sie ihr auf jedem Ausführungspfad einen Wert.",
+      "en": "A local variable is read before assignment on this path. Initialize it on every path through the function.",
+      "fr": "Dans cette fonction, un chemin lit la variable locale avant de lui donner une valeur. Initialisez-la sur tous les chemins."
+    },
+    "python.UnclosedBracket": {
+      "de": "Eine eckige oder geschweifte Klammer ist offen. Liste, Index oder Wörterbuch schließen.",
+      "en": "A square or curly bracket is still open. Close the list, index or dictionary before the next statement.",
+      "fr": "Un crochet ou une accolade reste ouvert. Fermez la liste, l’index ou le dictionnaire avant de commencer une autre instruction."
+    },
+    "python.UnclosedParenthesis": {
+      "de": "Eine öffnende Klammer ist noch offen. Schließen Sie den Aufruf mit einer Klammer.",
+      "en": "An opening parenthesis is still open. Add the closing parenthesis at the end of this call.",
+      "fr": "Une parenthèse ouvrante reste ouverte. Ajoutez la parenthèse fermante à la fin de cet appel."
+    },
+    "python.UnterminatedString": {
+      "de": "Eine Zeichenkette wurde nicht passend geschlossen. Anführungszeichen und Escapezeichen prüfen.",
+      "en": "A string has no matching closing quote. Check the quotation mark and escaped characters.",
+      "fr": "Une chaîne de caractères a commencé sans guillemet fermant correspondant. Vérifiez le type de guillemet et les caractères échappés."
+    },
+    "python.ValueError": {
+      "de": "Der Typ passt, aber der Wert ist unzulässig. Wert und Operation in der Meldung prüfen.",
+      "en": "The type is accepted but the value is invalid. Check the value and operation named in the Python message.",
+      "fr": "Le type convient, mais la valeur est refusée. Consultez la valeur et l’opération dans le message de Python."
     },
     "python.ZeroDivisionError": {
-      "de": "Der Divisor darf nicht null sein.",
-      "en": "The divisor must be nonzero.",
-      "fr": "Le diviseur doit être différent de zéro."
+      "de": "Der Divisor ist null. Diesen Fall vor Division oder Modulo behandeln.",
+      "en": "The divisor is zero. Handle zero before dividing or taking a remainder.",
+      "fr": "Le diviseur vaut zéro lors de cette opération. Avant une division ou un modulo, traitez le cas où le diviseur vaut 0."
     },
     "python.default": {
       "de": "Diese und die vorherige Zeile prüfen.",
       "en": "Check this line and the previous line.",
       "fr": "Vérifiez cette ligne et la ligne précédente."
     },
+    "sql.AggregateMisuse": {
+      "de": "Aggregatfunktion an unzulässiger Stelle. WHERE für Zeilen und HAVING für Gruppen verwenden.",
+      "en": "The aggregate is used in an invalid position. Use WHERE for individual rows and HAVING for grouped results.",
+      "fr": "La fonction d’agrégation apparaît à un endroit interdit. Utilisez WHERE pour les lignes et HAVING pour filtrer les groupes calculés."
+    },
+    "sql.AmbiguousColumn": {
+      "de": "Mehrere Tabellen enthalten die Spalte. Tabellenname oder Alias voranstellen.",
+      "en": "Several joined tables have this column. Qualify it with a table name or alias.",
+      "fr": "Plusieurs tables de la jointure ont une colonne de ce nom. Précisez la table ou son alias devant le point."
+    },
+    "sql.CheckConstraint": {
+      "de": "Der Wert verletzt die CHECK-Bedingung. Bedingung lesen und die Daten korrigieren.",
+      "en": "The value violates a CHECK condition. Read the table constraint and correct the data.",
+      "fr": "La nouvelle valeur ne respecte pas la condition CHECK. Relisez la condition de la table et corrigez la donnée."
+    },
+    "sql.CompoundColumns": {
+      "de": "Kombinierte SELECT-Abfragen benötigen dieselbe Spaltenzahl und passende Reihenfolge.",
+      "en": "Combined SELECT statements need the same column count in corresponding positions.",
+      "fr": "Les SELECT combinés doivent renvoyer le même nombre de colonnes dans le même ordre logique."
+    },
+    "sql.DatatypeMismatch": {
+      "de": "Der Werttyp passt nicht. Besonders INTEGER PRIMARY KEY und ganzzahlige Grenzen prüfen.",
+      "en": "The value has an incompatible type. Check integer primary keys and integer limits in particular.",
+      "fr": "Cette valeur possède un type incompatible avec la colonne ou la limite demandée. Vérifiez surtout les clés INTEGER PRIMARY KEY."
+    },
+    "sql.DuplicateColumn": {
+      "de": "Zwei Spalten haben denselben Namen. Jede Spalte eindeutig benennen.",
+      "en": "Two columns have the same name in the definition. Give each a distinct name.",
+      "fr": "Deux colonnes de la définition portent le même nom. Attribuez un nom distinct à chacune."
+    },
+    "sql.ForeignKeyConstraint": {
+      "de": "Der Fremdschlüssel würde ungültig. Referenzierte Zeile und abhängige Zeilen prüfen.",
+      "en": "The relationship would be broken. Check the referenced row when inserting and dependent rows when deleting.",
+      "fr": "La relation entre les lignes serait rompue. À l’insertion, vérifiez que la clé référencée existe. À la suppression, vérifiez les lignes qui en dépendent."
+    },
+    "sql.IncompleteInput": {
+      "de": "Die Anweisung endet zu früh. Offene Klammern und unvollständige Klauseln prüfen.",
+      "en": "The statement ended too early. Check open parentheses and clauses with missing expressions.",
+      "fr": "SQLite atteint la fin avant que l’instruction soit complète. Relisez les parenthèses et les clauses restées sans expression."
+    },
     "sql.MissingColumn": {
-      "de": "Spaltennamen in der Tabelle prüfen.",
-      "en": "Check the column names in the table.",
-      "fr": "Vérifiez les colonnes de la table."
+      "de": "Die Spalte ist hier nicht verfügbar. Schema und Aliasse prüfen. Text in einfache Anführungszeichen setzen.",
+      "en": "No column by that name is available here. Check names and aliases. Put text literals in single quotes.",
+      "fr": "Le nom indiqué ne correspond à aucune colonne accessible ici. Vérifiez le schéma et les alias. Écrivez les textes entre apostrophes."
     },
     "sql.MissingFunction": {
-      "de": "Namen der Funktion prüfen.",
-      "en": "Check the function name.",
-      "fr": "Vérifiez le nom de la fonction utilisée."
+      "de": "Dieser Funktionsname ist SQLite unbekannt. Namen und verfügbare Funktionen prüfen.",
+      "en": "SQLite does not recognize this function. Check the spelling and available functions.",
+      "fr": "SQLite ne reconnaît pas ce nom de fonction. Vérifiez son orthographe et utilisez une fonction disponible dans l’atelier."
     },
     "sql.MissingTable": {
-      "de": "Tabellennamen im Schema prüfen.",
-      "en": "Check the table name in the schema.",
-      "fr": "Vérifiez le nom de la table dans le schéma."
+      "de": "Tabelle in der geöffneten Datenbank nicht gefunden. Schema prüfen und die Tabelle gegebenenfalls zuerst anlegen.",
+      "en": "This table is absent from the open database. Check its schema and create the table first if needed.",
+      "fr": "SQLite ne trouve pas cette table dans la base ouverte. Vérifiez son nom dans le schéma et exécutez CREATE TABLE avant la requête si nécessaire."
+    },
+    "sql.NotNullConstraint": {
+      "de": "Die Spalte verlangt einen Wert. Bei INSERT oder UPDATE angeben oder einen vorgesehenen Standardwert nutzen.",
+      "en": "This column requires a value. Supply it in INSERT or UPDATE or use a defined default.",
+      "fr": "Cette colonne exige une valeur. Indiquez-la dans INSERT ou UPDATE, ou utilisez une valeur par défaut prévue par le schéma."
+    },
+    "sql.SyntaxError": {
+      "de": "Bei « near » konnte SQLite nicht weiterlesen. Auch das vorherige Wort oder Komma prüfen.",
+      "en": "The token after “near” is where parsing stopped. Check the previous word or comma as well.",
+      "fr": "Le fragment indiqué par « near » marque l’endroit où SQLite a cessé de comprendre. Vérifiez aussi le mot ou la virgule juste avant."
+    },
+    "sql.TableExists": {
+      "de": "Ein Objekt mit diesem Namen existiert bereits. Schema prüfen, bevor die Tabelle angelegt wird.",
+      "en": "An object with this name already exists. Check the schema before creating the table again.",
+      "fr": "Un objet de ce nom existe déjà. Vérifiez le schéma avant de créer la table. IF NOT EXISTS convient si la table existante a déjà la structure voulue."
+    },
+    "sql.UniqueConstraint": {
+      "de": "Ein eindeutiger Wert ist bereits vergeben. Bestehende Zeile prüfen, dann Schlüssel oder Zeile ändern.",
+      "en": "A primary key or UNIQUE value already exists. Find that row before choosing another key or updating it.",
+      "fr": "La clé primaire ou une valeur déclarée UNIQUE est déjà utilisée. Cherchez la ligne existante avant de choisir une nouvelle clé ou de la modifier."
+    },
+    "sql.UnknownToken": {
+      "de": "SQLite kann das Zeichen nicht lesen. Anführungszeichen und deren Abschluss prüfen.",
+      "en": "SQLite cannot read this token. Check for unclosed quotes and typographic quotation marks.",
+      "fr": "SQLite ne peut pas lire le caractère indiqué. Vérifiez les apostrophes, leur fermeture et les guillemets typographiques copiés."
+    },
+    "sql.ValueCount": {
+      "de": "Anzahl der Werte passt nicht zur Zahl der Zielspalten. Werte jeder Zeile zählen.",
+      "en": "The number of values differs from the target columns. Count the values in each VALUES row.",
+      "fr": "Le nombre de valeurs ne correspond pas aux colonnes de destination. Comptez les éléments de chaque ligne de VALUES."
+    },
+    "sql.WrongArguments": {
+      "de": "Falsche Anzahl an Funktionsargumenten. Signatur und Kommas prüfen.",
+      "en": "The function received the wrong number of arguments. Check its signature and separating commas.",
+      "fr": "Le nombre d’arguments de la fonction est incorrect. Vérifiez sa signature et les virgules entre arguments."
     },
     "sql.default": {
       "de": "Anweisung und Satzzeichen prüfen.",
@@ -91,6 +316,293 @@
       "fr": "Vérifiez cette instruction et sa ponctuation."
     }
   },
+  "examples": {
+    "html.DuplicateAttribute": {
+      "de": "<p class=\"intro important\">Bonjour</p>",
+      "en": "<p class=\"intro important\">Bonjour</p>",
+      "fr": "<p class=\"intro important\">Bonjour</p>"
+    },
+    "html.DuplicateId": {
+      "de": "<h2 id=\"partie-1\">Début</h2><h2 id=\"partie-2\">Suite</h2>",
+      "en": "<h2 id=\"partie-1\">Début</h2><h2 id=\"partie-2\">Suite</h2>",
+      "fr": "<h2 id=\"partie-1\">Début</h2><h2 id=\"partie-2\">Suite</h2>"
+    },
+    "html.ImageAlt": {
+      "de": "<img src=\"plan.png\" alt=\"Entrée côté jardin\">",
+      "en": "<img src=\"plan.png\" alt=\"Entrée côté jardin\">",
+      "fr": "<img src=\"plan.png\" alt=\"Entrée côté jardin\">"
+    },
+    "html.ImageSource": {
+      "de": "<img src=\"lac.jpg\" alt=\"Le lac au matin\">",
+      "en": "<img src=\"lac.jpg\" alt=\"Le lac au matin\">",
+      "fr": "<img src=\"lac.jpg\" alt=\"Le lac au matin\">"
+    },
+    "html.MissingClosingTag": {
+      "de": "<section><p>Bonjour</p></section>",
+      "en": "<section><p>Bonjour</p></section>",
+      "fr": "<section><p>Bonjour</p></section>"
+    },
+    "html.MissingDoctype": {
+      "de": "<!doctype html>\n<html lang=\"fr\"><head><title>Accueil</title></head><body>Bonjour</body></html>",
+      "en": "<!doctype html>\n<html lang=\"fr\"><head><title>Accueil</title></head><body>Bonjour</body></html>",
+      "fr": "<!doctype html>\n<html lang=\"fr\"><head><title>Accueil</title></head><body>Bonjour</body></html>"
+    },
+    "html.NestedForm": {
+      "de": "<form><label>Nom <input name=\"nom\"></label></form>",
+      "en": "<form><label>Nom <input name=\"nom\"></label></form>",
+      "fr": "<form><label>Nom <input name=\"nom\"></label></form>"
+    },
+    "html.SelfClosingTag": {
+      "de": "<div></div>",
+      "en": "<div></div>",
+      "fr": "<div></div>"
+    },
+    "html.SyntaxError": {
+      "de": "<a href=\"index.html\">Accueil</a>",
+      "en": "<a href=\"index.html\">Accueil</a>",
+      "fr": "<a href=\"index.html\">Accueil</a>"
+    },
+    "html.UnclosedAttribute": {
+      "de": "<p title=\"Bienvenue\">Bonjour</p>",
+      "en": "<p title=\"Bienvenue\">Bonjour</p>",
+      "fr": "<p title=\"Bienvenue\">Bonjour</p>"
+    },
+    "html.UnexpectedClosingTag": {
+      "de": "<strong><em>Bonjour</em></strong>",
+      "en": "<strong><em>Bonjour</em></strong>",
+      "fr": "<strong><em>Bonjour</em></strong>"
+    },
+    "html.VoidClosingTag": {
+      "de": "<img src=\"photo.jpg\" alt=\"Vue du lac\">",
+      "en": "<img src=\"photo.jpg\" alt=\"Vue du lac\">",
+      "fr": "<img src=\"photo.jpg\" alt=\"Vue du lac\">"
+    },
+    "python.AttributeError": {
+      "de": "texte = \"bonjour\"\nprint(texte.upper())",
+      "en": "texte = \"bonjour\"\nprint(texte.upper())",
+      "fr": "texte = \"bonjour\"\nprint(texte.upper())"
+    },
+    "python.FileNotFoundError": {
+      "de": "with open(\"notes.txt\", \"w\") as f:\n    f.write(\"Bonjour\")\nwith open(\"notes.txt\") as f:\n    print(f.read())",
+      "en": "with open(\"notes.txt\", \"w\") as f:\n    f.write(\"Bonjour\")\nwith open(\"notes.txt\") as f:\n    print(f.read())",
+      "fr": "with open(\"notes.txt\", \"w\") as f:\n    f.write(\"Bonjour\")\nwith open(\"notes.txt\") as f:\n    print(f.read())"
+    },
+    "python.ImportError": {
+      "de": "from math import sqrt\nprint(sqrt(9))",
+      "en": "from math import sqrt\nprint(sqrt(9))",
+      "fr": "from math import sqrt\nprint(sqrt(9))"
+    },
+    "python.IndentationError": {
+      "de": "if True:\n    print(\"Oui\")\nprint(\"Fin\")",
+      "en": "if True:\n    print(\"Oui\")\nprint(\"Fin\")",
+      "fr": "if True:\n    print(\"Oui\")\nprint(\"Fin\")"
+    },
+    "python.IndexError": {
+      "de": "noms = [\"Ada\", \"Lin\"]\nprint(noms[1])",
+      "en": "noms = [\"Ada\", \"Lin\"]\nprint(noms[1])",
+      "fr": "noms = [\"Ada\", \"Lin\"]\nprint(noms[1])"
+    },
+    "python.InvalidInteger": {
+      "de": "print(int(\"12\"))\nprint(float(\"12.5\"))",
+      "en": "print(int(\"12\"))\nprint(float(\"12.5\"))",
+      "fr": "print(int(\"12\"))\nprint(float(\"12.5\"))"
+    },
+    "python.KeyError": {
+      "de": "profil = {\"nom\": \"Ada\"}\nprint(profil.get(\"ville\", \"inconnue\"))",
+      "en": "profil = {\"nom\": \"Ada\"}\nprint(profil.get(\"ville\", \"inconnue\"))",
+      "fr": "profil = {\"nom\": \"Ada\"}\nprint(profil.get(\"ville\", \"inconnue\"))"
+    },
+    "python.MismatchedDelimiter": {
+      "de": "noms = [\"Ada\", \"Lin\"]\nprint(noms[0])",
+      "en": "noms = [\"Ada\", \"Lin\"]\nprint(noms[0])",
+      "fr": "noms = [\"Ada\", \"Lin\"]\nprint(noms[0])"
+    },
+    "python.MissingArgument": {
+      "de": "def double(n):\n    return 2 * n\nprint(double(3))",
+      "en": "def double(n):\n    return 2 * n\nprint(double(3))",
+      "fr": "def double(n):\n    return 2 * n\nprint(double(3))"
+    },
+    "python.MissingClosingQuote": {
+      "de": "print(\"Bonjour\")",
+      "en": "print(\"Bonjour\")",
+      "fr": "print(\"Bonjour\")"
+    },
+    "python.MissingColon": {
+      "de": "if 2 > 1:\n    print(\"Oui\")",
+      "en": "if 2 > 1:\n    print(\"Oui\")",
+      "fr": "if 2 > 1:\n    print(\"Oui\")"
+    },
+    "python.MissingOpeningQuote": {
+      "de": "print(\"Hello world\")",
+      "en": "print(\"Hello world\")",
+      "fr": "print(\"Hello world\")"
+    },
+    "python.ModuleNotFoundError": {
+      "de": "import math\nprint(math.sqrt(9))",
+      "en": "import math\nprint(math.sqrt(9))",
+      "fr": "import math\nprint(math.sqrt(9))"
+    },
+    "python.NameError": {
+      "de": "nom = \"Ada\"\nprint(nom)",
+      "en": "nom = \"Ada\"\nprint(nom)",
+      "fr": "nom = \"Ada\"\nprint(nom)"
+    },
+    "python.NotCallable": {
+      "de": "noms = [\"Ada\"]\nprint(noms[0])",
+      "en": "noms = [\"Ada\"]\nprint(noms[0])",
+      "fr": "noms = [\"Ada\"]\nprint(noms[0])"
+    },
+    "python.RecursionError": {
+      "de": "def compte(n):\n    if n <= 0:\n        return\n    compte(n - 1)",
+      "en": "def compte(n):\n    if n <= 0:\n        return\n    compte(n - 1)",
+      "fr": "def compte(n):\n    if n <= 0:\n        return\n    compte(n - 1)"
+    },
+    "python.SyntaxError": {
+      "de": "coordonnees = (3, 4)\nprint(coordonnees)",
+      "en": "coordonnees = (3, 4)\nprint(coordonnees)",
+      "fr": "coordonnees = (3, 4)\nprint(coordonnees)"
+    },
+    "python.TabError": {
+      "de": "for n in range(2):\n    print(n)",
+      "en": "for n in range(2):\n    print(n)",
+      "fr": "for n in range(2):\n    print(n)"
+    },
+    "python.TypeError": {
+      "de": "age = int(input(\"Âge ? \"))\nprint(age + 1)",
+      "en": "age = int(input(\"Âge ? \"))\nprint(age + 1)",
+      "fr": "age = int(input(\"Âge ? \"))\nprint(age + 1)"
+    },
+    "python.UnboundLocalError": {
+      "de": "def total(valeurs):\n    somme = 0\n    for n in valeurs:\n        somme += n\n    return somme",
+      "en": "def total(valeurs):\n    somme = 0\n    for n in valeurs:\n        somme += n\n    return somme",
+      "fr": "def total(valeurs):\n    somme = 0\n    for n in valeurs:\n        somme += n\n    return somme"
+    },
+    "python.UnclosedBracket": {
+      "de": "profil = {\"notes\": [4, 5]}",
+      "en": "profil = {\"notes\": [4, 5]}",
+      "fr": "profil = {\"notes\": [4, 5]}"
+    },
+    "python.UnclosedParenthesis": {
+      "de": "print(len(\"Bonjour\"))",
+      "en": "print(len(\"Bonjour\"))",
+      "fr": "print(len(\"Bonjour\"))"
+    },
+    "python.UnterminatedString": {
+      "de": "message = \"Bonjour\"\nprint(message)",
+      "en": "message = \"Bonjour\"\nprint(message)",
+      "fr": "message = \"Bonjour\"\nprint(message)"
+    },
+    "python.ValueError": {
+      "de": "notes = [4, 5]\nif 6 in notes:\n    notes.remove(6)",
+      "en": "notes = [4, 5]\nif 6 in notes:\n    notes.remove(6)",
+      "fr": "notes = [4, 5]\nif 6 in notes:\n    notes.remove(6)"
+    },
+    "python.ZeroDivisionError": {
+      "de": "effectif = 0\nif effectif != 0:\n    print(12 / effectif)",
+      "en": "effectif = 0\nif effectif != 0:\n    print(12 / effectif)",
+      "fr": "effectif = 0\nif effectif != 0:\n    print(12 / effectif)"
+    },
+    "python.default": {
+      "de": "print(type(42))",
+      "en": "print(type(42))",
+      "fr": "print(type(42))"
+    },
+    "sql.AggregateMisuse": {
+      "de": "WITH t(n) AS (VALUES(1),(1)) SELECT n FROM t GROUP BY n HAVING COUNT(*) > 1;",
+      "en": "WITH t(n) AS (VALUES(1),(1)) SELECT n FROM t GROUP BY n HAVING COUNT(*) > 1;",
+      "fr": "WITH t(n) AS (VALUES(1),(1)) SELECT n FROM t GROUP BY n HAVING COUNT(*) > 1;"
+    },
+    "sql.AmbiguousColumn": {
+      "de": "SELECT a.id FROM (SELECT 1 AS id) AS a JOIN (SELECT 1 AS id) AS b ON a.id = b.id;",
+      "en": "SELECT a.id FROM (SELECT 1 AS id) AS a JOIN (SELECT 1 AS id) AS b ON a.id = b.id;",
+      "fr": "SELECT a.id FROM (SELECT 1 AS id) AS a JOIN (SELECT 1 AS id) AS b ON a.id = b.id;"
+    },
+    "sql.CheckConstraint": {
+      "de": "CREATE TABLE note (n REAL CHECK(n BETWEEN 1 AND 6));\nINSERT INTO note VALUES (5);",
+      "en": "CREATE TABLE note (n REAL CHECK(n BETWEEN 1 AND 6));\nINSERT INTO note VALUES (5);",
+      "fr": "CREATE TABLE note (n REAL CHECK(n BETWEEN 1 AND 6));\nINSERT INTO note VALUES (5);"
+    },
+    "sql.CompoundColumns": {
+      "de": "SELECT 1 AS id, 'Ada' AS nom UNION ALL SELECT 2, 'Lin';",
+      "en": "SELECT 1 AS id, 'Ada' AS nom UNION ALL SELECT 2, 'Lin';",
+      "fr": "SELECT 1 AS id, 'Ada' AS nom UNION ALL SELECT 2, 'Lin';"
+    },
+    "sql.DatatypeMismatch": {
+      "de": "CREATE TABLE eleve (id INTEGER PRIMARY KEY);\nINSERT INTO eleve VALUES (1);",
+      "en": "CREATE TABLE eleve (id INTEGER PRIMARY KEY);\nINSERT INTO eleve VALUES (1);",
+      "fr": "CREATE TABLE eleve (id INTEGER PRIMARY KEY);\nINSERT INTO eleve VALUES (1);"
+    },
+    "sql.DuplicateColumn": {
+      "de": "CREATE TABLE mesure (debut INTEGER, fin INTEGER);",
+      "en": "CREATE TABLE mesure (debut INTEGER, fin INTEGER);",
+      "fr": "CREATE TABLE mesure (debut INTEGER, fin INTEGER);"
+    },
+    "sql.ForeignKeyConstraint": {
+      "de": "PRAGMA foreign_key_check;",
+      "en": "PRAGMA foreign_key_check;",
+      "fr": "PRAGMA foreign_key_check;"
+    },
+    "sql.IncompleteInput": {
+      "de": "SELECT (2 + 3);",
+      "en": "SELECT (2 + 3);",
+      "fr": "SELECT (2 + 3);"
+    },
+    "sql.MissingColumn": {
+      "de": "SELECT 'Ada' AS prenom;",
+      "en": "SELECT 'Ada' AS prenom;",
+      "fr": "SELECT 'Ada' AS prenom;"
+    },
+    "sql.MissingFunction": {
+      "de": "SELECT LENGTH('Ada');",
+      "en": "SELECT LENGTH('Ada');",
+      "fr": "SELECT LENGTH('Ada');"
+    },
+    "sql.MissingTable": {
+      "de": "SELECT name FROM sqlite_schema WHERE type = 'table';",
+      "en": "SELECT name FROM sqlite_schema WHERE type = 'table';",
+      "fr": "SELECT name FROM sqlite_schema WHERE type = 'table';"
+    },
+    "sql.NotNullConstraint": {
+      "de": "CREATE TABLE livre (titre TEXT NOT NULL);\nINSERT INTO livre (titre) VALUES ('Atlas');",
+      "en": "CREATE TABLE livre (titre TEXT NOT NULL);\nINSERT INTO livre (titre) VALUES ('Atlas');",
+      "fr": "CREATE TABLE livre (titre TEXT NOT NULL);\nINSERT INTO livre (titre) VALUES ('Atlas');"
+    },
+    "sql.SyntaxError": {
+      "de": "SELECT 2 AS a, 3 AS b ORDER BY a;",
+      "en": "SELECT 2 AS a, 3 AS b ORDER BY a;",
+      "fr": "SELECT 2 AS a, 3 AS b ORDER BY a;"
+    },
+    "sql.TableExists": {
+      "de": "CREATE TABLE IF NOT EXISTS notes (valeur INTEGER);",
+      "en": "CREATE TABLE IF NOT EXISTS notes (valeur INTEGER);",
+      "fr": "CREATE TABLE IF NOT EXISTS notes (valeur INTEGER);"
+    },
+    "sql.UniqueConstraint": {
+      "de": "CREATE TABLE personne (id INTEGER PRIMARY KEY);\nINSERT INTO personne DEFAULT VALUES;",
+      "en": "CREATE TABLE personne (id INTEGER PRIMARY KEY);\nINSERT INTO personne DEFAULT VALUES;",
+      "fr": "CREATE TABLE personne (id INTEGER PRIMARY KEY);\nINSERT INTO personne DEFAULT VALUES;"
+    },
+    "sql.UnknownToken": {
+      "de": "SELECT 'aujourd''hui';",
+      "en": "SELECT 'aujourd''hui';",
+      "fr": "SELECT 'aujourd''hui';"
+    },
+    "sql.ValueCount": {
+      "de": "CREATE TABLE point (x, y);\nINSERT INTO point (x, y) VALUES (2, 3);",
+      "en": "CREATE TABLE point (x, y);\nINSERT INTO point (x, y) VALUES (2, 3);",
+      "fr": "CREATE TABLE point (x, y);\nINSERT INTO point (x, y) VALUES (2, 3);"
+    },
+    "sql.WrongArguments": {
+      "de": "SELECT LENGTH('bonjour');",
+      "en": "SELECT LENGTH('bonjour');",
+      "fr": "SELECT LENGTH('bonjour');"
+    },
+    "sql.default": {
+      "de": "SELECT 1;",
+      "en": "SELECT 1;",
+      "fr": "SELECT 1;"
+    }
+  },
   "format": "tec-diagnostics-1",
-  "version": 1
+  "version": 2
 }

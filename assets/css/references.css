@@ -1,0 +1,25 @@
+body{color:#162444;background:#fff}
+.guide-header,.reference-guide{max-width:62rem;margin:auto;padding:1.25rem clamp(1rem,4vw,3rem)}
+.guide-header{display:flex;align-items:center;gap:1.2rem;border-bottom:1px solid #d6e2f6}
+.guide-header a:first-child{margin-right:auto}
+.guide-header select{width:auto}
+.reference-guide h1{font-weight:750;letter-spacing:-.035em;margin:1rem 0 1.5rem}
+.filters{display:flex;flex-wrap:wrap;gap:1rem}
+.filters label{flex:1 1 12rem;font-weight:600}
+.filters label:last-child{flex-grow:2}
+.filters span{display:block;margin-bottom:.3rem}
+#count{margin:1rem 0;color:#465779}
+.reference-guide section{margin:2rem 0}
+.reference-guide h2{font-size:1.4rem}
+.reference-guide details{border-bottom:1px solid #d6e2f6;padding:.7rem 0}
+.reference-guide summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.reference-guide summary code{color:#224fa1}
+.reference-guide details p{margin:.65rem 0;white-space:pre-line}
+.reference-guide pre{color:#163568;background:#eff6ff;border-radius:.45rem;padding:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
+
+html:not([data-theme=light]){color-scheme:dark}
+html:not([data-theme=light]) body{color:#e6efff;background:#101c30}
+html:not([data-theme=light]) .guide-header,html:not([data-theme=light]) details{border-color:#31486a}
+html:not([data-theme=light]) :is(summary code,a){color:#a7caff}
+html:not([data-theme=light]) #count{color:#b9c9e2}
+html:not([data-theme=light]) :is(.form-select,.form-control,pre){background-color:#1b2c47;color:#e6efff;border-color:#506888}

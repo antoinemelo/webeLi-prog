@@ -53,8 +53,8 @@ self.workshopRequest = (kind, json) => {
   // TextDecoder accepts ordinary buffers, not a view over shared memory.
   return decoder.decode(new Uint8Array(bytes.subarray(0, Atomics.load(control, 1))));
 };
-self.workshopDiagnostic = (kind, detail, line, column) => {
-  self.postMessage({type:'diagnostic', kind, detail, line, column});
+self.workshopDiagnostic = (kind, detail, line, column, hint, suggestion, raw) => {
+  self.postMessage({type:'diagnostic', kind, detail, line, column, hint, suggestion, raw});
 };
 self.workshopFinished = line => {
   flushOutput(true);

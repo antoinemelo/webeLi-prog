@@ -1,7 +1,6 @@
 """Administration des versions et du compte de cette instance."""
 
 import contextlib
-import base64
 import re
 import shutil
 import getpass
@@ -269,7 +268,7 @@ def glossary_check(tables):
             raise ValueError("Le sous-chapitre appartient à un autre chapitre.")
 
 
-DIAGNOSTICS = "assets/aide/diagnostics.json"
+DIAGNOSTICS = tec_release.DIAGNOSTICS
 REFERENCE_LIMIT = 2 * 1024 * 1024
 
 
@@ -292,7 +291,42 @@ def read_diagnostics(raw):
                 or not isinstance(messages, dict) or not messages or not messages.keys() <= {"fr", "de", "en"}
                 or any(not isinstance(v, str) or not v.strip() or len(v) > 4000 for v in messages.values())):
             raise ValueError("Chaque explication doit préciser l’atelier, le type d’erreur et sa traduction.")
-    return {"format": "tec-diagnostics-1", "version": data["version"], "entries": entries}
+    result = {"format": "tec-diagnostics-1", "version": data["version"], "entries": entries}
+    if "examples" in data:
+        examples = data["examples"]
+        if not isinstance(examples, dict) or not examples.keys() <= entries.keys():
+            raise ValueError("Chaque exemple doit appartenir à une erreur existante.")
+        for key, texts in examples.items():
+            if (not isinstance(texts, dict) or not texts.keys() <= entries[key].keys()
+                    or any(not isinstance(v, str) or len(v) > 32000 for v in texts.values())):
+                raise ValueError("Chaque exemple doit avoir une explication dans la même langue.")
+        result["examples"] = examples
+    if "order" in data:
+        order = data["order"]
+        if (not isinstance(order, list) or not all(isinstance(k, str) for k in order)
+                or len(order) != len(entries) or set(order) != set(entries)):
+            raise ValueError("L’ordre doit contenir chaque erreur une seule fois.")
+        result["order"] = order
+    return result
+
+
+def provided_diagnostics(admin):
+    info = tec_release.installed(admin.root)
+    if not info or DIAGNOSTICS not in info["files"]:
+        raise AdminError(404, "Cette instance ne dispose pas de manifeste de diffusion.")
+    digest = info["files"][DIAGNOSTICS]
+    for path in (admin.state / "catalogues" / (digest + ".json"), admin.root / DIAGNOSTICS):
+        if path.is_file():
+            raw = path.read_bytes()
+            if tec_release.sha(raw) == digest:
+                return read_diagnostics(raw)
+    commit, remote = tec_release.latest()
+    if remote["files"].get(DIAGNOSTICS) != digest:
+        raise AdminError(409, "Installez la version Git courante avant de charger son catalogue.")
+    raw = tec_release.download(f"https://raw.githubusercontent.com/{tec_release.REPO}/{commit}/{DIAGNOSTICS}", REFERENCE_LIMIT)
+    if tec_release.sha(raw) != digest:
+        raise AdminError(409, "Le catalogue reçu diffère du manifeste installé.")
+    return read_diagnostics(raw)
 
 
 def preview_diagnostics(admin, csrf, incoming, base):
@@ -304,7 +338,11 @@ def preview_diagnostics(admin, csrf, incoming, base):
             raise AdminError(409, "Les explications ont changé. Rechargez la page.")
         old = read_diagnostics(raw)
         before, after = old["entries"], data["entries"]
-        changed = before != after
+        old_examples, examples = old.get("examples", {}), data.get("examples", {})
+        common = before.keys() & after.keys()
+        edited = [k for k in common if before[k] != after[k] or old_examples.get(k) != examples.get(k)]
+        reordered = old.get("order", list(before)) != data.get("order", list(after))
+        changed = before.keys() != after.keys() or edited or reordered
         if not changed and data["version"] <= old["version"]:
             return {"draft": None, "summary": ["Le contenu correspond à la version installée."]}
         data["version"] = data_version(max(data["version"], old["version"] + 1))
@@ -312,11 +350,12 @@ def preview_diagnostics(admin, csrf, incoming, base):
         if len(staged) > REFERENCE_LIMIT:
             raise ValueError("Base trop volumineuse.")
         atomic_write(reference_draft(admin, csrf, "diagnostics"), staged, 0o600)
-        common = before.keys() & after.keys()
         return {"draft": tec_release.sha(staged), "summary": [
             f'Version {data["version"]} · {len(after.keys()-before.keys())} ajout(s), '
-            f'{sum(before[k] != after[k] for k in common)} modification(s), '
-            f'{len(before.keys()-after.keys())} suppression(s).']}
+            f'{len(edited)} modification(s), '
+            f'{len(before.keys()-after.keys())} suppression(s).']
+            + (["Ordre de classement modifié."] if reordered else [])
+            + ["Modifié · " + k for k in sorted(edited)[:12]]}
 
 
 def reference_draft(admin, csrf, kind):
@@ -374,42 +413,50 @@ def publish_reference(admin, csrf, kind, base, draft):
         if tec_release.sha(raw) != draft:
             raise AdminError(409, "Le brouillon a changé. Prévisualisez de nouveau.")
         previous = "glossary-previous.db" if glossary else "diagnostics-previous.json"
+        if not glossary:
+            info = tec_release.installed(admin.root)
+            if info and info["files"].get(DIAGNOSTICS) == base:
+                tec_release.write(admin.state / "catalogues" / (base + ".json"), old, 0o600)
         atomic_write(admin.state / previous, old, 0o600)
         tec_release.write(path, raw)
         staged.unlink()
 
 
-def glossary_panel(csrf):
-    return account_bar(csrf, '<a href="./">Versions et mises à jour</a>') + f'''
-<section class="admin-card" id="lexicon" data-csrf="{escape(csrf)}"><h2>Lexiques</h2>
-<div class="actions"><button id="lex-remote">Vérifier sur webe.li</button>
-<button id="lex-download" hidden>Télécharger la version disponible</button>
-<a href="./?export=lexicon">Exporter la base SQLite</a><button id="lex-restore">Restaurer la version précédente…</button></div>
-<label>Importer un lexique (.db ou .json)<input type="file" id="lex-file" accept=".db,.sqlite,.json"></label>
-<p role="status" id="lex-status"></p>
-<fieldset id="lex-fields" disabled><legend>Contenu du lexique</legend>
-<label>Atelier<select id="lex-theme"></select></label><label>Langue<select id="lex-lang"></select></label>
-<label>Chapitre<select id="lex-chapter"></select></label><label>Sous-chapitre<select id="lex-sub"></select></label>
-<div class="actions"><button id="lex-add-chapter">Ajouter un chapitre</button><button id="lex-add-sub">Ajouter un sous-chapitre</button></div>
-<label>Rechercher un terme<input id="lex-search" type="search"></label><label>Terme à modifier<select id="lex-term"></select></label>
-<label>Terme<input id="lex-name"></label><label>Explication<textarea id="lex-text" rows="3"></textarea></label>
-<label>Exemple<textarea id="lex-example" rows="3"></textarea></label><label>Ordre<input type="number" min="0" id="lex-rank"></label>
-<div class="actions"><button id="lex-save">Garder dans le brouillon</button><button id="lex-delete">Retirer ce terme</button></div></fieldset>
-<div class="actions"><button id="lex-preview">Prévisualiser la publication</button>
-<button id="lex-publish" class="primary" hidden>Publier ce lexique</button></div><pre id="lex-summary"></pre></section>
-<script defer src="../assets/js/dist/sql-js@1.13.0/sql-wasm.js"></script><script defer src="editor.js"></script>'''
-
-
-def diagnostics_panel(csrf):
-    return account_bar(csrf, '<a href="./">Versions et mises à jour</a>') + f'''
-<section class="admin-card" id="diagnostics" data-csrf="{escape(csrf)}"><h2>Explications des erreurs</h2>
-<div class="actions"><a href="./?export=diagnostics">Exporter la base JSON</a>
-<button id="err-check">Vérifier sur webe.li</button><button id="err-download" hidden>Télécharger la version disponible</button>
-<button id="err-restore">Restaurer la version précédente…</button></div>
-<label>Importer une base d’explications (.json)<input type="file" id="err-file" accept=".json"></label>
-<p id="err-status" role="status"></p><button id="err-preview" disabled>Prévisualiser les changements</button>
-<pre id="err-summary"></pre><button id="err-publish" class="primary" hidden>Publier ces explications</button></section>
-<script defer src="editor.js"></script>'''
+def reference_panel(csrf, kind):
+    glossary = kind == "lexicon"
+    export_format = "SQLite" if glossary else "JSON"
+    accept = ".db,.sqlite,.json" if glossary else ".json"
+    sql = '<script defer src="../assets/js/dist/sql-js@1.13.0/sql-wasm.js"></script>' if glossary else ''
+    supplement = '' if glossary else '<button id="ref-provided">Compléter avec le catalogue TEC installé</button>'
+    public_view = "../assets/aide/lexique.html" if glossary else "../assets/aide/erreurs.html"
+    tabs = ''.join(
+        f'<a class="nav-link{" active" if key == kind else ""}" href="./?{key}=edit"'
+        + (' aria-current="page"' if key == kind else '') + f'>{label}</a>'
+        for key, label in (("lexicon", "Lexiques"), ("diagnostics", "Explications des erreurs"))
+    )
+    return account_bar(csrf, '<a href="./">Retour aux versions</a>') + f'''
+<section class="reference" id="{kind}" data-csrf="{escape(csrf)}">
+<nav class="nav nav-underline ref-tabs" aria-label="Bases pédagogiques">{tabs}</nav>
+<div class="ref-toolbar"><span id="ref-version"></span>
+<button type="button" id="ref-import"><i class="bi bi-upload"></i> Importer</button>
+<input hidden type="file" id="ref-file" accept="{accept}">
+<a class="ref-action" href="./?export={kind}"><i class="bi bi-download"></i> Exporter {export_format}</a>
+<a class="ref-action" href="{public_view}" target="_blank" rel="noopener">Vue élève ↗</a>
+<details id="ref-transfer"><summary>Versions</summary><div>
+<button id="ref-check">Vérifier sur webe.li</button><button id="ref-download" hidden>Télécharger la version disponible</button>
+{supplement}<button id="ref-restore">Charger la version précédente</button></div></details></div>
+<div class="ref-workspace">
+<section class="ref-sidebar" aria-label="Structure"><div class="ref-side-head"><h2>Structure</h2>
+<input type="search" id="ref-search" placeholder="Rechercher…" aria-label="Rechercher dans la structure"></div>
+<nav id="ref-tree" aria-label="Arborescence"></nav></section>
+<section class="ref-sheet" aria-label="Fiche sélectionnée"><div id="ref-detail"></div></section>
+</div>
+<div class="ref-footer"><p id="ref-status" role="status">Chargement de la base…</p>
+<button id="ref-preview" class="primary" disabled>Prévisualiser les changements</button>
+<button id="ref-publish" class="primary" hidden>Publier sur cette instance</button></div>
+<pre id="ref-summary" hidden></pre></section>
+{sql}<script defer src="../assets/js/reference-model.js?v=1"></script>
+<script defer src="../assets/js/reference-editor.js?v=1"></script>'''
 
 
 def versions_panel(admin, csrf, candidate=None):
@@ -419,24 +466,20 @@ def versions_panel(admin, csrf, candidate=None):
     panel = bar + f'''<section class="admin-card"><h2>Versions et mises à jour</h2>
 <p>Version installée : <strong>{current}</strong></p>
 <form action="./" method="post">{hidden("csrf", csrf)}{hidden("action", "check_release")}
-<button>Vérifier sur webe.li</button></form>'''
+<button>Vérifier sur GitHub</button></form>'''
     if candidate:
         commit, release = candidate
         version = escape(release["version"])
         if info == release:
             panel += "<p>Cette instance est à jour.</p>"
         elif info and tec_release.version_key(release["version"]) <= tec_release.version_key(info["version"]):
-            panel += "<p>webe.li ne propose aucune version plus récente.</p>"
+            panel += "<p>La branche Git ne propose aucune version plus récente.</p>"
         else:
             panel += f'''<p>Version disponible : <strong>{version}</strong> · <code>{commit[:12]}</code></p>
 <form action="./" method="post">{hidden("action", "install_release")}{hidden("csrf", csrf)}{hidden("commit", commit)}
 <button class="primary">Installer la version {version}</button></form>'''
-    return panel + f"""</section><section class="admin-card" id="distribution" data-csrf="{escape(csrf)}">
-<h2>Déposer une version signée</h2><label>Paquet préparé par le script de publication<input type="file" accept=".zip" id="release-file"></label>
-<button type="button" id="release-upload">Vérifier et déposer le paquet</button><p role="status" id="release-status"></p>
-</section><section class="admin-card"><h2>Lexiques</h2><a href="./?lexicon=edit">Gérer et mettre à jour les lexiques</a></section>
-<section class="admin-card"><h2>Explications des erreurs</h2><a href="./?diagnostics=edit">Gérer les explications des ateliers</a></section>
-<script defer src="editor.js"></script>"""
+    return panel + """</section><section class="admin-card"><h2>Lexiques</h2><a href="./?lexicon=edit">Gérer et mettre à jour les lexiques</a></section>
+<section class="admin-card"><h2>Explications des erreurs</h2><a href="./?diagnostics=edit">Gérer les explications des ateliers</a></section>"""
 
 
 class AdminHandler:
@@ -447,6 +490,11 @@ class AdminHandler:
 
     def admin_page(self, status, panel, message="", *, error=False):
         template = (ROOT / "admin/index.html").read_text(encoding="utf-8")
+        if 'class="reference"' in panel:
+            template = template.replace("<!-- reference-styles -->",
+                '<link rel="stylesheet" href="../assets/css/dist/bootstrap@5.3.8/bootstrap_min.css">'
+                '<link rel="stylesheet" href="../assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">')
+            template = template.replace("<h1>Administration</h1>", "<h1>Ressources pédagogiques</h1>")
         before, _, rest = template.partition("<!-- admin-panel -->")
         _, _, after = rest.partition("<!-- /admin-panel -->")
         notice = ""
@@ -457,7 +505,7 @@ class AdminHandler:
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -520,33 +568,6 @@ class AdminHandler:
                     return self.admin_redirect("./", cookie)
                 if not csrf or not hmac.compare_digest(csrf.encode(), data.get("csrf", "").encode()):
                     raise AdminError(403, "Session expirée ou formulaire invalide. Reconnectez-vous.")
-                if action == "release_chunk":
-                    upload = data.get("upload", "")
-                    if not re.fullmatch(r"[0-9a-f]{32}", upload):
-                        raise ValueError("Identifiant de dépôt invalide.")
-                    # One bounded temporary package per authenticated session.
-                    folder = admin.state / ("upload-" + hashlib.sha256(csrf.encode()).hexdigest())
-                    offset = int(data["offset"])
-                    chunk = base64.b64decode(data["chunk"], validate=True)
-                    if len(chunk) > 512 * 1024 or offset < 0 or offset + len(chunk) > tec_release.LIMIT:
-                        raise ValueError("Taille du paquet invalide.")
-                    with admin.lock:
-                        marker = folder.with_suffix(".id")
-                        if offset == 0:
-                            atomic_write(marker, upload.encode(), 0o600)
-                            atomic_write(folder, b"", 0o600)
-                        if not marker.exists() or marker.read_text() != upload or folder.stat().st_size != offset:
-                            raise AdminError(409, "Le transfert a changé. Recommencez le dépôt.")
-                        with folder.open("ab") as stream:
-                            stream.write(chunk)
-                        if data.get("final") == "1":
-                            try:
-                                revision, info = tec_release.deposit(admin.root, admin.state, folder.read_bytes())
-                            finally:
-                                folder.unlink(missing_ok=True)
-                                marker.unlink(missing_ok=True)
-                            return self.admin_json(dict(revision=revision, version=info["version"]))
-                    return self.admin_json(dict(received=offset + len(chunk)))
                 if action == "lex_preview":
                     return self.admin_json(glossary_preview(admin, csrf, json.loads(data["tables"]), data["base"], int(data.get("version", 0))))
                 if action in {"reference_versions", "lex_remote", "diagnostics_remote"}:
@@ -562,20 +583,7 @@ class AdminHandler:
                     publish_reference(admin, csrf, "glossary", data["base"], data["draft"])
                     return self.admin_json({"published": True})
                 if action == "check_release":
-                    local = admin.state / "distribution" / "release.json"
-                    cached = tec_release.read_catalogue(local.read_bytes(), admin.root / tec_release.PUBLIC_KEY) if local.exists() else None
-                    if cached and admin.origin == "https://webe.li":
-                        candidate = cached
-                    else:
-                        try:
-                            candidate = tec_release.latest()
-                        except tec_release.ReleaseError:
-                            if not cached:
-                                raise
-                            candidate = cached
-                        if cached and tec_release.version_key(cached[1]["version"]) > tec_release.version_key(candidate[1]["version"]):
-                            candidate = cached
-                    return self.admin_page(200, versions_panel(admin, csrf, candidate))
+                    return self.admin_page(200, versions_panel(admin, csrf, tec_release.latest()))
                 if action == "install_release":
                     with admin.lock:
                         if not admin.session(token):
@@ -611,7 +619,9 @@ class AdminHandler:
                 self.wfile.write(body)
                 return
             if query.get("diagnostics") == "edit":
-                return self.admin_page(200, diagnostics_panel(csrf))
+                return self.admin_page(200, reference_panel(csrf, "diagnostics"))
+            if query.get("diagnostics") == "provided":
+                return self.admin_json(provided_diagnostics(admin))
             if query.get("diagnostics") in {"data", "previous"}:
                 active = query["diagnostics"] == "data"
                 path = admin.root / DIAGNOSTICS if active else admin.state / "diagnostics-previous.json"
@@ -620,7 +630,7 @@ class AdminHandler:
                 raw = path.read_bytes()
                 return self.admin_json(read_diagnostics(raw) | {"base": tec_release.sha(raw)})
             if query.get("lexicon") == "edit":
-                return self.admin_page(200, glossary_panel(csrf))
+                return self.admin_page(200, reference_panel(csrf, "lexicon"))
             if query.get("lexicon") in {"data", "previous"}:
                 path = admin.root / GLOSSARY if query["lexicon"] == "data" else admin.state / "glossary-previous.db"
                 if not path.exists():

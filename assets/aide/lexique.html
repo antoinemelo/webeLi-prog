@@ -18,6 +18,8 @@
   <link rel="stylesheet" href="../css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
   <link rel="stylesheet" href="../css/app.css">
 
+  <script defer src="../js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js"></script>
+
   <!-- SQL.js -->
   <script src="../js/dist/sql-js@1.13.0/sql-wasm.js"></script>
 
@@ -148,12 +150,13 @@
         <img src="../images/tec-domino.svg" width="28" height="28" alt="">
         <span>TEC · Lexique</span>
       </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#topnav">
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#topnav" aria-controls="topnav" aria-expanded="false" aria-label="Navigation">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div id="topnav" class="collapse navbar-collapse">
         <ul class="navbar-nav ms-auto align-items-lg-center">
           <li class="nav-item"><a class="nav-link" href="../../labs/">Guide utilisateur</a></li>
+          <li class="nav-item"><a class="nav-link" id="error-guide" href="erreurs.html">Erreurs courantes</a></li>
           <li class="nav-item ms-lg-3">
             <a class="btn btn-outline-light btn-sm btn-print" href="#" onclick="window.print()">
               <i class="bi bi-printer"></i> Imprimer / PDF
@@ -182,6 +185,7 @@
       <section class="col-12 col-lg-9">
         <h1>Lexique complet</h1>
         <p class="text-secondary">Choisissez une thématique dans le sommaire.</p>
+        <label class="mb-3">Langue des fiches <select id="lex-lang" class="form-select"></select></label>
         <div id="lexiqueContent"></div>
       </section>
     </div>
@@ -190,7 +194,7 @@
 	<a href="#" class="back-top-fixed" id="backTopBtn" title="Retour en haut">
 	  <i class="bi bi-arrow-up"></i>
 	</a>
-	
+
 <script>
 let db;
 
@@ -208,7 +212,13 @@ async function init() {
     }
 
     const buffer = await response.arrayBuffer();
+    db?.close();
     db = new SQL.Database(new Uint8Array(buffer));
+    const menu=document.getElementById('lex-lang'), selected=menu.value || new URLSearchParams(location.search).get('lang');
+    menu.replaceChildren(new Option('Toutes les langues',''));
+    for(const [code,name] of db.exec('SELECT code,nom FROM langues ORDER BY nom')[0]?.values || [])menu.add(new Option(name,code));
+    if([...menu.options].some(option=>option.value===selected))menu.value=selected;
+    menu.onchange=renderLexique;
     renderLexique();
   } catch (err) {
     console.error("Init error:", err);
@@ -299,11 +309,15 @@ function renderLexique() {
     LEFT JOIN CHAPITRES c ON COALESCE(t.id_chapitre, sc.id_chapitre) = c.id
     LEFT JOIN THEMES th         ON th.id = c.id_theme
     LEFT JOIN LANGUES l         ON c.id_langue = l.id
-    ORDER BY th.nom, chap_rang, sc_rang, t.rang;
+    WHERE ($lang = '' OR l.code = $lang)
+    ORDER BY th.nom, l.code, chap_rang, c.id, sc_rang, sc.id, t.rang, t.id;
   `;
 
-  const res = db.exec(sql);
+  const lang = document.getElementById("lex-lang").value;
+  document.getElementById("error-guide").href = lang ? "erreurs.html?"+new URLSearchParams({lang}) : "erreurs.html";
+  const res = db.exec(sql, {$lang:lang});
   if (!res.length) {
+    document.getElementById("toc").replaceChildren();
     document.getElementById("lexiqueContent").innerHTML = "<p>Aucune donnée trouvée.</p>";
     return;
   }
@@ -342,18 +356,17 @@ function renderLexique() {
       entries.push(`<h3 id="chap-${idChap}"><i class="bi bi-bookmark me-1"></i>${escapeHtml(chap)}</h3>`);
     }
 
-	const SHOW_SOUS_CHAPITRES = false;
-	if (SHOW_SOUS_CHAPITRES && idSc !== null && idSc !== currentScId) {
-	  currentScId = idSc;
-	  entries.push(`<h4>${escapeHtml(souschap)}</h4>`);
-	}
+    if (idSc !== null && idSc !== currentScId) {
+      currentScId = idSc;
+      entries.push(`<h4>${escapeHtml(souschap)}</h4>`);
+    }
 
     const expHtml = renderSafeHtml(nlToBrExceptQuoted(explication));
     const exText  = normalizeCodeTextExceptQuoted(exemple);
 
     entries.push(`
       <div class="term">
-        <div class="explication">${expHtml}</div>
+        <div class="explication"><strong>${escapeHtml(terme)}</strong><br>${expHtml}</div>
         ${exemple ? `<pre class="exemple"><code>${escapeHtml(exText)}</code></pre>` : ""}
       </div>`);
   });
@@ -361,6 +374,9 @@ function renderLexique() {
   toc.innerHTML = links.join("");
 }
 
+const publicationKey = 'tec-references:'+new URL('../../',location.href).pathname+':lexicon';
+window.addEventListener('storage',e=>{ if(e.key===publicationKey)init(); });
+window.addEventListener('pageshow',e=>{ if(e.persisted)init(); });
 init();
 </script>
 
