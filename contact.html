@@ -3,26 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f9fc">
+  <meta name="theme-color" content="#ffffff">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'">
   <title data-i18n="contactTab">Contact · TEC</title>
-  <link rel="icon" href="assets/images/tec-favicon.ico" sizes="16x16 32x32 48x48 64x64">
-  <link rel="icon" href="assets/images/tec-domino.svg" type="image/svg+xml" sizes="any">
-  <link rel="apple-touch-icon" href="assets/images/tec-touch.png">
-  <link rel="manifest" href="assets/manifest.json">
-  <link rel="stylesheet" href="assets/css/portal.css">
+  <link rel="icon" href="assets/images/tec-favicon.ico?v=2026Q4.4" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="assets/images/tec-domino.svg?v=2026Q4.4" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="assets/images/tec-touch.png?v=2026Q4.4">
+  <link rel="manifest" href="assets/manifest.json?v=2026Q4.4">
+  <link rel="stylesheet" href="assets/css/portal.css?v=2026Q4.4">
   <link rel="stylesheet" href="assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
-  <script defer src="assets/js/dico.js"></script>
-  <script defer src="assets/js/theme.js"></script>
-  <script defer src="assets/js/portal.js"></script>
-  <script defer src="assets/js/contact.js"></script>
+  <script defer src="assets/js/dico.js?v=2026Q4.4"></script>
+  <script defer src="assets/js/theme.js?v=2026Q4.4"></script>
+  <script defer src="assets/js/portal.js?v=2026Q4.4"></script>
+  <script defer src="assets/js/contact.js?v=2026Q4.4"></script>
 </head>
 <body>
   <header class="mast"><div class="wrap mast-inner">
-    <a class="wordmark" href="./"><img src="assets/images/tec-logo.svg" alt="TEC" width="112" height="32"></a>
+    <a class="wordmark" href="./"><img src="assets/images/tec-logo.svg?v=2026Q4.4" alt="TEC" width="112" height="32"></a>
     <nav class="main-nav" aria-label="Navigation"><a href="./#ateliers" data-i18n="portalTools">Ateliers</a><a href="labs/" data-i18n="portalGuide">Guide</a></nav>
     <div class="preferences" hidden>
-      <label class="language"><i class="bi bi-globe2" aria-hidden="true"></i><span class="sr-only" data-i18n="langMenu">Langue</span><select id="language"><option value="fr" lang="fr" aria-label="Français">FR</option><option value="de" lang="de" aria-label="Deutsch">DE</option><option value="en" lang="en" aria-label="English">EN</option></select></label>
+      <fieldset id="language" class="language">
+        <legend class="sr-only" data-i18n="langMenu">Langue</legend>
+        <label lang="fr"><input type="radio" name="lang" value="fr" aria-label="Français"><span>FR</span></label>
+        <label lang="de"><input type="radio" name="lang" value="de" aria-label="Deutsch"><span>DE</span></label>
+        <label lang="en"><input type="radio" name="lang" value="en" aria-label="English"><span>EN</span></label>
+      </fieldset>
       <button class="theme-button" id="themeBtn" type="button"><i class="bi bi-circle-half" aria-hidden="true"></i><span class="sr-only" data-i18n="themeLabel">Affichage</span></button>
     </div>
   </div></header>

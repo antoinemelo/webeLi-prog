@@ -59,9 +59,20 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(len(set(colors.values())), 6)
         for asset in ("tec-domino.svg", "tec-logo.svg"):
             svg = ElementTree.parse(ROOT / "assets/images" / asset)
+            self.assertIsNone(svg.find("{*}rect"), asset)
             dots = svg.findall("{*}circle")
             self.assertEqual(len(dots), 6)
             self.assertEqual({dot.get("data-tool"): dot.get("fill") for dot in dots}, colors)
+
+    def test_workshops_share_their_tile_icon_with_their_header_and_tab(self):
+        home = (ROOT / "index.html").read_text(encoding="utf-8")
+        for lab in ("dactylo", "html", "javascript", "markdown", "python", "sql"):
+            with self.subTest(lab=lab):
+                icon = f"assets/images/{lab}.svg"
+                self.assertRegex(home, rf'href="labs/{lab}/">\s*<img class="tile-icon" src="{re.escape(icon)}"')
+                page = (ROOT / f"labs/{lab}/index.html").read_text(encoding="utf-8")
+                self.assertIn(f'<link rel="icon" href="../../{icon}"', page)
+                self.assertIn(f'<img src="../../{icon}"', page)
 
     def test_languages_have_no_duplicate_keys(self):
         for language in ("fr", "de", "en"):

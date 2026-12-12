@@ -32,7 +32,7 @@ window.Theme=(function(){
 
     // Meta theme-color pour la barre d’adresse mobile
     const metaTheme=document.querySelector('meta[name="theme-color"]');
-    if(metaTheme) metaTheme.setAttribute('content', isLight ? '#f7f9fc' : '#0b1220');
+    if(metaTheme) metaTheme.setAttribute('content', isLight ? '#ffffff' : '#0b1732');
   }
 
   function set(mode){
