@@ -775,8 +775,9 @@ function applyLang(lang) {
     const value = translations[lang][el.dataset.i18n];
     if (value !== undefined) el.textContent = value;
   });
-  const selector = document.getElementById("language");
-  if (selector) selector.value = lang;
+  document.querySelectorAll("#language input[type=radio]").forEach(option => {
+    option.checked = option.value === lang;
+  });
   document.dispatchEvent(new Event("tec-language-change"));
 }
 

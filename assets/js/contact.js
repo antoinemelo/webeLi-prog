@@ -15,16 +15,17 @@ async function openContact() {
     localContact.hidden = false;
     return;
   }
+  const hosted = location.origin + location.pathname === localContact.querySelector("a").href;
+  if (hosted) {
+    form.hidden = false;
+    return;
+  }
   try {
     const response = await fetch(endpoint, {credentials: "omit", cache: "no-store"});
     if (!response.ok || (await response.json()).available !== true) throw new Error();
     form.hidden = false;
   } catch {
-    if (location.href.split(/[?#]/)[0] === localContact.querySelector("a").href) {
-      showFeedback("contactUnavailable");
-    } else {
-      localContact.hidden = false;
-    }
+    localContact.hidden = false;
   }
 }
 

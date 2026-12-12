@@ -1,6 +1,5 @@
 const preferences = document.querySelector(".preferences");
-const languageSelect = document.getElementById("language");
-languageSelect.addEventListener("change", () => setLang(languageSelect.value));
+document.getElementById("language").addEventListener("change", event => setLang(event.target.value));
 preferences.hidden = false;
 
 const toolGrid = document.querySelector(".tool-grid");

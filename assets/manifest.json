@@ -4,11 +4,11 @@
   "start_url": "../",
   "scope": "../",
   "display": "standalone",
-  "background_color": "#f7f9fc",
+  "background_color": "#ffffff",
   "theme_color": "#006c6d",
   "icons": [
-    {"src": "images/tec-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "images/tec-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "images/tec-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "images/tec-192.png?v=2026Q4.4", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "images/tec-512.png?v=2026Q4.4", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "images/tec-maskable.png?v=2026Q4.4", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }

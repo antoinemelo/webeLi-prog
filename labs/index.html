@@ -3,26 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f9fc">
+  <meta name="theme-color" content="#ffffff">
   <title data-i18n="guideTab">Guide des ateliers · TEC</title>
-  <link rel="icon" href="../assets/images/tec-favicon.ico" sizes="16x16 32x32 48x48 64x64">
-  <link rel="icon" href="../assets/images/tec-domino.svg" type="image/svg+xml" sizes="any">
-  <link rel="apple-touch-icon" href="../assets/images/tec-touch.png">
-  <link rel="manifest" href="../assets/manifest.json">
+  <link rel="icon" href="../assets/images/tec-favicon.ico?v=2026Q4.4" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="../assets/images/tec-domino.svg?v=2026Q4.4" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="../assets/images/tec-touch.png?v=2026Q4.4">
+  <link rel="manifest" href="../assets/manifest.json?v=2026Q4.4">
   <link rel="stylesheet" href="../assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
-  <link rel="stylesheet" href="../assets/css/portal.css">
-  <script defer src="../assets/js/dico.js"></script>
-  <script defer src="../assets/js/theme.js"></script>
+  <link rel="stylesheet" href="../assets/css/portal.css?v=2026Q4.4">
+  <script defer src="../assets/js/dico.js?v=2026Q4.4"></script>
+  <script defer src="../assets/js/theme.js?v=2026Q4.4"></script>
   <script defer src="../assets/js/visits.js"></script>
-  <script defer src="../assets/js/portal.js"></script>
+  <script defer src="../assets/js/portal.js?v=2026Q4.4"></script>
 </head>
 <body>
   <a class="skip" href="#generalites" data-i18n="guideSkip">Aller au guide</a>
   <header class="mast"><div class="wrap mast-inner">
-    <a class="wordmark" href="../"><img src="../assets/images/tec-logo.svg" alt="TEC" width="112" height="32"></a>
+    <a class="wordmark" href="../"><img src="../assets/images/tec-logo.svg?v=2026Q4.4" alt="TEC" width="112" height="32"></a>
     <nav class="main-nav" aria-label="Navigation"><a href="../#ateliers" data-i18n="portalTools">Ateliers</a><a href="./" aria-current="page" data-i18n="portalGuide">Guide</a></nav>
     <div class="preferences" hidden>
-      <label class="language"><i class="bi bi-globe2" aria-hidden="true"></i><span class="sr-only" data-i18n="langMenu">Langue</span><select id="language"><option value="fr" lang="fr" aria-label="Français">FR</option><option value="de" lang="de" aria-label="Deutsch">DE</option><option value="en" lang="en" aria-label="English">EN</option></select></label>
+      <fieldset id="language" class="language">
+        <legend class="sr-only" data-i18n="langMenu">Langue</legend>
+        <label lang="fr"><input type="radio" name="lang" value="fr" aria-label="Français"><span>FR</span></label>
+        <label lang="de"><input type="radio" name="lang" value="de" aria-label="Deutsch"><span>DE</span></label>
+        <label lang="en"><input type="radio" name="lang" value="en" aria-label="English"><span>EN</span></label>
+      </fieldset>
       <button class="theme-button" id="themeBtn" type="button"><i class="bi bi-circle-half" aria-hidden="true"></i><span class="sr-only" data-i18n="themeLabel">Affichage</span></button>
     </div>
   </div></header>
@@ -37,30 +42,30 @@
         <a href="#python">Python</a><a href="#sql">SQL</a><a href="#dactylo" data-i18n="portalTyping">Dactylo</a><a href="#ressources" data-i18n="portalResources">Ressources</a><a href="#a-propos" data-i18n="guideAbout">À propos de WebeLi</a>
       </nav>
       <div class="guide-body">
-        <section class="html" id="html-css"><h2><i class="bi bi-code-slash tile-icon" aria-hidden="true"></i> HTML / CSS</h2>
+        <section class="html" id="html-css"><h2><img class="tile-icon" src="../assets/images/html.svg" width="36" height="36" alt=""> HTML / CSS</h2>
           <p data-i18n="guideHtml">Saisissez le titre suivant dans l’éditeur puis cliquez sur Aperçu. Modifiez sa couleur et relancez l’aperçu. La touche F9 fait de même.</p>
           <pre><code>&lt;h1 style="color: teal"&gt;Ma première page&lt;/h1&gt;</code></pre><a href="html/" data-i18n="guideOpenHtml">Ouvrir HTML / CSS →</a>
         </section>
-        <section class="javascript" id="javascript"><h2><i class="bi bi-braces tile-icon" aria-hidden="true"></i> JavaScript</h2>
+        <section class="javascript" id="javascript"><h2><img class="tile-icon" src="../assets/images/javascript.svg" width="36" height="36" alt=""> JavaScript</h2>
           <p data-i18n="guideJs">Insérez ce script dans une page de l’éditeur. Lancez l’aperçu avec F9 et ouvrez la console pour lire le résultat du calcul.</p>
           <pre><code>&lt;script&gt;console.log(6 * 7);&lt;/script&gt;</code></pre><a href="javascript/" data-i18n="guideOpenJs">Ouvrir JavaScript →</a>
         </section>
-        <section class="markdown" id="markdown"><h2><i class="bi bi-markdown tile-icon" aria-hidden="true"></i> Markdown</h2>
+        <section class="markdown" id="markdown"><h2><img class="tile-icon" src="../assets/images/markdown.svg" width="36" height="36" alt=""> Markdown</h2>
           <p data-i18n="guideMd">Tapez un titre et deux éléments de liste. L’aperçu se met à jour pendant la saisie. Vous pouvez ensuite exporter le document en HTML.</p>
           <pre><code># Mon carnet
 - Une idée
 - Une question</code></pre><a href="markdown/" data-i18n="guideOpenMd">Ouvrir Markdown →</a>
         </section>
-        <section class="python" id="python"><h2><i class="bi bi-terminal tile-icon" aria-hidden="true"></i> Python</h2>
+        <section class="python" id="python"><h2><img class="tile-icon" src="../assets/images/python.svg" width="36" height="36" alt=""> Python</h2>
           <p data-i18n="guidePy">Écrivez ces deux lignes puis cliquez sur Exécuter. Saisissez votre prénom et observez le résultat dans la console.</p>
           <pre><code>prenom = input("Ton prénom ? ")
 print("Bonjour", prenom)</code></pre><a href="python/" data-i18n="guideOpenPy">Ouvrir Python →</a>
         </section>
-        <section class="sql" id="sql"><h2><i class="bi bi-database tile-icon" aria-hidden="true"></i> SQL</h2>
+        <section class="sql" id="sql"><h2><img class="tile-icon" src="../assets/images/sql.svg" width="36" height="36" alt=""> SQL</h2>
           <p data-i18n="guideSql">Lancez cette requête avec F9. SQLite affiche un tableau d’une ligne avec la valeur 7. Pour explorer des tables, chargez ensuite la base scolaire dans le menu SQLite.</p>
           <pre><code>SELECT 3 + 4 AS total;</code></pre><a href="sql/" data-i18n="guideOpenSql">Ouvrir SQL →</a>
         </section>
-        <section class="typing" id="dactylo"><h2><i class="bi bi-keyboard tile-icon" aria-hidden="true"></i> <span data-i18n="portalTyping">Dactylo</span></h2>
+        <section class="typing" id="dactylo"><h2><img class="tile-icon" src="../assets/images/dactylo.svg" width="36" height="36" alt=""> <span data-i18n="portalTyping">Dactylo</span></h2>
           <p data-i18n="guideTyping">Choisissez Technique ou Vitesse, sélectionnez un exercice puis cliquez sur Démarrer. Recopiez le texte proposé. Le menu Ma progression permet de télécharger vos résultats.</p>
           <a href="dactylo/" data-i18n="guideOpenTyping">Ouvrir Dactylo →</a>
         </section>
