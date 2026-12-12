@@ -164,8 +164,8 @@ function render(q, mode) {
       c.id AS id_chapitre, c.titre AS chapitre,
       sc.id AS id_souschapitre, sc.titre AS souschapitre
     FROM termes t
-    LEFT JOIN chapitres c       ON t.id_chapitre = c.id
     LEFT JOIN sous_chapitres sc ON t.id_souschapitre = sc.id
+    LEFT JOIN chapitres c ON COALESCE(t.id_chapitre, sc.id_chapitre) = c.id
     LEFT JOIN themes th         ON th.id = c.id_theme
     LEFT JOIN langues l         ON c.id_langue = l.id
     WHERE 1=1 ${whereLang} ${whereAtelier} ${whereAnd}
@@ -210,7 +210,7 @@ function render(q, mode) {
     });
 
     Object.values(chapitres).forEach(ch => {
-      acc.innerHTML += `<h4><i class="bi bi-journals me-2"></i>${ch.titre}</h4>`;
+      acc.innerHTML += `<h4><i class="bi bi-journals me-2"></i>${escapeHtml(ch.titre)}</h4>`;
       const container = document.createElement("div");
       container.classList.add("ms-3", "mb-2");
 
@@ -221,7 +221,7 @@ function render(q, mode) {
       Object.values(ch.souschapitres).forEach(sc => {
         let scHtml = `
           <div class="ms-3 mb-2">
-            <h6><i class="bi bi-bookmark me-2"></i>${sc.titre}</h6>
+            <h6><i class="bi bi-bookmark me-2"></i>${escapeHtml(sc.titre)}</h6>
         `;
         sc.termes.forEach(t => {
           scHtml += renderTerm(t);
@@ -299,7 +299,7 @@ function renderTerm(row, context = "") {
         <button class="accordion-button collapsed" type="button"
                 data-bs-toggle="collapse" data-bs-target="#${collapseId}">
           <span class="term-label">${escapeHtml(row.terme)}</span>
-          ${context ? `&nbsp;<span class="term-context">[<i class="bi bi-diagram-3"></i>${context}]</span>` : ""}
+          ${context ? `&nbsp;<span class="term-context">[<i class="bi bi-diagram-3"></i>${escapeHtml(context)}]</span>` : ""}
         </button>
       </h2>
       <div id="${collapseId}" class="accordion-collapse collapse">

@@ -6,8 +6,6 @@ import argparse
 from datetime import datetime, timezone
 from ftplib import FTP_TLS, error_perm
 from getpass import getpass
-from html.parser import HTMLParser
-from http.cookiejar import CookieJar
 import io
 import json
 import os
@@ -15,14 +13,12 @@ from pathlib import Path, PurePosixPath
 import posixpath
 import re
 import secrets
-import shutil
 import ssl
 import subprocess
 import sys
 import tempfile
-from urllib.parse import urlencode, urlsplit
-from urllib.request import build_opener, HTTPCookieProcessor, Request
-from zipfile import ZipFile
+from urllib.parse import urlsplit
+from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -50,6 +46,45 @@ def next_version(old):
     return version
 
 
+def publisher_key():
+    folder = Path(os.environ.get("TEC_SIGNING_DIR") or Path.home() / ".config" / "informaticli" / "tec-signing").expanduser().resolve()
+    if folder.is_relative_to(ROOT):
+        raise ValueError("La clé privée doit être conservée hors du dépôt.")
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    key = folder / "publisher.pem"
+    public = ROOT / release.PUBLIC_KEY
+    if not key.exists():
+        if public.exists():
+            raise ValueError(f"Restaurez la clé privée de diffusion dans {key}.")
+        with tempfile.TemporaryDirectory(dir=folder) as temp:
+            private = Path(temp) / "key.pem"
+            subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:3072",
+                            "-out", str(private)], check=True, stderr=subprocess.PIPE)
+            private.chmod(0o600)
+            os.link(private, key)
+    encoded = subprocess.check_output(["openssl", "pkey", "-in", str(key), "-pubout"])
+    if public.exists() and encoded != public.read_bytes():
+        raise ValueError("La clé privée ne correspond pas à la clé publique du site.")
+    release.write(public, encoded)
+    git("add", "--", release.PUBLIC_KEY)
+    return key
+
+
+def distribution(commit, key):
+    raw, files = snapshot(commit)
+    signature = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(key)], input=raw,
+                               check=True, capture_output=True).stdout
+    release.verify_signature(raw, signature)
+    package = io.BytesIO()
+    with ZipFile(package, "w", ZIP_DEFLATED) as archive:
+        for name, data in (files | {release.MANIFEST: raw, "RELEASE.sig": signature}).items():
+            archive.writestr(name, data)
+    version = release.manifest(raw)["version"]
+    dest = ROOT / "dist" / f"TEC-{version}.zip"
+    release.write(dest, package.getvalue())
+    return dest
+
+
 def publish(remote, additions):
     subprocess.run([sys.executable, "tools/check_project.py"], cwd=ROOT, check=True)
     subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=ROOT, check=True)
@@ -62,6 +97,7 @@ def publish(remote, additions):
             raise ValueError(f"Nouveau fichier invalide : {name}")
         if not release.managed(path.as_posix()) and path.parts[0] not in {"scripts", "tools", "tests", "docs"}:
             raise ValueError(f"Fichier hors du projet de diffusion : {name}")
+    key = publisher_key()
     if additions:
         git("add", "--", *additions)
     git("add", "-u", "--", ".")
@@ -85,8 +121,10 @@ def publish(remote, additions):
     if git("diff", "--cached", "--name-only"):
         git("-c", "user.name=WebeLi TEC", "-c", "user.email=noreply@webe.li",
             "commit", "-m", f"Publier TEC {version}")
-    git("push", remote, "HEAD:refs/heads/" + release.BRANCH)
     commit = git("rev-parse", "HEAD")
+    package = distribution(commit, key)
+    git("push", remote, "HEAD:refs/heads/" + release.BRANCH)
+    print(f"Paquet signé à déposer depuis Admin : {package}")
     print(f"GitHub · {release.BRANCH} · {version} · {commit}", flush=True)
     return commit
 
@@ -159,41 +197,6 @@ def ftp_create(ftp, name, content, private=False, previous=None):
             pass
 
 
-class HiddenFields(HTMLParser):
-    def __init__(self, page):
-        super().__init__()
-        self.inputs = {}
-        self.feed(page)
-
-    def handle_starttag(self, tag, attrs):
-        values = dict(attrs)
-        if tag == "input" and values.get("type") == "hidden":
-            self.inputs[values["name"]] = values.get("value", "")
-
-
-def web_install(url, password, commit, version):
-    browser = build_opener(HTTPCookieProcessor(CookieJar()))
-    admin = url + "/admin/"
-    parsed = urlsplit(url)
-    origin = f"{parsed.scheme}://{parsed.netloc}"
-    def form(data):
-        request = Request(admin, urlencode(data).encode(), headers={"Origin": origin})
-        with browser.open(request, timeout=150) as response:
-            return response.read().decode()
-    page = form(dict(action="login", username="admin", password=password))
-    csrf = HiddenFields(page).inputs.get("csrf")
-    if not csrf:
-        raise ValueError("Le serveur web ne confirme pas la connexion administrateur.")
-    try:
-        form(dict(action="install_release", csrf=csrf, commit=commit))
-        with browser.open(url + "/RELEASE.json?revision=" + commit, timeout=30) as response:
-            online = release.manifest(response.read())
-        if online["version"] != version or online != release.manifest(snapshot(commit)[0]):
-            raise ValueError("Le site public ne sert pas le manifeste demandé.")
-    finally:
-        form(dict(action="logout", csrf=csrf))
-
-
 def bootstrap(args):
     url = args.url.rstrip("/")
     parts = urlsplit(url)
@@ -216,22 +219,14 @@ def bootstrap(args):
         ftp.cwd(args.web_dir)
         if ftp_read(ftp, args.web_dir + "/index.html") is None:
             raise ValueError("L’accueil TEC est introuvable dans la destination FTPS.")
-        mailbox = ROOT / "admin/.env.contact.php"
-        if mailbox.is_file():
-            ftp_create(ftp, args.web_dir + "/admin/.env.contact.php", mailbox.read_bytes(), private=True)
         live = ftp_read(ftp, args.web_dir + "/" + release.MANIFEST)
         if live:
             info = release.manifest(live)
-            commit = git("rev-parse", "HEAD")
-            if info != release.manifest(snapshot(commit)[0]):
-                raise ValueError(f"Instance déjà installée ({info['version']}). Utilisez son administration.")
-            print(f"Le site sert déjà le manifeste de {info['version']}. Vérification de l’accès.")
-            local = json.loads(receipt.read_bytes())
-            if local["url"] != url:
-                raise ValueError("Le fichier d’accès correspond à un autre site.")
-            web_install(url, local["password"], commit, info["version"])
-            print(f"Installation confirmée : {url} · {info['version']}")
+            print(f"Instance déjà installée ({info['version']}). Ouvrez {url}/admin/ pour les mises à jour.")
             return
+        mailbox = ROOT / "admin/.env.contact.php"
+        if mailbox.is_file():
+            ftp_create(ftp, args.web_dir + "/admin/.env.contact.php", mailbox.read_bytes(), private=True)
         commit = publish(args.remote, args.add)
         raw, files = snapshot(commit)
         version = release.manifest(raw)["version"]
@@ -251,15 +246,17 @@ def bootstrap(args):
                 json.dump(account, stream, indent=2)
         ftp_create(ftp, args.private_dir + "/account.json", json.dumps({k: account[k] for k in ("salt", "hash")}).encode(), True)
         marker = args.private_dir + "/bootstrap-commit"
-        prior_commit = ftp_read(ftp, marker)
-        prior_files = {}
-        if prior_commit and prior_commit != commit.encode():
-            if not re.fullmatch(b"[0-9a-f]{40}", prior_commit):
-                raise ValueError("Marqueur de reprise FTPS invalide.")
-            _, prior_files = snapshot(prior_commit.decode())
+        prior = ftp_read(ftp, marker)
+        revision = release.sha(raw)
         for name in ["site_admin.py", "tec_release.py", "admin/hosted.py", "admin/index.html",
-                     "admin/.htaccess", "admin/index.php"]:
-            ftp_create(ftp, args.web_dir + "/" + name, files[name], previous=prior_files.get(name))
+                     "admin/.htaccess", "admin/index.php", "admin/editor.js", release.PUBLIC_KEY]:
+            ftp_create(ftp, args.web_dir + "/" + name, files[name])
+        artifact = ROOT / "dist" / f"TEC-{version}.zip"
+        with ZipFile(artifact) as signed:
+            catalog = release.catalogue(raw, signed.read("RELEASE.sig"))
+        store = args.private_dir + "/distribution/"
+        ftp_create(ftp, store + revision + ".zip", artifact.read_bytes(), private=True)
+        ftp_create(ftp, store + "release.json", json.dumps(catalog).encode(), private=True)
         relative_state = posixpath.relpath(args.private_dir, args.web_dir)
         # JSON double-quoted literals are valid PHP strings for these restricted values.
         if not re.fullmatch(r"/[\w./-]+", args.python) or not re.fullmatch(r"[a-zA-Z0-9.-]+(:[0-9]+)?", parts.netloc):
@@ -268,9 +265,8 @@ def bootstrap(args):
                   + ", 'origin' => " + json.dumps("https://" + parts.netloc) + ", 'python' => "
                   + json.dumps(args.python) + "];\n")
         ftp_create(ftp, args.web_dir + "/admin/instance.php", config.encode())
-        ftp_create(ftp, marker, commit.encode(), True, previous=prior_commit)
-    web_install(url, account["password"], commit, version)
-    print(f"Site vérifié · {url} · {version}\nAccès administrateur : {receipt}")
+        ftp_create(ftp, marker, revision.encode(), True, previous=prior)
+    print(f"Amorçage prêt. Installez {version} depuis {url}/admin/. Accès : {receipt}")
 
 
 def menu():
@@ -321,7 +317,7 @@ def main():
     if args.command == "publish":
         publish(args.remote, args.add)
         print("Sur chaque instance, ouvrez Administration → Versions et mises à jour, "
-              "puis choisissez « Vérifier sur GitHub » et « Installer ».")
+              "puis déposez le paquet signé sur webe.li ou choisissez « Vérifier sur webe.li », puis « Installer ».")
     elif args.command == "bootstrap":
         bootstrap(args)
     else:

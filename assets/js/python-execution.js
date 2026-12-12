@@ -87,7 +87,7 @@
     if (engine) return engine;
     const shared = window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
       ? new SharedArrayBuffer(8 * 1024 * 1024 + 8) : null;
-    const worker = new Worker('worker.js?v=20261111-network');
+    const worker = new Worker('worker.js?v=tec-ide-1');
     const prepared = engine = {worker, shared, ready: false};
     function failed(text) {
       if (engine !== prepared) return;
@@ -109,10 +109,25 @@
       }
       const current = active;
       if (!current || current.engine !== prepared) return;
-      if (data.type === 'output') append(data.text);
+      if (data.type === 'diagnostic') {
+        current.diagnostic = data;
+      } else if (data.type === 'output') append(data.text);
       else if (data.type === 'request') handleRequest(current, data);
       else if (data.type === 'done') {
-        if (data.line) window.highlight_error_line(data.line);
+        if (current.diagnostic?.line) {
+          const {line,column,kind,detail}=current.diagnostic;
+          const tr=TecEditor.tr;
+          const key = kind==='SyntaxError' && (/expected.*:|colon/i.test(detail) || /^\s*(?:if|elif|else|for|while|def|class)\b.*[^:]\s*$/.test(current.code.split('\n')[line-1] || ''))
+            ? 'MissingColon' : kind;
+          const tip=TecEditor.explain('python',key);
+          const button=document.createElement('button');
+          button.className='btn btn-sm btn-outline-danger'; button.type='button';
+          button.textContent=tr('Ligne','Zeile','Line')+' '+line+' · '+tip;
+          const field=document.getElementById('code');
+          button.onclick=()=>{if (field.value===current.code) TecEditor.locate(field,line,column,tip);};
+          output.append(button);
+          button.onclick();
+        } else if (data.line) window.highlight_error_line(data.line);
         finish(current);
       }
     };
@@ -170,6 +185,7 @@
     if (active || window.pythonScripts.busy()) return;
     output.textContent = '';
     window.highlight_error_line(0);
+    window.TecEditor?.clear(document.getElementById('code'));
     window.pythonTurtleReset();
     run.disabled = true;
     run.setAttribute('aria-busy', 'true');

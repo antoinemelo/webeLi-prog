@@ -86,6 +86,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const isMac = navigator.platform.toUpperCase().includes("MAC");
 
   document.querySelectorAll("textarea.codearea").forEach(textarea => {
+    if (textarea.tecView) return;
     let history = [textarea.value];
     let index = 0;
     let isApplying = false;

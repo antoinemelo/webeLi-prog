@@ -79,6 +79,7 @@ def run(code, files):
         lambda name, content: request("file_write", {"name": name, "content": content}),
         lambda name: request("file_read", {"name": name}),
         lambda message: request("input", {"message": message}),
+        self.workshopDiagnostic,
     )
     self.workshopFinished(line)
 

@@ -1,0 +1,96 @@
+{
+  "entries": {
+    "css.SyntaxError": {
+      "de": "Syntax hier oder unmittelbar davor prüfen.",
+      "en": "Check syntax here or immediately before this point.",
+      "fr": "Syntaxe à vérifier ici ou juste avant."
+    },
+    "html.SyntaxError": {
+      "de": "Syntax hier oder unmittelbar davor prüfen.",
+      "en": "Check syntax here or immediately before this point.",
+      "fr": "Syntaxe à vérifier ici ou juste avant."
+    },
+    "javascript.ReferenceError": {
+      "de": "Variablennamen und Ladereihenfolge der Skripte prüfen.",
+      "en": "Check the variable name and script load order.",
+      "fr": "Vérifiez le nom de la variable et l’ordre de chargement des scripts."
+    },
+    "javascript.SyntaxError": {
+      "de": "Syntax hier oder unmittelbar davor prüfen.",
+      "en": "Check syntax here or immediately before this point.",
+      "fr": "Syntaxe à vérifier ici ou juste avant."
+    },
+    "javascript.TypeError": {
+      "de": "Wert und Eigenschaften des Objekts prüfen.",
+      "en": "Check the value and properties of this object.",
+      "fr": "Vérifiez la valeur et les propriétés de cet objet."
+    },
+    "javascript.default": {
+      "de": "Konsolenmeldung an der angegebenen Zeile prüfen.",
+      "en": "Check the console message at the indicated line.",
+      "fr": "Consultez le message de la console à la ligne indiquée."
+    },
+    "markdown.UnclosedFence": {
+      "de": "Codeblock bis zum Dokumentende geöffnet.",
+      "en": "Code block extends to the end of the document.",
+      "fr": "Bloc de code ouvert jusqu’à la fin du document."
+    },
+    "python.IndentationError": {
+      "de": "Anweisungen im selben Block gleich einrücken.",
+      "en": "Indent statements in the same block equally.",
+      "fr": "Alignez les instructions du même bloc."
+    },
+    "python.IndexError": {
+      "de": "Länge und Index der Liste prüfen.",
+      "en": "Check the list length and index.",
+      "fr": "Vérifiez la longueur de la liste et l’indice."
+    },
+    "python.MissingColon": {
+      "de": "Doppelpunkt am Zeilenende prüfen.",
+      "en": "Check for a colon at the end of the line.",
+      "fr": "Vérifiez les deux-points à la fin de la ligne."
+    },
+    "python.NameError": {
+      "de": "Namen und seine vorherige Definition prüfen.",
+      "en": "Check the spelling and where this name was defined.",
+      "fr": "Vérifiez le nom et sa définition avant cette ligne."
+    },
+    "python.TypeError": {
+      "de": "Datentypen der Werte prüfen.",
+      "en": "Check the types of the values used.",
+      "fr": "Vérifiez le type des valeurs utilisées."
+    },
+    "python.ZeroDivisionError": {
+      "de": "Der Divisor darf nicht null sein.",
+      "en": "The divisor must be nonzero.",
+      "fr": "Le diviseur doit être différent de zéro."
+    },
+    "python.default": {
+      "de": "Diese und die vorherige Zeile prüfen.",
+      "en": "Check this line and the previous line.",
+      "fr": "Vérifiez cette ligne et la ligne précédente."
+    },
+    "sql.MissingColumn": {
+      "de": "Spaltennamen in der Tabelle prüfen.",
+      "en": "Check the column names in the table.",
+      "fr": "Vérifiez les colonnes de la table."
+    },
+    "sql.MissingFunction": {
+      "de": "Namen der Funktion prüfen.",
+      "en": "Check the function name.",
+      "fr": "Vérifiez le nom de la fonction utilisée."
+    },
+    "sql.MissingTable": {
+      "de": "Tabellennamen im Schema prüfen.",
+      "en": "Check the table name in the schema.",
+      "fr": "Vérifiez le nom de la table dans le schéma."
+    },
+    "sql.default": {
+      "de": "Anweisung und Satzzeichen prüfen.",
+      "en": "Check this statement and its punctuation.",
+      "fr": "Vérifiez cette instruction et sa ponctuation."
+    }
+  },
+  "format": "tec-diagnostics-1",
+  "version": 1
+}

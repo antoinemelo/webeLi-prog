@@ -20,7 +20,7 @@ class OutputStream:
         pass
 
 
-def execute(code, files, output, on_change, on_read=None, prompt=None):
+def execute(code, files, output, on_change, on_read=None, prompt=None, diagnostic=None):
     stream = OutputStream(output)
     old_stdout, old_stderr = sys.stdout, sys.stderr
     old_open, old_input, old_exit = builtins.open, builtins.input, sys.exit
@@ -54,6 +54,8 @@ def execute(code, files, output, on_change, on_read=None, prompt=None):
         header = "Erreur de syntaxe" if isinstance(exc, SyntaxError) else "Erreur"
         if error_line:
             header += f" :: à la ligne {error_line}"
+        if diagnostic:
+            diagnostic(type(exc).__name__, str(exc), error_line or 0, getattr(exc, "offset", None) or 1)
         output(header + "\n\n" + "".join(traceback.format_exception_only(type(exc), exc)))
     finally:
         filesystem.close_all()

@@ -46,7 +46,7 @@
     return (m ? m.length : 0) + 1;
   }
 
-  function renderGutter(){
+  function renderGutter(){ if (document.getElementById('code')?.tecView) return;
     // Virtualisation : on calcule la plage visible
     const total = countLines();
     const scrollTop = codeEl.scrollTop;
@@ -185,7 +185,7 @@
 	  return src;
 	}
 
-function syncHighlight(){
+function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
   hiEl.innerHTML = highlightSQL(codeEl.value);
   hiEl.scrollTop  = codeEl.scrollTop;
   hiEl.scrollLeft = codeEl.scrollLeft;
@@ -211,7 +211,7 @@ function syncHighlight(){
 	/* Split SQL en statements (respecte '...' , "..." , -- ... , /* ... *\/ ) + map ligne */
 	function splitSQLWithMap(text){
 	  const parts = [];
-	  let buf = '', line = 1, startLine = 1;
+	  let buf = '', line = 1, startLine = 1, startColumn = 1;
 	  let mode = 'code'; // 'code' | 'sq' | 'dq' | 'dash' | 'block'
 	  for (let i=0;i<text.length;i++){
 		const c = text[i], n = text[i+1];
@@ -220,7 +220,7 @@ function syncHighlight(){
 		  else if (c===`"`){ mode='dq'; buf+=c; }
 		  else if (c==='-' && n==='-'){ mode='dash'; buf+=c; i++; buf+='-'; }
 		  else if (c==='/' && n==='*'){ mode='block'; buf+=c; i++; buf+='*'; }
-		  else if (c===';'){ parts.push({sql:buf.trim(), startLine}); buf=''; startLine=line; }
+		  else if (c===';'){ parts.push({sql:buf, startLine, startColumn}); buf=''; startLine=line; startColumn=i-text.lastIndexOf('\n',i)+1; }
 		  else { buf+=c; if (c==='\n') line++; }
 		} else if (mode==='sq'){
 		  buf+=c; if (c==='\n') line++;
@@ -235,7 +235,7 @@ function syncHighlight(){
 		  if (c==='*' && n=== '/') { buf+='/' ; i++; mode='code'; }
 		}
 	  }
-	  if (buf.trim()) parts.push({sql:buf.trim(), startLine});
+	  if (buf.trim()) parts.push({sql:buf, startLine, startColumn});
 	  return parts;
 	}
 
@@ -250,7 +250,7 @@ function syncHighlight(){
 
 	/* Trouve colonne & ligne locale à partir de near "TOKEN" si dispo */
 	function probePosition(sql, msg){
-	  const m = /near\s+"([^"]+)"/i.exec(msg);
+	  const m = /near\s+"([^"]+)"/i.exec(msg) || /no such (?:column|table|function):\s*(.+)$/i.exec(msg);
 	  if (!m) {
 		const k = sql.search(/[^\s]/); // 1er char non blanc
 		const localIndex = k < 0 ? 0 : k;
@@ -277,29 +277,23 @@ function syncHighlight(){
 	  const pos = probePosition(part.sql, msg);
 	  const absoluteLine = part.startLine + pos.localLine - 1;
 
-	  // surlignage + scroll
-	  SQL_ERROR_LINE = absoluteLine;
-	  syncHighlight();
-	  try{
-		const lh = parseFloat(getComputedStyle(codeEl).lineHeight) || 18;
-		codeEl.scrollTop = Math.max(0, (absoluteLine-2)*lh);
-	  }catch(_){}
+      SQL_ERROR_LINE = absoluteLine;
+      const col = pos.col + (pos.localLine===1 ? part.startColumn-1 : 0);
+      const tr = TecEditor.tr;
+      const reason = /no such table/i.test(msg) ? 'MissingTable' : /no such column/i.test(msg) ? 'MissingColumn'
+        : /no such function/i.test(msg) ? 'MissingFunction' : 'default';
+      const tip=TecEditor.explain('sql',reason);
+      const link = document.createElement('button');
+      link.type='button'; link.className='btn btn-sm btn-outline-danger';
+      link.textContent=tr('Ligne','Zeile','Line')+' '+absoluteLine+' · '+col;
+      const source=codeEl.value;
+      const jump=()=>{if(codeEl.value===source) TecEditor.locate(codeEl,absoluteLine,col,tip);};
+      link.onclick=jump;
+      const detail=document.createElement('pre');
+      detail.textContent=tip+'\n'+msg;
+      outEl.append(link,detail);
+      jump();
 
-	  // extrait: ligne fautive du statement uniquement
-	  const stmtLines = part.sql.split('\n');
-	  const lineText  = stmtLines[pos.localLine-1] ?? '';
-	  const pad = ' '.repeat(Math.max(0, pos.col-1));
-	  const pointer = pad + '^';
-
-	  outEl.innerHTML = `
-		<div class="sql-error alert">
-		  <div class="mb-1">
-			<pre>Erreur :: Probablement à la ligne ${absoluteLine}</pre>
-		  </div>
-		  <pre class="mb-2">${lineText.replace(/[&<>]/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;' }[m]))}
-	${pointer}</pre>
-		  <pre>${msg.replace(/[&<>]/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;' }[m]))}</pre>
-		</div>`;
 	}
 
     // ========================= Persistance éditeur =========================
@@ -342,13 +336,13 @@ function syncHighlight(){
     const ac=document.getElementById('ac'); let dict=[]; let acIndex=-1, charWidth=8, lineHeight=18, padLeft=0, padTop=0;
     (function measure(){ const cs=getComputedStyle(codeEl); lineHeight=parseFloat(cs.lineHeight)||18; padLeft=parseFloat(cs.paddingLeft)||0; padTop=parseFloat(cs.paddingTop)||0; const cv=document.createElement('canvas'); const ctx=cv.getContext('2d'); ctx.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; charWidth=ctx.measureText('M').width||8; })();
     const SQL_WORDS = Array.from(new Set([...KW, ...FUN, 'INTEGER','REAL','TEXT','BLOB','BOOLEAN','DEFAULT','AUTOINCREMENT','CHECK','WITHOUT','ROWID','VIEW','VIRTUAL','USING','TRIGGER','BEFORE','AFTER'])).sort();
-    function buildDict(){ const set=new Set(SQL_WORDS); codeEl.value.replace(/[A-Za-z_][A-Za-z0-9_]*/g, w=>set.add(w)); dict=Array.from(set).sort((a,b)=>a.localeCompare(b)); }
+    function buildDict(){ if (document.getElementById('code')?.tecView) return; const set=new Set(SQL_WORDS); codeEl.value.replace(/[A-Za-z_][A-Za-z0-9_]*/g, w=>set.add(w)); dict=Array.from(set).sort((a,b)=>a.localeCompare(b)); }
     function getPrefixInfo(){ const pos=codeEl.selectionStart, v=codeEl.value; let i=pos-1; while(i>=0 && /[A-Za-z0-9_]/.test(v[i])) i--; const start=i+1, prefix=v.slice(start,pos); if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(prefix)) return null; return { prefix, start, end: pos }; }
     function indexToXY(idx){ const v=codeEl.value, lineStart=v.lastIndexOf('\n', idx-1)+1; const col=idx-lineStart, rows=(v.slice(0,idx).match(/\n/g)||[]).length; return { x: padLeft + col*charWidth - codeEl.scrollLeft, y: padTop + rows*lineHeight - codeEl.scrollTop }; }
     function showAC(items, anchor){ if(!items.length){ hideAC(); return; } ac.innerHTML=items.map((w,i)=>`<div class="item${i===0?' active':''}" data-i="${i}">${w}</div>`).join(''); acIndex=0; const pt=indexToXY(anchor); ac.style.left=pt.x+'px'; ac.style.top=(pt.y+lineHeight)+'px'; ac.classList.remove('hidden'); }
     function hideAC(){ ac.classList.add('hidden'); acIndex=-1; }
     function acVisible(){ return !ac.classList.contains('hidden'); }
-    function updateAC(){ const info=getPrefixInfo(); if(!info || info.prefix.length<1){ hideAC(); return; } const pfx=info.prefix.toLowerCase(); const items=dict.filter(w=>w.toLowerCase().startsWith(pfx) && w!==info.prefix).slice(0,40); showAC(items, info.end); }
+    function updateAC(){ if (document.getElementById('code')?.tecView) return; const info=getPrefixInfo(); if(!info || info.prefix.length<1){ hideAC(); return; } const pfx=info.prefix.toLowerCase(); const items=dict.filter(w=>w.toLowerCase().startsWith(pfx) && w!==info.prefix).slice(0,40); showAC(items, info.end); }
     function acceptAC(){ const info=getPrefixInfo(); if(!info) return; const choice=ac.children[acIndex]; if(!choice) return; const word=choice.textContent; const rest=word.slice(info.prefix.length); const v=codeEl.value; codeEl.value=v.slice(0, info.end)+rest+v.slice(info.end); const newPos=info.end+rest.length; codeEl.setSelectionRange(newPos, newPos); codeEl.dispatchEvent(new Event('input')); persist(); syncHighlight(); hideAC(); }
     ac.addEventListener('mousedown', e=>{ const it=e.target.closest('.item'); if(!it) return; e.preventDefault(); acIndex=[...ac.children].indexOf(it); acceptAC(); });
 
@@ -541,6 +535,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 	document.getElementById('run').addEventListener('click', () => workshopDocuments.operation(() => {
 	  outEl.innerHTML = '';
 	  SQL_ERROR_LINE = null;
+      window.TecEditor?.clear(codeEl);
 	  syncHighlight();
 
 	  const sql = codeEl.value;
@@ -578,7 +573,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 
 	  try{
 		for (const part of parts){
-		  if (!part.sql) continue;
+		  if (!part.sql.trim()) continue;
 		  try{
 			const res = db.exec(part.sql);
 			renderResults(res);

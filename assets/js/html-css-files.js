@@ -70,6 +70,7 @@
     tab.append(button, close); tabbar.append(tab);
     const file = {name, closed, editor, tab, button, close, pane};
     files.set(name, file);
+    window.TecEditor?.mount(editor, 'css', name);
     window.openCssFiles[name] = editor; // Includes closed files for preview and export.
     button.addEventListener('click', () => { activeName = name; render(); changed(); });
     button.addEventListener('keydown', event => {
@@ -103,6 +104,7 @@
   }
   function restore(state) {
     restoring = true;
+    for (const file of files.values()) file.editor.disposeEditor?.();
     files.clear(); tabbar.replaceChildren(); content.replaceChildren(); window.openCssFiles = Object.create(null);
     for (const data of validate(state).files) {
       const file = addFile(data.name, data.value, !!data.closed);
@@ -174,6 +176,7 @@
     const file = files.get(activeName);
     if (!file || !confirm(`${msg('pyDeleteConfirm')} ${file.name} ?`)) return;
     files.delete(file.name); delete window.openCssFiles[file.name]; delete handles[file.name];
+    file.editor.disposeEditor?.();
     file.tab.remove(); file.pane.remove(); render(); changed();
   });
   new MutationObserver(render).observe(document.documentElement, {attributes: true, attributeFilter: ['lang']});

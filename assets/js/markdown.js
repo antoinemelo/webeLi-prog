@@ -63,7 +63,7 @@
 		return Math.max(1, Math.ceil(expanded.length / Math.max(1, cols)));
 	  }
 
-	  function updateGutter(){
+	  function updateGutter(){ if (document.getElementById('code')?.tecView) return;
 		if (!codeEl || !gutter) return;
 
 		// largeur utile (padding exclus) pour estimer le nb de colonnes visibles
@@ -210,7 +210,7 @@
 
       return src;
     }
-    function syncHighlight(){
+    function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
       const ta = $('#code');
       const hi = $('#highlighting');
       hi.innerHTML = highlightMarkdown(ta.value);
@@ -791,7 +791,7 @@ return `#### Prénom / Thème-ObjetTPxx
         ta.dispatchEvent(new Event('input'));
         hideAC();
       }
-      function updateAC(){
+      function updateAC(){ if (document.getElementById('code')?.tecView) return;
         const info = getPrefixInfo();
         if (!info || info.prefix.length < 1){ hideAC(); return; }
         const p = info.prefix.toLowerCase();

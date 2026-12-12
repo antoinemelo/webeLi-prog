@@ -2,10 +2,20 @@
 
 ## Vue d'ensemble
 
-InformaticLi est une application statique « browser first ». Les editeurs,
+TEC est une application statique « browser first ». Les editeurs,
 interpreteurs et bases SQLite s'executent principalement dans le navigateur.
 Le serveur Python distribue les pages, fournit le relais de l’atelier Python et,
 avec `--admin`, gère les mises à jour et le mot de passe du compte de l’instance.
+
+Les cinq éditeurs de code utilisent CodeMirror 6 embarqué. L’état de chaque
+document inclut sa sélection et son historique. À partir de 1 501 lignes ou
+au-delà de 128 K caractères, la coloration utilise des analyseurs ligne par
+ligne. Les moteurs des ateliers travaillent sur le texte complet.
+Le bundle se reconstruit dans `tools/editor` avec `npm ci` puis `node build.mjs`.
+
+Le lexique SQLite et les messages de diagnostic JSON dans `assets/aide/` ont
+des versions indépendantes. L’Admin local et la passerelle PHP de l’hébergement
+utilisent les mêmes validations et gardent la version antérieure de chaque base.
 
 ```text
 Navigateur

@@ -1,4 +1,4 @@
-# webeLi-prog / InformaticLi
+# TEC
 
 Six ateliers accessibles depuis l’accueil pour travailler dans le navigateur avec
 HTML/CSS, JavaScript, Markdown, Python, SQL et Dactylo. Le guide propose un
@@ -61,19 +61,36 @@ branche `main` de `antoinemelo/webeLi-prog`. Pour inclure un nouveau fichier
 au prochain envoi, le préparer avec `git add -- chemin/du/fichier` avant de
 lancer le menu.
 
-Sur chaque instance, ouvrir **Administration → Versions et mises à jour**,
-cliquer sur **Vérifier sur GitHub**, puis sur **Installer la version** proposée.
-Pour préparer une nouvelle distribution locale, choisir **2** dans le menu.
-Le choix **3** regroupe la publication GitHub et le premier déploiement web.
+Le même choix prépare `dist/TEC-<version>.zip`, le paquet signé à déposer dans
+**Admin → Déposer une version signée** sur webe.li. Choisir le fichier, le
+vérifier puis cliquer sur **Installer sur cette instance**. Les autres instances
+récupèrent ensuite cette version avec **Vérifier sur webe.li** puis **Installer**.
+Pour une instance disposant encore de l’ancien écran, utiliser une première fois
+**Vérifier sur GitHub** puis **Installer** afin d’activer ce nouveau circuit.
 
-Dans le dossier distribué, lancer `python3 ServeurHTTP_Web.py` pour ouvrir les six ateliers.
-Pour les mises à jour, lancer `python3 ServeurHTTP_Web.py --admin` et choisir
-le mot de passe propre à l’instance. Les six ateliers fonctionnent sur le poste ou
-le réseau de classe sans Git et sans connexion Internet. La rubrique des versions
-contacte GitHub à la demande de l’administrateur.
+Le choix **2** prépare un dossier autonome. Depuis ce dossier, lancer
+`python3 ServeurHTTP_Web.py` pour les six ateliers ou
+`python3 ServeurHTTP_Web.py --admin` pour gérer l’instance. Le compte et le mot
+de passe sont propres à cette copie. Un paquet signé transféré sur clé USB peut
+aussi être déposé et installé depuis l’Admin local.
 
-Les prérequis, les chemins privés et la reprise après interruption sont détaillés
-dans le [guide de diffusion](docs/deployment.md#versions-github).
+### Transférer les données pédagogiques
+
+Dans Admin, ouvrir **Lexiques** ou **Explications des erreurs**. **Exporter**
+télécharge la base installée sur le poste. Les lexiques utilisent SQLite
+(`aide.db`, compatible avec pw-aide) et les explications utilisent le format
+JSON UTF-8 (`diagnostics.json`) avec les messages français, allemands et anglais.
+
+Pour transférer une base vers une autre instance, choisir le fichier dans
+**Importer**, **Prévisualiser** les changements puis **Publier**. Pour récupérer
+la base de webe.li, choisir **Vérifier sur webe.li** puis **Télécharger la version
+disponible**. L’aperçu indique les ajouts, modifications et suppressions. La
+restauration de la version précédente passe par le même aperçu. Chaque base
+possède son propre numéro de version. Un nouvel import peut servir à reprendre
+des changements de deux instances portant le même numéro après comparaison.
+
+Les prérequis de signature, la première installation et la reprise après interruption
+sont décrits dans le [guide de diffusion](docs/deployment.md#versions-github).
 
 ## Composants
 
