@@ -1,8 +1,10 @@
 """Exercise the administrator's real forms against an isolated site copy."""
 
-import hashlib
+import json
 import os
 import secrets
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -14,7 +16,7 @@ from unittest.mock import patch
 from urllib.parse import urlencode
 
 from ServeurHTTP_Web import StaticHandler
-from site_admin import AdminError, SiteAdmin, open_admin, password_hash
+from site_admin import AdminError, ROOT, open_admin, password_hash
 
 
 class QuietHandler(StaticHandler):
@@ -52,7 +54,14 @@ class AdminTests(unittest.TestCase):
         self.name = "labs/python/runner.py"
         self.password = secrets.token_urlsafe(16)
         salt = secrets.token_bytes(16)
-        self.admin = SiteAdmin(self.root, Path(tmp.name) / "private", salt, password_hash(self.password, salt))
+        private = self.root.parent / "private"
+        private.mkdir(mode=0o700)
+        self.account = private / "account.json"
+        self.account.write_text(json.dumps({"salt": salt.hex(), "hash": password_hash(self.password, salt).hex()}))
+        environment = patch.dict(os.environ, {"INFORMATICLI_ADMIN_DIR": str(private), "INFORMATICLI_ADMIN_ORIGIN": ""})
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.admin = open_admin(self.root, "127.0.0.1")
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
         self.server.site_admin = self.admin
         self.port = self.server.server_port
@@ -125,43 +134,66 @@ class AdminTests(unittest.TestCase):
         old_cookie = self.cookie
         self.assertEqual(self.request(data=dict(action="logout", csrf=csrf))[0], 303)
         self.cookie = old_cookie
-        self.assertNotIn('id="source"', self.request(path)[2])
+        self.assertIn("Connexion", self.request(path)[2])
 
-    def test_save_conflict_restore_and_csrf(self):
+    def test_dashboard_and_old_editor_urls_only_offer_updates_and_account(self):
         self.login()
-        path = "/admin/?file=" + self.name
-        form = Form(self.request(path)[2]).inputs
-        form["content"] = 'print("modifié")\n'
-        self.assertEqual(self.request(data={**form, "csrf": ""})[0], 403)
-        self.assertEqual(self.request(data=form, origin="https://other.invalid")[0], 403)
-        self.assertEqual(self.source.read_bytes(), self.original)
-        self.assertEqual(self.request(data=form)[0], 303)
-        self.assertEqual(self.source.read_bytes(), 'print("modifié")\r\n'.encode())
-        self.assertEqual(self.admin.backup(self.name).read_bytes(), self.original)
-        stale = {**form, "content": "ma saisie <script>"}
-        status, _, body = self.request(data=stale)
-        self.assertEqual(status, 409)
-        self.assertIn("ma saisie &lt;script&gt;", body)
-        self.assertEqual(self.admin.backup(self.name).read_bytes(), self.original)
-        previous = self.request(path + "&previous=1")[2]
-        restore = Form(previous).inputs
-        self.assertIn("initial", previous)
-        restore["content"] = self.original.decode()
-        self.assertEqual(self.request(data=restore)[0], 303)
+        for path in ("/admin/", "/admin/?file=" + self.name + "&previous=1"):
+            status, _, page = self.request(path)
+            self.assertEqual(status, 200)
+            self.assertIn("Versions et mises à jour", page)
+            self.assertIn("Modifier mon mot de passe", page)
+            self.assertNotIn("<textarea", page)
+        csrf = Form(page).inputs["csrf"]
+        self.assertEqual(self.request(data=dict(action="save", csrf=csrf, file=self.name,
+                                                revision="", content="modifié"))[0], 400)
         self.assertEqual(self.source.read_bytes(), self.original)
 
-    def test_only_public_sources_can_be_written(self):
-        secret = self.root.parent / "outside.txt"
-        secret.write_text("privé", encoding="utf-8")
-        (self.root / "site_admin.py").touch()
-        (self.root / ".private.html").touch()
-        (self.root / "link.html").symlink_to(secret)
-        self.assertEqual(set(self.admin.sources()), {"index.html", self.name})
+    def password_form(self):
+        status, _, page = self.request("/admin/?account=password")
+        self.assertEqual(status, 200)
+        self.assertIn('autocomplete="current-password"', page)
+        form = Form(page).inputs
+        new = secrets.token_urlsafe(24)
+        return {**form, "current": self.password, "new": new, "confirmation": new}
+
+    def test_change_password_rejects_invalid_requests_without_echoing_secrets(self):
         self.login()
-        form = Form(self.request()[2]).inputs
-        for name in ("../outside.txt", "site_admin.py", "link.html", ".private.html", "new.html"):
-            self.assertEqual(self.request(data={**form, "file": name, "content": "texte"})[0], 404)
-        self.assertEqual(secret.read_text(encoding="utf-8"), "privé")
+        form = self.password_form()
+        before = self.account.read_bytes()
+        for replacement, status in (({"csrf": ""}, 403), ({"current": "incorrect"}, 403),
+                                    ({"new": "court"}, 400), ({"confirmation": ""}, 400)):
+            actual, _, page = self.request(data={**form, **replacement})
+            self.assertEqual(actual, status)
+            self.assertNotIn(form["new"], page)
+            self.assertNotIn(self.password, page)
+        self.assertEqual(self.request(data=form, origin="https://autre.invalid")[0], 403)
+        with patch("site_admin.atomic_write", side_effect=OSError):
+            self.assertEqual(self.request(data=form)[0], 500)
+        self.assertEqual(self.account.read_bytes(), before)
+        self.login()
+
+    def test_changed_password_survives_restart_and_revokes_all_sessions(self):
+        second = open_admin(self.root, "127.0.0.1")
+        second_token = second.login("admin", self.password)
+        self.login()
+        old_cookie = self.cookie
+        self.login()
+        form = self.password_form()
+        status, headers, _ = self.request(data=form)
+        self.assertEqual(status, 303)
+        self.assertIn("Max-Age=0", headers["Set-Cookie"])
+        self.assertIn("Mot de passe modifié", self.request(headers["Location"].replace("./", "/admin/"))[2])
+        self.cookie = old_cookie
+        self.assertIn("Connexion", self.request()[2])
+        self.assertIsNone(second.session(second_token))
+        with self.assertRaises(AdminError):
+            second.login("admin", self.password)
+        self.assertNotIn(form["new"], self.account.read_text())
+        if os.name == "posix":
+            self.assertEqual(self.account.stat().st_mode & 0o777, 0o600)
+        restarted = open_admin(self.root, "127.0.0.1")
+        self.assertTrue(restarted.session(restarted.login("admin", form["new"])))
 
     def test_versions_are_offline_until_authenticated_post_with_csrf(self):
         with patch("tec_release.latest") as latest, patch("tec_release.apply_latest") as install:
@@ -192,31 +224,40 @@ class AdminTests(unittest.TestCase):
         self.assertIsNone(check("autre.example", "127.0.0.1", "https"))
         self.assertEqual(check("classe.example", "127.0.0.1", "https"), self.admin.origin)
 
-    def test_failed_logins_are_limited_and_expired_sessions_cannot_save(self):
+    def test_failed_logins_are_limited_and_expired_sessions_cannot_change_password(self):
         self.login()
-        form = Form(self.request()[2]).inputs
+        form = self.password_form()
         token = self.cookie.split("=", 1)[1]
         self.admin.sessions[token] = (form["csrf"], 0)
-        status, _, body = self.request(data={**form, "content": "saisie à récupérer"})
+        status, _, body = self.request(data=form)
         self.assertEqual(status, 403)
-        self.assertIn("saisie à récupérer", body)
+        self.assertNotIn(self.password, body)
         self.assertEqual((self.root / "index.html").read_text(encoding="utf-8"), "Accueil")
         for _ in range(5):
             self.assertEqual(self.request(data=dict(action="login", password="incorrect"))[0], 403)
         self.assertEqual(self.request(data=dict(action="login", username="admin", password=self.password))[0], 429)
 
-    def test_conflicting_threads_cannot_both_save(self):
-        from concurrent.futures import ThreadPoolExecutor
+    @unittest.skipUnless(os.name == "posix", "Passerelle hébergée Unix")
+    def test_hosted_requests_share_rotated_account_and_invalidate_old_cookie(self):
+        origin = "https://classe.example"
 
-        revision = hashlib.sha256(self.original).hexdigest()
+        def hosted(data=None, cookie="", query=""):
+            body = urlencode(data or {}).encode()
+            env = dict(os.environ, INFORMATICLI_ADMIN_ORIGIN=origin, REQUEST_METHOD="POST" if data else "GET",
+                       QUERY_STRING=query, HTTP_COOKIE=cookie, HTTP_ORIGIN=origin,
+                       CONTENT_TYPE="application/x-www-form-urlencoded", CONTENT_LENGTH=str(len(body)))
+            response = subprocess.run([sys.executable, str(ROOT / "admin/hosted.py")], input=body,
+                                      capture_output=True, check=True, env=env).stdout.decode()
+            headers, page = response.split("\r\n\r\n", 1)
+            return dict(line.split(": ", 1) for line in headers.split("\r\n")), page
 
-        def save(content):
-            try:
-                self.admin.save(self.name, content, revision)
-            except AdminError as exc:
-                return exc.status
-            return 200
-
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            self.assertEqual(sorted(pool.map(save, ["premier", "second"])), [200, 409])
-        self.assertEqual(self.admin.backup(self.name).read_bytes(), self.original)
+        login = dict(action="login", username="admin", password=self.password)
+        headers, _ = hosted(login)
+        cookie = headers["Set-Cookie"].split(";")[0]
+        headers, page = hosted(cookie=cookie, query="account=password")
+        new = secrets.token_urlsafe(24)
+        form = dict(Form(page).inputs, current=self.password, new=new, confirmation=new)
+        self.assertEqual(hosted(form, cookie)[0]["Status"], "303")
+        self.assertIn("Connexion", hosted(cookie=cookie)[1])
+        self.assertEqual(hosted(login)[0]["Status"], "403")
+        self.assertEqual(hosted({**login, "password": new})[0]["Status"], "303")

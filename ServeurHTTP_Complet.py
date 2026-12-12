@@ -173,7 +173,7 @@ def parse_args(argv=None):
         help="Duree du cache navigateur (0 pour desactiver)",
     )
     parser.add_argument("--php", action="store_true", help="Executer PHP avec son serveur integre (PHP doit etre installe)")
-    parser.add_argument("--admin", action="store_true", help="Activer la connexion et l’édition des sources")
+    parser.add_argument("--admin", action="store_true", help="Activer le compte admin pour les mises à jour de cette instance")
     return parser.parse_args(argv)
 
 

@@ -23,41 +23,34 @@ Le site suppose que son dossier est la racine HTTP. Un deploiement sous un
 sous-chemin doit etre valide avec `python3 tools/check_project.py` et un test
 navigateur des ateliers.
 
-### Administration des sources
+### Administration de l’instance
 
-`python3 ServeurHTTP_Web.py --admin` sert les ateliers et l’éditeur sur le même
-port. `ServeurHTTP_Complet.py --admin` propose le même accès sur la machine
-du serveur de classe. Les élèves peuvent continuer à utiliser les outils en HTTP
-sur le réseau. L’administrateur se connecte sur `http://127.0.0.1:8000/admin/`
-depuis le serveur. Le premier lancement interactif crée le compte **admin**.
-Le mot de passe doit contenir au moins douze caractères.
+`python3 ServeurHTTP_Web.py --admin` sert les ateliers et l’administration sur
+le même port. `ServeurHTTP_Complet.py --admin` propose le même accès sur le
+serveur de classe. L’administrateur ouvre `http://127.0.0.1:8000/admin/`
+depuis le serveur. Les élèves utilisent les ateliers en HTTP sur le réseau.
 
-Par défaut, chaque racine de site possède un dossier distinct sous
-`~/.config/informaticli/instances/`. Ce dossier contient l’empreinte salée
-du mot de passe et la dernière version remplacée de chaque fichier, sous
-`previous/`. Pour plusieurs installations, définir `INFORMATICLI_ADMIN_DIR`
-avec un dossier privé distinct par site, hors de toute racine publiée. Sous Unix,
-ce dossier doit appartenir au compte du service et avoir les droits `700`.
-Pour renouveler le mot de passe, arrêter le serveur, déplacer `account.json`
-hors du dossier privé vers un emplacement privé, puis relancer avec `--admin`.
-Le redémarrage ferme les sessions. Une session inactive expire après 30 minutes.
+Le premier lancement interactif crée le compte **admin**. Une fois connecté,
+choisir **Modifier mon mot de passe**, saisir le mot de passe actuel et confirmer
+le nouveau (au moins 12 caractères). Le changement prend effet immédiatement pour
+cette instance et ferme toutes ses sessions admin. Une session inactive expire
+après 30 minutes.
 
-Le menu de fichiers donne accès aux pages publiques, aux feuilles de style,
-aux scripts applicatifs des six ateliers, aux exercices de frappe et aux modules
-Python exécutés dans le navigateur. Le serveur doit pouvoir écrire dans les
-répertoires des sources à modifier. Chaque enregistrement s’applique aux fichiers
-que ce serveur distribue. Actualiser l’atelier pour charger la nouvelle version.
-Si deux onglets ont ouvert le même fichier, le second enregistrement signale
-le conflit et présente la saisie à copier. Pour annuler une modification, choisir
-**Consulter la version précédente** puis **Enregistrer sur le site**.
+Chaque racine de site possède son dossier privé sous
+`~/.config/informaticli/instances/` avec l’empreinte salée du mot de passe et
+les sauvegardes des mises à jour. Pour personnaliser son emplacement, définir
+`INFORMATICLI_ADMIN_DIR` hors de toute racine publiée. Sous Unix, ce dossier
+doit appartenir au compte du service et avoir les droits `700`.
 
 ### Versions GitHub
 
 Le poste de publication utilise Python 3.11+, Git et une identité autorisée à
-pousser vers `antoinemelo/webeLi-prog`. Depuis `dev`, exécuter
-`python3 scripts/tec.py publish`. Le script valide le projet, intègre les
-modifications des fichiers suivis et les nouveaux fichiers indiqués par
-`--add`, puis avance `main` depuis le commit courant. Une divergence Git
+pousser vers `antoinemelo/webeLi-prog`. Depuis `dev`, lancer
+`python3 scripts/tec.py` et choisir **1 — Publier et pousser une version sur GitHub**.
+La commande directe `python3 scripts/tec.py publish` convient aux automatisations.
+Le script valide le projet, intègre les
+modifications des fichiers suivis et les nouveaux fichiers préparés avec `git add`
+ou indiqués par `publish --add chemin/fichier`, puis avance `main` depuis le commit courant. Une divergence Git
 interrompt la publication. Les fichiers non suivis de la machine restent locaux.
 Le transport de publication par défaut est SSH. `--remote origin` utilise
 l’authentification du dépôt configuré. Chaque changement de logiciel fait avancer
@@ -73,8 +66,8 @@ Un fichier de configuration propre à l’installation indique à la passerelle 
 la racine privée FTPS `/.informaticli/tec-webe-li`. Pour un autre hébergement,
 préciser `--url`, `--web-dir`, `--private-dir`, `--ftps-host`, `--python` et
 `--access-file` (voir `bootstrap --help`). Le compte **admin** reçoit un secret
-aléatoire. Sa copie de remise est conservée sur le poste de publication, sous
-`~/.config/informaticli/access/webe-li-tec.json`, avec des droits privés.
+aléatoire. Le fichier suivant conserve le mot de passe initial remis sur le poste de publication, sous
+`~/.config/informaticli/access/webe-li-tec.json`, avec des droits privés. Après un changement depuis l’administration, utiliser le nouveau mot de passe.
 
 Le serveur installe le commit publié par HTTPS et le script vérifie ensuite le
 manifeste servi au public. GitHub et l’hébergeur sont deux services distincts.
@@ -106,9 +99,9 @@ requête administrative démarre avec le code actuellement installé.
 #### Hébergement sous HTTPS
 
 Un hébergeur statique peut distribuer l’accueil et les ateliers par simple copie.
-L’édition en ligne nécessite le processus Python, avec accès en écriture à ces
-mêmes fichiers. Si l’hébergeur ne propose que le transfert de fichiers,
-utiliser l’éditeur sur une copie locale puis transférer les fichiers modifiés.
+L’installation de versions depuis l’administration nécessite la passerelle
+PHP/Python décrite ci-dessus, ou un serveur Python derrière un proxy HTTPS.
+Le processus Python doit pouvoir écrire dans les répertoires du logiciel.
 
 Pour un site Apache sous `/tec/`, lancer une instance locale du serveur Python
 sur l’hôte web, depuis la racine effectivement publiée. Définir par exemple
@@ -129,9 +122,9 @@ ProxyPassReverse "/tec/admin/" "http://127.0.0.1:8100/admin/"
 Le VirtualHost HTTP doit rediriger vers HTTPS. Le proxy remplace l’en-tête de
 protocole, conserve l’hôte public et communique avec Python sur la boucle locale.
 Conserver les fichiers de configuration privés hors du répertoire publié. Servir
-les sources modifiables (`.html`, `.js`, `.css`, `.py`, `.json`, `.txt`) comme
+les ressources publiques (`.html`, `.js`, `.css`, `.py`, `.json`, `.txt`) comme
 des fichiers statiques. L’option historique `--php` sert les pages publiques
-dans un processus distinct et ne fournit pas l’éditeur.
+dans un processus distinct.
 
 ### Exécution Python interruptible
 

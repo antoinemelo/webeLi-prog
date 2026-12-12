@@ -2,14 +2,13 @@
   "application": "webeLi-tec",
   "files": {
     "ServeurFTP_Fichiers.py": "14a8355b8658c69bae24aa2ea551f4c9bc9dd9a715efc9101e7084ce2265215c",
-    "ServeurHTTP_Complet.py": "bf237f9868b5f4c8c054103106d035d1ae06b58d879c0bd5bf85f81548a5ed68",
+    "ServeurHTTP_Complet.py": "c6c143a637dbff3da0cefe517bea1ba55985323b34ca28c528456ee43c541bce",
     "ServeurHTTP_Fichiers.py": "f60018856e22a471e4710bf324a3efe6034ccae2097bb5303a51c0deae8708a1",
-    "ServeurHTTP_Web.py": "c42fbdb1fc734ae988496ae47cbdd5aee64b63afb4e875f2f25bd318766ca0b2",
+    "ServeurHTTP_Web.py": "2a4ba4ecca826dbf0287bc0339df1b7bc4d753f9f5ddf1fadb8460713de0701d",
     "admin/.htaccess": "11c0346ca4ed085c30a689d9b3a96ffa93c8100299e6acffba021f37cca69ff6",
-    "admin/editor.js": "ab3f96bce38c928905b11b5484328768771668e97bf8c479a6eab17006a99232",
-    "admin/hosted.py": "389569dfa0534273a07c1661fec5bf1e3b7886de82b6c6ee513c2013dfbbfc36",
-    "admin/index.html": "572b90bc31170be85858f60180dc72962ccd5363674942a09e71a17478c58b19",
-    "admin/index.php": "adb7f1ba414bc3311ed044738cc0007cc4f8f12f97b00334a3ae3bca87facfb4",
+    "admin/hosted.py": "053ac06b5028e749a8d88ea987df6a18d8f31a6025979dd6a834197e87ad2fac",
+    "admin/index.html": "b042bf0dbf5cae5f450540e468ef7faa705eb0d1b0e5803188e690adc74dbfa5",
+    "admin/index.php": "3a6670ba93ba333bc208f38c80d9d62a10054821beb5863e0b6ba2282d054893",
     "annulation.html": "2fbaf5cd5b9268de3804938ff9f982a71ea6f7173702492d2064bcaf61b70c03",
     "assets/aide/.htaccess": "fb36a5ab80365384cf439562675d2944e40df1b326f2c1039686912b1619f845",
     "assets/aide/aide.db": "cbbd9e44958bfef016e564f12c9c204faaf71de7b43c447ecb6ab2b4f366c277",
@@ -22,7 +21,7 @@
     "assets/css/dist/bootstrap@5.3.8/bootstrap_min.css": "8ad217347cb17f4ccaaadf8e3dd97ca6a6e0afbf3601d1b1a5f9434307717d09",
     "assets/css/dist/highlight@11.11.1/github-dark_min.css": "f891e8a5a92635306fb08f5b989a3fdabcf1a96738daabc252585814d9b4e13f",
     "assets/css/dist/highlight@11.11.1/github_min.css": "3a9a5def8b9c311e5ae43abde85c63133185eed4f0d9f67fea4b00a8308cf066",
-    "assets/css/portal.css": "51f1daab1191041848cf38883be07293bc38718f0b8f6f52fe8bd1528a77a505",
+    "assets/css/portal.css": "87d7dcccbfc19dd895ef0aa7a3959752e5727e87a2f410dec0a6ded1da4ed6e2",
     "assets/exemple/boxe/contact.html": "3c06c655d4f0cc47e2c35bb0dc04e19b165dceceb73826d37ef4d518740ca3ed",
     "assets/exemple/boxe/images/accueil.jpg": "aadc454bb8e785620e294e199118e28a470f19a26b77cc92952c8b29a1ffa361",
     "assets/exemple/boxe/images/groupe.jpg": "0f3faccea1e87e52832e0f7dc7c0e2356c286da0039df869eb21e976ab4d0eb1",
@@ -211,10 +210,10 @@
     "merci.html": "bbe0cb2b5e8372e5ee5815791a36741ce94c955a93b4a58bc4f63fdeb9940080",
     "python_bridge.py": "015cdd61c49a78de62ccb7115088895658e1e433edf81ab1b088b24d51c06be7",
     "requirements.txt": "9044e6ecd8360ea4cd405a2f479eb6befd8e9d8342ad548a27cb409eeeea90f9",
-    "site_admin.py": "4c720f8a782de68da79e664de40cae39673d58c456196a5c8419cfb026d6ff11",
+    "site_admin.py": "a56621679f1ca5f4631ffb166749b049bf602e4ff582897f5b2eb50ea5047bad",
     "stats.html": "dc4c77196566817fae16d7061e231d84dc9f86a83a45cd5edc7295778a6094e1",
     "tec_release.py": "dd36dbb1c3232b3e2f5cc7316bc5973fdf14a7b81ad5d70a639c878559dfe704"
   },
   "format": 1,
-  "version": "2026Q4.1"
+  "version": "2026Q4.2"
 }

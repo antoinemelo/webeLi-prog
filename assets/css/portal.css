@@ -104,16 +104,13 @@ button, select { cursor:pointer }
 .admin-card { background:var(--surface); border:1px solid var(--line); border-radius:14px; max-width:40rem; padding:clamp(1.2rem,3vw,2rem); margin:1.4rem 0 }
 .admin h2 { font-size:1.3rem; margin:0 0 .8rem; letter-spacing:-.035em }
 .admin label { display:block; font-weight:650; margin:.8rem 0 .35rem }
-.admin input, .admin select, .admin textarea { padding:.65rem .75rem; color:var(--ink); background:var(--surface); border:1px solid var(--muted); border-radius:6px; max-width:100% }
+.admin input { padding:.65rem .75rem; color:var(--ink); background:var(--surface); border:1px solid var(--muted); border-radius:6px; max-width:100% }
 .admin input { width:100% }
 .admin button { padding:.65rem 1rem; border:1px solid var(--line); border-radius:7px; color:var(--ink); background:var(--surface); font-weight:600 }
 .admin .primary { color:var(--button-ink); background:var(--button); border-color:var(--button) }
-.admin .actions, .admin .session-bar, .admin .file-picker { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem 1rem }
+.admin .actions, .admin .session-bar { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem 1rem }
 .admin .actions { margin-top:1rem }
 .admin .session-bar { justify-content:space-between; border-bottom:1px solid var(--line); padding-block:.5rem 1rem }
-.admin .file-picker { align-items:end; margin:1rem 0 1.5rem }
-.file-picker > div { max-width:100% }
-.admin textarea { display:block; width:100%; min-height:42vh; font: .92rem/1.55 "IBM Plex Mono",ui-monospace,monospace; resize:vertical; tab-size:2 }
 .admin pre, .admin code, .admin label { overflow-wrap:anywhere; white-space:normal }
 .admin .notice { padding:.8rem 1rem; border-left:3px solid var(--accent); background:var(--tint) }
 .admin .error { color:#862f27; background:#fff0ed; border-color:#ad493e }
