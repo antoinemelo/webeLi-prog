@@ -1,5 +1,6 @@
 import re
 import unittest
+from xml.etree import ElementTree
 from pathlib import Path
 
 
@@ -40,6 +41,28 @@ def translation_keys(language):
 
 
 class TranslationTests(unittest.TestCase):
+    def test_pages_with_language_picker_load_the_dictionary(self):
+        for name in ("index.html", "labs/index.html", "contact.html"):
+            page = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn('id="language"', page, name)
+            self.assertLess(page.index("js/dico.js"), page.index("js/portal.js"), name)
+
+    def test_home_tab_title_and_tile_order_before_javascript(self):
+        page = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn("<title>tec</title>", page)
+        labels = re.findall(r"<h2[^>]*>([^<]+)</h2>", page)
+        self.assertEqual(labels, ["Dactylo", "HTML / CSS", "JavaScript", "Markdown", "Python", "SQL"])
+
+    def test_domino_dots_match_the_six_workshop_icons(self):
+        css = (ROOT / "assets/css/portal.css").read_text(encoding="utf-8")
+        colors = dict(re.findall(r"\.(\w+)\s*\{\s*--tool-ink:(#[0-9a-f]{6})", css))
+        self.assertEqual(len(set(colors.values())), 6)
+        for asset in ("tec-domino.svg", "tec-logo.svg"):
+            svg = ElementTree.parse(ROOT / "assets/images" / asset)
+            dots = svg.findall("{*}circle")
+            self.assertEqual(len(dots), 6)
+            self.assertEqual({dot.get("data-tool"): dot.get("fill") for dot in dots}, colors)
+
     def test_languages_have_no_duplicate_keys(self):
         for language in ("fr", "de", "en"):
             keys = translation_keys(language)

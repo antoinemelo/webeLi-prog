@@ -32,15 +32,28 @@ depuis le serveur. Les élèves utilisent les ateliers en HTTP sur le réseau.
 
 Le premier lancement interactif crée le compte **admin**. Une fois connecté,
 choisir **Modifier mon mot de passe**, saisir le mot de passe actuel et confirmer
-le nouveau (au moins 12 caractères). Le changement prend effet immédiatement pour
+le nouveau (au moins 8 caractères). Le changement prend effet immédiatement pour
 cette instance et ferme toutes ses sessions admin. Une session inactive expire
-après 30 minutes.
+après 30 minutes. Cinq échecs en une minute bloquent la connexion pendant une minute
+après le dernier échec. Le redémarrage du serveur conserve cette limite.
 
 Chaque racine de site possède son dossier privé sous
 `~/.config/informaticli/instances/` avec l’empreinte salée du mot de passe et
 les sauvegardes des mises à jour. Pour personnaliser son emplacement, définir
 `INFORMATICLI_ADMIN_DIR` hors de toute racine publiée. Sous Unix, ce dossier
 doit appartenir au compte du service et avoir les droits `700`.
+
+### Formulaire de contact
+
+La page `contact.html` envoie le message au relais de courrier PHP de l’hébergeur.
+Le destinataire est défini dans `admin/.env.contact.php`, fichier PHP privé qui
+retourne une adresse e-mail. Ce fichier est exclu de Git et des copies locales.
+L’amorçage FTPS l’installe s’il existe sur le poste de publication. Sur un site
+déjà initialisé, déposer une seule fois ce fichier à côté de `admin/index.php`
+(droits 600). Les mises à jour suivantes conservent ce réglage. Le formulaire
+utilise l’origine HTTPS de l’instance et PDO SQLite pour limiter les envois.
+Seuls le compteur et les empreintes d’adresse réseau nécessaires au quota sont
+enregistrés. Les postes ServeurHTTP proposent un lien vers le formulaire hébergé.
 
 ### Versions GitHub
 

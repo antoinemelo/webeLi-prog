@@ -109,7 +109,8 @@ def build_instance(dest):
             dest_file.write_bytes(data)
         staged.rename(dest)
     print(f"Instance {release.manifest(raw)['version']} prête dans {dest}.")
-    print("Premier accès : python3 ServeurHTTP_Web.py --admin")
+    print("Depuis ce dossier, lancez python3 ServeurHTTP_Web.py pour ouvrir les ateliers.")
+    print("Pour gérer les mises à jour, lancez python3 ServeurHTTP_Web.py --admin.")
 
 
 def ftp_read(ftp, name):
@@ -215,6 +216,9 @@ def bootstrap(args):
         ftp.cwd(args.web_dir)
         if ftp_read(ftp, args.web_dir + "/index.html") is None:
             raise ValueError("L’accueil TEC est introuvable dans la destination FTPS.")
+        mailbox = ROOT / "admin/.env.contact.php"
+        if mailbox.is_file():
+            ftp_create(ftp, args.web_dir + "/admin/.env.contact.php", mailbox.read_bytes(), private=True)
         live = ftp_read(ftp, args.web_dir + "/" + release.MANIFEST)
         if live:
             info = release.manifest(live)

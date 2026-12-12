@@ -50,11 +50,12 @@ def main():
         if store.exists():
             data = json.loads(store.read_bytes())
             if data["account"] == admin.digest.hex():
-                admin.sessions, admin.failures = data["sessions"], data["failures"]
+                admin.sessions = data["sessions"]
         request = HostedRequest(admin)
         request.serve_admin()
-        atomic_write(store, json.dumps(dict(account=admin.digest.hex(), sessions=admin.sessions,
-                                           failures=admin.failures)).encode(), 0o600)
+        # Older hosted versions expect this key if an installation is rolled back.
+        data = dict(account=admin.digest.hex(), sessions=admin.sessions, failures=[])
+        atomic_write(store, json.dumps(data).encode(), 0o600)
     sys.stdout.buffer.write(request.wfile.getvalue())
 
 

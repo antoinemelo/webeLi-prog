@@ -1,12 +1,56 @@
 // === Dictionnaire ===
 const translations = {
 	fr: {
+		guideTab: "Guide des ateliers · TEC",
+		guideHeading: "Guide des ateliers",
+		guideSkip: "Aller au guide",
+		guideContents: "Dans ce guide",
+		guideAbout: "À propos de WebeLi",
+		guideCourse: "Cours et exercices (PDF)",
+		guideGlossary: "Lexique informatique",
+		guideFeatures: "Comparaison des fonctionnalités",
+		guideLanguages: "Comparaison des langages",
+		guideClass: "Choisir un outil pour la classe",
+		guideBlockchain: "Cas pratique blockchain",
+		guideExams: "Espace examens",
+		guideStats: "Statistiques d’utilisation",
+		guideTeam: "Ces ateliers gratuits sont proposés par une équipe d’enseignants et de développeurs.",
+		guideIssue: "Signaler un problème",
+		guideSupport: "Soutenir les ateliers",
+		guideCoffee: "Offrir un café à l’équipe",
+		guideIntro: "Choisissez un atelier et essayez son premier exercice. Pour garder une copie de votre travail, utilisez le menu Fichier ou le téléchargement proposé dans l’atelier.",
+		guideHtml: "Saisissez le titre suivant dans l’éditeur puis cliquez sur Aperçu. Modifiez sa couleur et relancez l’aperçu. La touche F9 fait de même.",
+		guideJs: "Insérez ce script dans une page de l’éditeur. Lancez l’aperçu avec F9 et ouvrez la console pour lire le résultat du calcul.",
+		guideMd: "Tapez un titre et deux éléments de liste. L’aperçu se met à jour pendant la saisie. Vous pouvez ensuite exporter le document en HTML.",
+		guidePy: "Écrivez ces deux lignes puis cliquez sur Exécuter. Saisissez votre prénom et observez le résultat dans la console.",
+		guideSql: "Lancez cette requête avec F9. SQLite affiche un tableau d’une ligne avec la valeur 7. Pour explorer des tables, chargez ensuite la base scolaire dans le menu SQLite.",
+		guideTyping: "Choisissez Technique ou Vitesse, sélectionnez un exercice puis cliquez sur Démarrer. Recopiez le texte proposé. Le menu Ma progression permet de télécharger vos résultats.",
+		guideOpenHtml: "Ouvrir HTML / CSS →",
+		guideOpenJs: "Ouvrir JavaScript →",
+		guideOpenMd: "Ouvrir Markdown →",
+		guideOpenPy: "Ouvrir Python →",
+		guideOpenSql: "Ouvrir SQL →",
+		guideOpenTyping: "Ouvrir Dactylo →",
+		contactTab: "Contact · TEC",
+		contactHeading: "Contacter l’équipe TEC",
+		contactInternet: "Ce formulaire nécessite une connexion Internet.",
+		contactOnline: "Ouvrir le formulaire en ligne",
+		contactReply: "Votre adresse e-mail",
+		contactMessage: "Votre message",
+		contactSubmit: "Envoyer le message",
+		contactUnavailable: "Le formulaire est temporairement indisponible. Réessayez plus tard.",
+		contactSending: "Envoi en cours…",
+		contactAccepted: "Merci. Votre message a été pris en charge par le service de messagerie.",
+		contactLimit: "La limite d’envoi est atteinte. Réessayez dans une heure.",
+		contactInvalid: "Vérifiez votre adresse e-mail et le contenu du message (4 000 caractères maximum).",
+		contactFailed: "L’envoi n’a pas pu être confirmé. Votre saisie est conservée sur cette page.",
+		typingTechnique: "Technique",
+		typingSpeed: "Vitesse",
+		typingProgress: "Ma progression",
+		typingStart: "Démarrer (F9)",
 		portalTools: "Ateliers",
 		portalGuide: "Guide",
 		portalSkip: "Aller aux ateliers",
-		portalHero: "Les ateliers",
-		portalHeroEm: "numériques",
-		portalIntro: "Six outils pour créer, coder et s’entraîner directement dans le navigateur.",
 		portalChoose: "Choisir un atelier",
 		portalHtml: "Construisez une page web et voyez vos styles prendre forme.",
 		portalJs: "Rendez une page interactive et testez votre code dans la console.",
@@ -61,7 +105,7 @@ const translations = {
 		pyDeleteConfirm: "Supprimer définitivement de cet atelier le fichier",
 		pyStorageError: "Sauvegarde du navigateur indisponible ou pleine. Télécharger le projet ZIP pour conserver votre travail.",
 		pyImportError: "Import impossible. Choisir un fichier texte UTF-8.",
-		brandTitle: "WebeLi - Informatique",
+		brandTitle: "TEC",
 		navStats: "Statistiques",
 		navGuide: "Guide utilisateur",
 
@@ -106,7 +150,7 @@ const translations = {
 		sqlFeat1: "Scripts .sql et base de données",
 		sqlFeat2: "Métadonnées et schéma Entités/Relations (Mermaid)",
 
-		aboutTitle: "INFORMATIC - À propos",
+		aboutTitle: "TEC - À propos",
 		aboutIntro: "Notre plateforme est gratuite et sans publicité. Si vous souhaitez nous soutenir, vous pouvez effectuer un don ou nous offrir un café - merci ❤️",
 		donate: "Effectuer un don",
 		coffee: "Offrir un café",
@@ -210,12 +254,56 @@ const translations = {
 	},
 
 	de: {
+		guideTab: "Anleitung · TEC",
+		guideHeading: "Anleitung zu den Werkstätten",
+		guideSkip: "Zur Anleitung",
+		guideContents: "In dieser Anleitung",
+		guideAbout: "Über WebeLi",
+		guideCourse: "Kurs und Übungen (PDF)",
+		guideGlossary: "Informatikglossar",
+		guideFeatures: "Funktionen vergleichen",
+		guideLanguages: "Programmiersprachen vergleichen",
+		guideClass: "Ein Werkzeug für den Unterricht wählen",
+		guideBlockchain: "Blockchain-Fallstudie",
+		guideExams: "Prüfungsbereich",
+		guideStats: "Nutzungsstatistiken",
+		guideTeam: "Ein Team aus Lehrkräften und Softwareentwicklern bietet diese kostenlosen Werkstätten an.",
+		guideIssue: "Ein Problem melden",
+		guideSupport: "Die Werkstätten unterstützen",
+		guideCoffee: "Dem Team einen Kaffee spendieren",
+		guideIntro: "Wählen Sie eine Werkstatt und probieren Sie die erste Übung aus. Speichern Sie Ihre Arbeit über das Dateimenü oder die Downloadfunktion der Werkstatt.",
+		guideHtml: "Geben Sie die folgende Überschrift im Editor ein und öffnen Sie die Vorschau. Ändern Sie die Farbe und drücken Sie F9, um das Ergebnis zu sehen.",
+		guideJs: "Fügen Sie das Skript in eine Seite im Editor ein. Starten Sie die Vorschau mit F9 und öffnen Sie die Konsole, um das Ergebnis zu sehen.",
+		guideMd: "Schreiben Sie eine Überschrift und zwei Listenpunkte. Die Vorschau aktualisiert sich beim Tippen. Anschliessend können Sie das Dokument als HTML exportieren.",
+		guidePy: "Geben Sie diese zwei Zeilen ein und führen Sie das Skript aus. Geben Sie Ihren Vornamen ein und lesen Sie das Ergebnis in der Konsole.",
+		guideSql: "Führen Sie die Abfrage mit F9 aus. SQLite zeigt eine Zeile mit dem Wert 7. Laden Sie die Schuldatenbank über das SQLite-Menü, um Tabellen zu erkunden.",
+		guideTyping: "Wählen Sie Technik oder Geschwindigkeit, dann eine Übung. Starten Sie diese und schreiben Sie den Text ab. Im Fortschrittsmenü können Sie Ihre Ergebnisse herunterladen.",
+		guideOpenHtml: "HTML / CSS öffnen →",
+		guideOpenJs: "JavaScript öffnen →",
+		guideOpenMd: "Markdown öffnen →",
+		guideOpenPy: "Python öffnen →",
+		guideOpenSql: "SQL öffnen →",
+		guideOpenTyping: "Tastaturschreiben öffnen →",
+		contactTab: "Kontakt · TEC",
+		contactHeading: "Kontakt zum TEC-Team",
+		contactInternet: "Für dieses Formular ist eine Internetverbindung erforderlich.",
+		contactOnline: "Onlineformular öffnen",
+		contactReply: "Ihre E-Mail-Adresse",
+		contactMessage: "Ihre Nachricht",
+		contactSubmit: "Nachricht senden",
+		contactUnavailable: "Das Formular ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
+		contactSending: "Wird gesendet…",
+		contactAccepted: "Danke. Der Maildienst hat Ihre Nachricht angenommen.",
+		contactLimit: "Das Sendelimit ist erreicht. Bitte versuchen Sie es in einer Stunde erneut.",
+		contactInvalid: "Prüfen Sie Ihre E-Mail-Adresse und Ihre Nachricht (höchstens 4 000 Zeichen).",
+		contactFailed: "Der Versand konnte nicht bestätigt werden. Ihr Text bleibt auf dieser Seite erhalten.",
+		typingTechnique: "Technik",
+		typingSpeed: "Geschwindigkeit",
+		typingProgress: "Mein Fortschritt",
+		typingStart: "Starten (F9)",
 		portalTools: "Werkstätten",
 		portalGuide: "Anleitung",
 		portalSkip: "Zu den Werkstätten",
-		portalHero: "Digitale",
-		portalHeroEm: "Werkstätten",
-		portalIntro: "Sechs Werkzeuge zum Gestalten, Programmieren und Üben direkt im Browser.",
 		portalChoose: "Werkstatt auswählen",
 		portalHtml: "Gestalten Sie eine Webseite und sehen Sie, wie Ihre Stile wirken.",
 		portalJs: "Machen Sie eine Seite interaktiv und testen Sie Code in der Konsole.",
@@ -270,7 +358,7 @@ const translations = {
 		pyDeleteConfirm: "Diese Datei aus der Werkstatt löschen:",
 		pyStorageError: "Browserspeicher nicht verfügbar oder voll. Das ZIP-Projekt herunterladen, um die Arbeit zu sichern.",
 		pyImportError: "Import fehlgeschlagen. Eine UTF-8-Textdatei auswählen.",
-		brandTitle: "WebeLi - Informatik",
+		brandTitle: "TEC",
 		navStats: "Statistiken",
 		navGuide: "Benutzerhandbuch",
 
@@ -315,7 +403,7 @@ const translations = {
 		sqlFeat1: "SQL-Skripte und Datenbank",
 		sqlFeat2: "Metadaten und Entitäts- / Beziehungsdiagramm (Mermaid)",
 
-		aboutTitle: "INFORMATIC - Über uns",
+		aboutTitle: "TEC - Über uns",
 		aboutIntro: "Unsere Plattform ist kostenlos und werbefrei. Wenn Sie uns unterstützen möchten, können Sie eine Spende tätigen oder uns einen Kaffee spendieren – danke ❤️",
 		donate: "Spenden",
 		coffee: "Einen Kaffee spendieren",
@@ -419,12 +507,56 @@ const translations = {
 	},
 
 	en: {
+		guideTab: "Workshop guide · TEC",
+		guideHeading: "Workshop guide",
+		guideSkip: "Skip to the guide",
+		guideContents: "In this guide",
+		guideAbout: "About WebeLi",
+		guideCourse: "Course and exercises (PDF)",
+		guideGlossary: "Computing glossary",
+		guideFeatures: "Compare features",
+		guideLanguages: "Compare languages",
+		guideClass: "Choose a tool for the classroom",
+		guideBlockchain: "Blockchain case study",
+		guideExams: "Exam area",
+		guideStats: "Usage statistics",
+		guideTeam: "These free workshops are provided by a team of teachers and developers.",
+		guideIssue: "Report a problem",
+		guideSupport: "Support the workshops",
+		guideCoffee: "Buy the team a coffee",
+		guideIntro: "Choose a workshop and try its first exercise. Use the File menu or the workshop’s download option to keep a copy of your work.",
+		guideHtml: "Enter this heading in the editor and open the preview. Change its colour and press F9 to see the result.",
+		guideJs: "Insert this script into a page in the editor. Press F9 to preview it and open the console to see the result.",
+		guideMd: "Type a heading and two list items. The preview updates as you type. You can then export the document as HTML.",
+		guidePy: "Enter these two lines and run the script. Type your first name and read the result in the console.",
+		guideSql: "Press F9 to run this query. SQLite displays one row with the value 7. To explore tables, load the school database from the SQLite menu.",
+		guideTyping: "Choose Technique or Speed, select an exercise and start it. Copy the text shown. You can download your results from the progress menu.",
+		guideOpenHtml: "Open HTML / CSS →",
+		guideOpenJs: "Open JavaScript →",
+		guideOpenMd: "Open Markdown →",
+		guideOpenPy: "Open Python →",
+		guideOpenSql: "Open SQL →",
+		guideOpenTyping: "Open Typing →",
+		contactTab: "Contact · TEC",
+		contactHeading: "Contact the TEC team",
+		contactInternet: "This form requires an internet connection.",
+		contactOnline: "Open the online form",
+		contactReply: "Your email address",
+		contactMessage: "Your message",
+		contactSubmit: "Send message",
+		contactUnavailable: "The form is temporarily unavailable. Please try again later.",
+		contactSending: "Sending…",
+		contactAccepted: "Thank you. The mail service has accepted your message.",
+		contactLimit: "The sending limit has been reached. Please try again in an hour.",
+		contactInvalid: "Check your email address and message (up to 4,000 characters).",
+		contactFailed: "Delivery could not be confirmed. Your text is still on this page.",
+		typingTechnique: "Technique",
+		typingSpeed: "Speed",
+		typingProgress: "My progress",
+		typingStart: "Start (F9)",
 		portalTools: "Workshops",
 		portalGuide: "Guide",
 		portalSkip: "Skip to workshops",
-		portalHero: "Digital",
-		portalHeroEm: "workshops",
-		portalIntro: "Six tools for creating, coding and practising right in your browser.",
 		portalChoose: "Choose a workshop",
 		portalHtml: "Build a web page and see your styles take shape.",
 		portalJs: "Make a page interactive and test your code in the console.",
@@ -479,7 +611,7 @@ const translations = {
 		pyDeleteConfirm: "Delete this file from the workshop:",
 		pyStorageError: "Browser storage unavailable or full. Download the project ZIP to keep your work.",
 		pyImportError: "Import failed. Choose a UTF-8 text file.",
-		brandTitle: "WebeLi - Computer science",
+		brandTitle: "TEC",
 		navStats: "Statistics",
 		navGuide: "User guide",
 
@@ -555,7 +687,7 @@ const translations = {
 		sqlFeat1: "SQL scripts and databases",
 		sqlFeat2: "Metadata and E/R schema (Mermaid)",
 
-		aboutTitle: "INFORMATIC - About",
+		aboutTitle: "TEC - About",
 		aboutIntro: "Our platform is free and ad-free. If you want to support us, you can make a donation or buy us a coffee - thank you ❤️",
 		donate: "Make a donation",
 		coffee: "Buy a coffee",
@@ -628,20 +760,35 @@ const translations = {
 	}
 };
 
-function applyLang(lang) {
-  document.querySelectorAll("[data-i18n]").forEach(el => {
-    const key = el.dataset.i18n;
-    el.textContent = translations[lang]?.[key] || el.textContent || key;
-  });
-  document.documentElement.setAttribute("lang", lang); // <-- modifie <html lang="...">
+function preferredLanguage() {
+  let candidate;
+  try { candidate = localStorage.getItem("lang"); } catch { /* Storage may be disabled. */ }
+  return [candidate, ...(navigator.languages || [navigator.language])]
+    .map(value => String(value || "").toLowerCase().split("-")[0])
+    .find(value => Object.hasOwn(translations, value)) || "fr";
 }
 
-	// === Persistance ===
-	function setLang(lang) {
-		localStorage.setItem("lang", lang);
-		applyLang(lang);
-	}
+function applyLang(lang) {
+  if (!Object.hasOwn(translations, lang)) return;
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const value = translations[lang][el.dataset.i18n];
+    if (value !== undefined) el.textContent = value;
+  });
+  const selector = document.getElementById("language");
+  if (selector) selector.value = lang;
+  document.dispatchEvent(new Event("tec-language-change"));
+}
 
-	// Langue par défaut : localeStorage ou navigateur
-	const savedLang = localStorage.getItem("lang") || navigator.language.slice(0,2) || "fr";
-	applyLang(translations[savedLang] ? savedLang : "fr");
+function setLang(lang) {
+  applyLang(lang);
+  try { localStorage.setItem("lang", lang); } catch { /* Keep the choice on this page. */ }
+}
+
+applyLang(preferredLanguage());
+window.addEventListener("storage", event => {
+  if (event.key === "lang" || event.key === null) applyLang(preferredLanguage());
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) applyLang(preferredLanguage());
+});

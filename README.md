@@ -66,7 +66,8 @@ cliquer sur **Vérifier sur GitHub**, puis sur **Installer la version** proposé
 Pour préparer une nouvelle distribution locale, choisir **2** dans le menu.
 Le choix **3** regroupe la publication GitHub et le premier déploiement web.
 
-Dans le dossier distribué, lancer `python3 ServeurHTTP_Web.py --admin` et choisir
+Dans le dossier distribué, lancer `python3 ServeurHTTP_Web.py` pour ouvrir les six ateliers.
+Pour les mises à jour, lancer `python3 ServeurHTTP_Web.py --admin` et choisir
 le mot de passe propre à l’instance. Les six ateliers fonctionnent sur le poste ou
 le réseau de classe sans Git et sans connexion Internet. La rubrique des versions
 contacte GitHub à la demande de l’administrateur.
