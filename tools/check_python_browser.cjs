@@ -1,3 +1,4 @@
+const editor = require('./editor-browser.cjs');
 // Optional end-to-end regression suite. Start ServeurHTTP_Web.py first.
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
@@ -55,7 +56,7 @@ const assert = require('node:assert/strict');
     if (lan) assert.equal(await page.evaluate(() => isSecureContext), false,
       'The LAN regression must run without localhost or HTTPS privileges.');
     const start = async code => {
-      await page.locator('#code').fill(code);
+      await editor(page).fill(code);
       await page.locator('#run').click();
     };
     const run = async (code, timeout) => {
@@ -71,7 +72,7 @@ const assert = require('node:assert/strict');
     };
 
     const savedCode = '# Alice / Raccourcis\nprint("sauvegarde")';
-    await page.locator('#code').fill(savedCode);
+    await editor(page).fill(savedCode);
     for (const [shortcut, count] of [['Control+s', 1], ['Control+s', 2], ['F12', 3], ['Control+s', 4]]) {
       await page.keyboard.press(shortcut);
       await page.waitForFunction(count => window.pythonSaveTest.writes.length === count, count);
@@ -132,10 +133,11 @@ const assert = require('node:assert/strict');
     await start('print("BOUCLE")\nwhile True:\n    pass');
     await page.waitForFunction(() => document.getElementById('output').textContent.includes('BOUCLE'));
     assert.equal(await page.locator('#stopPython').isVisible(), false);
-    await page.locator('#code').focus();
+    await editor(page).focus();
     await page.keyboard.press('ControlOrMeta+End');
-    await page.keyboard.insertText('\npri');
-    await page.locator('#ac:not(.hidden)').waitFor();
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('pri');
+    await page.locator('.cm-tooltip-autocomplete').waitFor();
     await page.keyboard.press('Escape');
     await ready();
     assert((await page.locator('#output').innerText()).includes('Programme interrompu.'));
@@ -206,7 +208,7 @@ const assert = require('node:assert/strict');
     assert.equal(await run('import sys\nprint("avant")\nsys.exit("Abandon")'), 'avant\nAbandon\n');
     const error = await run('print("avant")\nopen("absent.txt")');
     assert(error.includes('avant\nErreur :: à la ligne 2') && error.includes('FileNotFoundError'), error);
-    assert.equal(await page.locator('#gutter .err').getAttribute('data-line'), '2');
+    assert.equal(await page.locator('#code').evaluate(el=>el.tecView.state.doc.lineAt(el.selectionStart).number), 2);
     assert.equal(await run('with open("essai.txt", "a") as fd:\n    print("FIN", file=fd)\nwith open("essai.txt") as fd:\n    print(fd.readlines())'), "['NOUVEAU TEXTE\\n', 'FIN\\n']\n");
     console.log('OK: bounded console, retained writes, input, exceptions, append and readlines.');
 
@@ -244,7 +246,7 @@ const assert = require('node:assert/strict');
     });
     await fallback.goto(url, {waitUntil: 'domcontentloaded'});
     await fallback.waitForFunction(() => !document.getElementById('run').disabled);
-    await fallback.locator('#code').fill(savedCode);
+    await editor(fallback).fill(savedCode);
     for (const shortcut of ['Control+s', 'F12']) {
       const downloaded = fallback.waitForEvent('download');
       await fallback.keyboard.press(shortcut);
@@ -262,7 +264,7 @@ const assert = require('node:assert/strict');
         ? route.continue() : route.fulfill({status: 200, body: '{}'}));
       await pupil.goto(url, {waitUntil: 'domcontentloaded'});
       await pupil.waitForFunction(() => !document.getElementById('run').disabled);
-      await pupil.locator('#code').fill('with open("conserve.txt", "w") as f:\n    f.write("autre élève")\nwhile True:\n    pass');
+      await editor(pupil).fill('with open("conserve.txt", "w") as f:\n    f.write("autre élève")\nwhile True:\n    pass');
       await pupil.locator('#run').click();
       await pupil.waitForFunction(() => document.querySelector('textarea[aria-label="conserve.txt"]')?.value === 'autre élève');
       assert.equal(await run('print(open("conserve.txt").read())'), 'conservé après arrêt\n');

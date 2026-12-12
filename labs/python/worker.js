@@ -53,6 +53,9 @@ self.workshopRequest = (kind, json) => {
   // TextDecoder accepts ordinary buffers, not a view over shared memory.
   return decoder.decode(new Uint8Array(bytes.subarray(0, Atomics.load(control, 1))));
 };
+self.workshopDiagnostic = (kind, detail, line, column) => {
+  self.postMessage({type:'diagnostic', kind, detail, line, column});
+};
 self.workshopFinished = line => {
   flushOutput(true);
   running = false;
@@ -78,7 +81,7 @@ async function initialize(shared) {
     };
     const modules = ['virtual_files', 'execution', 'worker_runtime'];
     const sources = await Promise.all(modules.map(async name => {
-      const response = await fetch(`${name}.py`);
+      const response = await fetch(`${name}.py${self.location.search}`);
       if (!response.ok) throw new Error(`Chargement impossible : ${name}.py`);
       return [name, ['.py', await response.text(), []]];
     }));

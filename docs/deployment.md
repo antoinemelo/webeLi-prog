@@ -57,7 +57,7 @@ enregistrés. Les postes ServeurHTTP proposent un lien vers le formulaire héber
 
 ### Versions GitHub
 
-Le poste de publication utilise Python 3.11+, Git et une identité autorisée à
+Le poste de publication utilise Python 3.11+, OpenSSL, Git et une identité autorisée à
 pousser vers `antoinemelo/webeLi-prog`. Depuis `dev`, lancer
 `python3 scripts/tec.py` et choisir **1 — Publier et pousser une version sur GitHub**.
 La commande directe `python3 scripts/tec.py publish` convient aux automatisations.
@@ -70,11 +70,20 @@ l’authentification du dépôt configuré. Chaque changement de logiciel fait a
 le compteur trimestriel, par exemple `2026Q4.1` puis `2026Q4.2`. Le manifeste
 `RELEASE.json` précise la version et les empreintes SHA-256 du contenu distribué.
 
+Le script crée la clé privée de signature au premier envoi dans
+`~/.config/informaticli/tec-signing/publisher.pem`. En conserver une copie privée
+pour la migration du poste de publication. Seule la clé publique entre dans Git.
+Après le push, déposer le paquet de `dist/` dans l’Admin central de webe.li.
+Le dépôt vérifie la signature et rend la version téléchargeable. Le bouton
+**Installer sur cette instance** applique ensuite la version au site central.
+Une instance utilisant l’ancienne administration installe d’abord la version de
+transition depuis son bouton **Vérifier sur GitHub**.
+
 **Première mise en ligne.** `python3 scripts/tec.py bootstrap` regroupe la
 publication GitHub et l’initialisation du serveur Hostpoint. Fournir le compte
 FTPS dans le terminal ou via `TEC_FTPS_USER` et `TEC_FTPS_PASSWORD`.
-Le compte d’hébergement doit pouvoir joindre GitHub par HTTPS et exécuter Python
-3 via PHP 8 et `proc_open`. Le dossier public par défaut est `/www/webe.li/tec`.
+L’hébergement utilise PHP 8 avec PDO SQLite, `proc_open` et Python 3. La vérification
+des signatures nécessite la commande OpenSSL ou le module Python `cryptography`. Le dossier public par défaut est `/www/webe.li/tec`.
 Un fichier de configuration propre à l’installation indique à la passerelle PHP
 la racine privée FTPS `/.informaticli/tec-webe-li`. Pour un autre hébergement,
 préciser `--url`, `--web-dir`, `--private-dir`, `--ftps-host`, `--python` et
@@ -82,24 +91,22 @@ préciser `--url`, `--web-dir`, `--private-dir`, `--ftps-host`, `--python` et
 aléatoire. Le fichier suivant conserve le mot de passe initial remis sur le poste de publication, sous
 `~/.config/informaticli/access/webe-li-tec.json`, avec des droits privés. Après un changement depuis l’administration, utiliser le nouveau mot de passe.
 
-Le serveur installe le commit publié par HTTPS et le script vérifie ensuite le
-manifeste servi au public. GitHub et l’hébergeur sont deux services distincts.
-Si la seconde étape échoue, le commit GitHub reste publié. Relancer la même
-commande avec le même fichier d’accès reprend l’amorçage. Après cette première
-installation, utiliser **Versions et mises à jour** dans le compte admin.
-Les comptes d’instance n’ont besoin d’aucune clé d’écriture GitHub.
+L’amorçage prépare le compte, la passerelle et le premier paquet. Ouvrir
+la rubrique Admin pour installer la version. Sur un site déjà initialisé,
+les publications et installations passent par cette rubrique.
 
 **Instances locales.** `python3 scripts/tec.py instance ../tec-classe` extrait
 les fichiers du commit local dans un nouveau dossier que l’on peut copier sur un
-autre poste. Python suffit pour les ateliers, le relais et l’administration.
+autre poste. Python suffit pour les ateliers et le relais. La vérification des paquets dans Admin utilise OpenSSL ou le module Python `cryptography`.
 Chaque installation crée son compte lors du premier `--admin`. Sur une instance
 créée avant la séparation des comptes par racine, définir explicitement
 `INFORMATICLI_ADMIN_DIR=~/.config/informaticli/admin` pour retrouver son ancien
 compte et ses sauvegardes. Conserver ce chemin pour cette seule instance.
 
 **Application d’une version.** L’écran des versions lit le manifeste local hors
-ligne. Une vérification explicite interroge la branche de diffusion. L’installation
-télécharge l’archive du commit sélectionné puis vérifie toutes les empreintes
+ligne. Une vérification explicite interroge le catalogue signé de webe.li. Un paquet
+déposé sur cette instance est également utilisable hors ligne. L’installation
+vérifie la signature du manifeste et les empreintes de ses fichiers
 avant les écritures. Les bases pédagogiques déjà présentes, le PDF du cours,
 `partage/`, les mots de passe et les configurations d’hébergement sont conservés.
 Une modification locale incompatible est signalée par son chemin. Les versions
@@ -172,19 +179,8 @@ du disque du serveur. Les réponses transitent temporairement par sa mémoire,
 sans écriture sur disque. Les allers-retours réseau peuvent ralentir les
 programmes faisant beaucoup de lectures ou d'appels Turtle.
 
-Pour mettre à jour une installation existante, copier ensemble :
-
-- `ServeurHTTP_Complet.py`, `python_bridge.py` et `site_admin.py` à la racine du site ;
-- `labs/python/index.html` et `labs/python/worker.js` ;
-- `assets/js/python-execution.js` et `assets/js/dico.js` ;
-- `assets/js/python-files.js` et `assets/css/app.css` pour les boutons **+** et
-  **×** des onglets, avec réouverture des fichiers fermés dans le menu Projet ;
-- `assets/js/python-scripts.js`, `assets/js/python.js` et `assets/js/app.js`
-  pour les trois scripts et leurs commandes de sauvegarde séparées ;
-- `ServeurHTTP_Web.py` si ce lanceur est aussi utilisé.
-
-Redémarrer ensuite le serveur central et actualiser les pages des élèves
-(`Ctrl+F5` si une ancienne version reste en cache). Le mode optionnel `--php`
+Pour mettre à jour le serveur central, installer la version depuis son compte Admin.
+Actualiser ensuite les pages des élèves. Le mode optionnel `--php`
 utilise un autre serveur et **ne fournit pas ce relais** ; pour cet atelier en
 HTTP, utiliser le lancement ci-dessus sans `--php`.
 
@@ -205,11 +201,11 @@ dans les transferts, même si le logiciel de synchronisation masque les fichiers
 commençant par un point. Vérifier les réponses HTTP et `crossOriginIsolated`
 dans l'atelier après publication.
 
-Synchroniser les fichiers du site par FTPS, en sauvegardant les fichiers
-remplacés avant transfert. Les données de `partage/`, les bases SQLite déjà
-présentes, les configurations de l'hébergement et les fichiers absents du
-paquet de publication sont conservés. Les serveurs Python locaux, les tests et
-les métadonnées Git ne sont pas nécessaires sur l'hébergement web.
+Les mises à jour passent par la rubrique **Versions et mises à jour**. Les deux
+bases pédagogiques peuvent être publiées séparément dans **Lexiques** et
+**Explications des erreurs**. La passerelle PHP de webe.li sert le catalogue,
+les paquets et les bases depuis l’hébergement de TEC. Les six ateliers consultent
+les fichiers pédagogiques de leur propre instance.
 
 ## Serveur HTTP de fichiers
 

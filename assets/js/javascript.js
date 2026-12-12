@@ -56,7 +56,7 @@
 		return Math.max(1, Math.ceil(expanded.length / Math.max(1, cols)));
 	  }
 
-	  function updateGutter(){
+	  function updateGutter(){ if (document.getElementById('code')?.tecView) return;
 		if(!ta || !gut) return;
 		const { charWidth, padL, padR } = metrics();
 		const inner = Math.max(1, ta.clientWidth - padL - padR);
@@ -92,7 +92,7 @@
 	  ro.observe(document.querySelector('.editor-wrap'));
 
 	  // Ajuste les hauteurs (textarea + overlay)
-	  function fitHeights(){
+	  function fitHeights(){ if (document.getElementById('code')?.tecView) return;
 		const wrap = document.querySelector('.editor-wrap');
 		if(!wrap) return;
 		const h = wrap.getBoundingClientRect().height;
@@ -307,7 +307,7 @@ function highlightHTMLLike(raw){
   return out;
 }
 
-    function syncHighlight(){
+    function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
       const ta = document.getElementById('code');
       const hi = document.getElementById('highlighting');
       hi.innerHTML = highlightHTMLLike(ta.value);
@@ -377,7 +377,15 @@ function highlightHTMLLike(raw){
 		  }
 
 		// --- Gestion des fichiers JS virtuels ---
-		let openJsFiles = {};
+		let openJsFiles = Object.create(null);
+        let jsDrafts = Object.create(null);
+        try { Object.assign(jsDrafts, JSON.parse(localStorage.getItem('js_files_v1') || '{}')); } catch (_) {}
+        function rememberScripts() {
+          for (const [name, field] of Object.entries(openJsFiles)) jsDrafts[name]=field.value;
+          try { localStorage.setItem('js_files_v1',JSON.stringify(jsDrafts)); } catch (_) {}
+        }
+        window.addEventListener('pagehide',rememberScripts);
+        let previewMap = []; let previewText = '';
 
 		function ensureJsTabbar(){
 		  const tabbar = document.getElementById("fileTabsJs");
@@ -440,9 +448,14 @@ function highlightHTMLLike(raw){
 		  content.querySelectorAll(".tab-pane").forEach(p=>p.classList.remove("show","active"));
 		  content.appendChild(pane);
 
-		  openJsFiles[name] = ta;
+		  if (typeof jsDrafts[name]==='string') ta.value=jsDrafts[name];
+      ta.addEventListener('input',rememberScripts);
+      openJsFiles[name] = ta;
+      window.TecEditor?.mount(ta, 'javascript', name);
 
 		  closeBtn.addEventListener("click", ()=>{
+            rememberScripts();
+            ta.disposeEditor?.();
 			delete openJsFiles[name];
 			li.remove();
 			pane.remove();
@@ -536,7 +549,26 @@ function highlightHTMLLike(raw){
 		  if (!preview || e.source !== preview.contentWindow) return;
 		  if(e.data?.type === "console"){
 			const pre = openConsoleTab();        // crée l’onglet si besoin
-			pre.textContent += e.data.message + "\n";
+			pre.append(document.createTextNode(String(e.data.message)+'\n'));
+            const {line,column}=e.data;
+            if (Number.isInteger(line) && line>0 && line<=previewText.split('\n').length) {
+              const offset=previewText.split('\n').slice(0,line-1).reduce((n,row)=>n+row.length+1,0)+Math.max(0,(column||1)-1);
+              const segment=previewMap.find(item=>offset>=item.from && offset<item.to);
+              if (segment && segment.field.isConnected && segment.field.value===segment.text) {
+                const before=segment.text.slice(0,segment.start+offset-segment.from).split('\n');
+                const button=document.createElement('button');
+                button.type='button'; button.className='btn btn-sm btn-outline-danger';
+                const tip=TecEditor.explain('javascript',e.data.kind);
+                button.textContent=segment.name+' · '+TecEditor.tr('Ligne','Zeile','Line')+' '+before.length+' · '+tip;
+                button.onclick=()=>{
+                  if (!segment.field.isConnected || segment.field.value!==segment.text) return;
+                  const pane=segment.field.closest('.tab-pane');
+                  if(pane) document.querySelector('a[href="#'+CSS.escape(pane.id)+'"]')?.click();
+                  TecEditor.locate(segment.field,before.length,before.at(-1).length+1,String(e.data.message));
+                };
+                pre.append(button,document.createTextNode('\n'));
+              }
+            }
 			pre.scrollTop = pre.scrollHeight;
 		  }
 		});
@@ -545,6 +577,7 @@ function highlightHTMLLike(raw){
 		function runPreview(){
 		  const iframe = document.getElementById('preview');
 		  const srcOriginal = document.getElementById('code').value;
+          rememberScripts();
 
 		  // Vider la console à chaque exécution
 		  const consoleOutput = document.getElementById("consoleOutput");
@@ -564,11 +597,10 @@ function highlightHTMLLike(raw){
 
 		  // 1) Collecter les <script src="..."></script> réellement actifs
 		  const scriptRe = /<script\s+[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi;
-		  let m, activeSrcs = new Set(), tagsToReplace = [];
+		  let m, activeSrcs = new Set();
 
 		  while ((m = scriptRe.exec(srcNoComments))) {
 			activeSrcs.add(m[1]);
-			tagsToReplace.push({ tag: m[0], srcFile: m[1] });
 		  }
 
 		  // 2) Fermer les onglets JS qui ne sont plus actifs
@@ -576,7 +608,7 @@ function highlightHTMLLike(raw){
 			if (!activeSrcs.has(name)) {
 			  const ta = openJsFiles[name];
 			  const pane = ta && ta.closest(".tab-pane");
-			  if (pane) pane.remove();
+			  if (pane) { ta.disposeEditor?.(); pane.remove(); }
 			  const tabbar = document.getElementById("fileTabsJs");
 			  tabbar?.querySelectorAll("a.nav-link").forEach(a => {
 				if (a.textContent === name) a.parentElement?.remove();
@@ -587,23 +619,16 @@ function highlightHTMLLike(raw){
 		  ensureJsTabbar();
 
 		  // 3) Ouvrir/mettre à jour les onglets actifs
-		  let src = srcOriginal;
-		  for (const { tag, srcFile } of tagsToReplace) {
-			const ta = openJsFile(srcFile);
-			const scriptTag = `<script>\n${ta.value}\n</script>`;
-			src = src.replace(tag, scriptTag);
-		  }
-
 		  // 4) Injecter le patch console
 		  const patchScript = `
 		  <script>(function(){
-			function send(level, parts){
+			function send(level, parts, location={}){
 			  try {
 				const msg = parts.map(a=>{
 				  try { return (typeof a==="object") ? JSON.stringify(a) : String(a); }
 				  catch(_){ return String(a); }
 				}).join(" ");
-				parent.postMessage({ type:"console", level, message: msg }, "*");
+				parent.postMessage({ type:"console", level, message: msg, ...location }, "*");
 			  } catch(_) {}
 			}
 			["log","info","warn","error"].forEach(level=>{
@@ -611,7 +636,7 @@ function highlightHTMLLike(raw){
 			  console[level] = (...args)=>{ orig(...args); send(level, args); };
 			});
 			window.addEventListener("error", e=>{
-			  send("error", [\`\${e.message} (\${e.filename}:\${e.lineno}:\${e.colno})\`]);
+			  send("error", [\`\${e.message} (\${e.filename}:\${e.lineno}:\${e.colno})\`], {line:e.lineno,column:e.colno,kind:e.error?.name});
 			});
 			window.addEventListener("unhandledrejection", e=>{
 			  const r = e.reason;
@@ -620,13 +645,31 @@ function highlightHTMLLike(raw){
 		  })();<\/script>
 		  `;
 
-		  if (/<head>/i.test(src)) {
-			src = src.replace(/<head>/i, "<head>" + patchScript);
-		  } else {
-			src = patchScript + src;
-		  }
-
-		  iframe.srcdoc = src;
+		  const main=document.getElementById('code');
+          let src='', cursor=0;
+          previewMap=[];
+          function append(field,name,start,end) {
+            if (start===end) return;
+            const text=field.value, from=src.length;
+            src+=text.slice(start,end);
+            previewMap.push({field,name,text,start,from,to:src.length});
+          }
+          const prolog=/^\s*<!doctype[^>]*>/i.exec(srcOriginal);
+          if(prolog) { cursor=prolog[0].length; append(main,'HTML',0,cursor); }
+          src+=patchScript;
+          const tokens=/<!--[\s\S]*?-->|<script\s+[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi;
+          for(const match of srcOriginal.matchAll(tokens)){
+            if (!match[1]) continue;
+            append(main,'HTML',cursor,match.index);
+            const field=openJsFile(match[1]);
+            src+='<script>\n';
+            append(field,match[1],0,field.value.length);
+            src+='\n</script>';
+            cursor=match.index+match[0].length;
+          }
+          append(main,'HTML',cursor,srcOriginal.length);
+          previewText=src;
+          iframe.srcdoc=src;
 
 		  // 5) Afficher/masquer la barre d’onglets
 		  ensureJsTabbar();
@@ -774,13 +817,15 @@ function highlightHTMLLike(raw){
 			if(preview) preview.srcdoc = '';
 				// Ferme tous les fichiers JS ouverts
 				if (typeof openJsFiles !== "undefined") {
+                  rememberScripts();
 				  for (const name of Object.keys(openJsFiles)) {
 					const ta = openJsFiles[name];
 					if (ta && ta.closest(".tab-pane")) {
-					  ta.closest(".tab-pane").remove();
+					  ta.disposeEditor?.();
+                      ta.closest(".tab-pane").remove();
 					}
 				  }
-				  openJsFiles = {};
+				  openJsFiles = Object.create(null);
 				}
 				const tabbarJs = document.getElementById('fileTabsJs');
 				if (tabbarJs) {

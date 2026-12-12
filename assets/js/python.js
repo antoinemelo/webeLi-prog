@@ -15,7 +15,7 @@
 		  document.getElementById("saveAsLocal")?.classList.add("d-none");
 		}
 
-		function updateGutter(){
+		function updateGutter(){ if (document.getElementById('code')?.tecView) return;
 		  if(!codeEl || !gutter) return;
 
 		  const lines = codeEl.value.split(/\r?\n/);
@@ -215,7 +215,7 @@
 	  }
 	  return out;
 	}
-	function syncHighlight(){
+	function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
 	  const ta = document.getElementById('code');
 	  const hi = document.getElementById('highlighting');
 	  if(!ta || !hi) return;
@@ -585,7 +585,7 @@
 		  charWidth = ctx.measureText('M').width || 8;
 		})();
 
-		function buildDict(){
+		function buildDict(){ if (document.getElementById('code')?.tecView) return;
 		  const set = new Set();
 		  // identifiants du buffer
 		  ta.value.replace(/[A-Za-z_][A-Za-z0-9_]*/g, w => { set.add(w); return w; });
@@ -636,7 +636,7 @@
 		  }
 		});
 
-		function updateAC(){
+		function updateAC(){ if (document.getElementById('code')?.tecView) return;
 		  const info = getPrefixInfo();
 		  if (!info || info.prefix.length < 1){ hideAC(); return; }
 		  const pfx = info.prefix.toLowerCase();

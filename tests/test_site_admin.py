@@ -3,12 +3,14 @@
 import json
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
+from contextlib import closing
 from html.parser import HTMLParser
 from http.client import HTTPConnection
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -17,7 +19,7 @@ from unittest.mock import patch
 from urllib.parse import urlencode
 
 from ServeurHTTP_Web import StaticHandler
-from site_admin import AdminError, ROOT, open_admin, password_hash
+from site_admin import AdminError, DIAGNOSTICS, GLOSSARY, ROOT, glossary_read, open_admin, password_hash
 
 
 class QuietHandler(StaticHandler):
@@ -150,6 +152,57 @@ class AdminTests(unittest.TestCase):
                                                 revision="", content="modifié"))[0], 400)
         self.assertEqual(self.source.read_bytes(), self.original)
 
+    def test_reference_data_roundtrip_independent_versions_and_stale_preview(self):
+        for name in [GLOSSARY, DIAGNOSTICS]:
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
+        self.login()
+        csrf = Form(self.request()[2]).inputs["csrf"]
+        def get_json(route):
+            status, _, content = self.request("/admin/?" + route)
+            self.assertEqual(status, 200)
+            return json.loads(content)
+        def post(action, **data):
+            status, _, content = self.request(data=dict(action=action, csrf=csrf, **data))
+            self.assertEqual(status, 200, content)
+            return json.loads(content)
+
+        glossary = get_json("lexicon=data")
+        errors = get_json("diagnostics=data")
+        tables = glossary["tables"]
+        old_text = tables["TERMES"][0]["explication"]
+        tables["TERMES"][0]["explication"] = "Texte portable"
+        preview = post("lex_preview", tables=json.dumps(tables), base=glossary["base"], version=45)
+        self.assertEqual(glossary_read(self.root / GLOSSARY)["tables"]["TERMES"][0]["explication"], old_text)
+        post("lex_publish", base=glossary["base"], draft=preview["draft"])
+        self.assertEqual(self.request(data=dict(action="lex_publish", csrf=csrf, base=glossary["base"], draft=preview["draft"]))[0], 409)
+        self.assertEqual(get_json("lexicon=data")["version"], 45)
+        self.assertEqual(get_json("lexicon=previous")["tables"]["TERMES"][0]["explication"], old_text)
+        self.assertEqual(get_json("diagnostics=data"), errors)
+        with closing(HTTPConnection("127.0.0.1", self.port)) as client:
+            client.request("GET", "/admin/?export=lexicon", headers={"Cookie":self.cookie})
+            response = client.getresponse()
+            self.assertEqual(response.getheader("Content-Disposition"), 'attachment; filename="aide.db"')
+            self.assertEqual(response.read(), (self.root / GLOSSARY).read_bytes())
+
+        export = get_json("export=diagnostics")
+        export["version"] = 52
+        export["entries"]["python.NameError"]["fr"] = "Un nom manque."
+        review = post("diagnostics_preview", contents=json.dumps(export), base=errors["base"])
+        self.assertEqual(get_json("diagnostics=data"), errors)
+        post("diagnostics_publish", draft=review["draft"], base=errors["base"])
+        self.assertEqual(get_json("export=diagnostics"), export)
+        self.assertEqual(get_json("lexicon=data")["version"], 45)
+        self.assertEqual(get_json("diagnostics=previous")["entries"], errors["entries"])
+        refreshed = get_json("diagnostics=data")
+        self.assertIsNone(post("diagnostics_preview", contents=json.dumps(export), base=refreshed["base"])["draft"])
+        with patch("tec_release.download", return_value=json.dumps({"lexicon":46,"diagnostics":53}).encode()) as download:
+            self.assertEqual(post("reference_versions"), {"lexicon":46,"diagnostics":53})
+            self.assertTrue(download.call_args.args[0].endswith("feed=versions"))
+        export["entries"]["python.NameError"]["fr"] = []
+        self.assertEqual(self.request(data=dict(action="diagnostics_preview", csrf=csrf, contents=json.dumps(export), base=refreshed["base"]))[0], 400)
+
     def password_form(self):
         status, _, page = self.request("/admin/?account=password")
         self.assertEqual(status, 200)
@@ -203,7 +256,7 @@ class AdminTests(unittest.TestCase):
             self.login()
             _, _, screen = self.request("/admin/?versions=1")
             csrf = Form(screen).inputs["csrf"]
-            self.assertIn("Vérifier sur GitHub", screen)
+            self.assertIn("Vérifier sur webe.li", screen)
             latest.assert_not_called()
             self.assertEqual(self.request(data={"action": "install_release", "commit": "a"*40})[0], 403)
             install.assert_not_called()

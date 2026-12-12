@@ -1,5 +1,9 @@
 """Administration des versions et du compte de cette instance."""
 
+import contextlib
+import base64
+import re
+import shutil
 import getpass
 import hashlib
 import hmac
@@ -27,7 +31,7 @@ SESSION_TTL = 30 * 60
 MIN_PASSWORD_LENGTH = 8
 LOGIN_WINDOW = 60
 MAX_LOGIN_FAILURES = 5
-MAX_FORM_BYTES = 3 * 1024 * 1024 + 4096
+MAX_FORM_BYTES = 6 * 1024 * 1024 + 4096
 
 
 class AdminError(Exception):
@@ -217,6 +221,197 @@ def password_panel(csrf):
 <div class="actions"><button class="primary">Enregistrer le mot de passe</button></div></form></section>'''
 
 
+GLOSSARY = "assets/aide/aide.db"
+GLOSSARY_TABLES = {
+    "LANGUES": ("id", "code", "nom"),
+    "THEMES": ("id", "nom"),
+    "CHAPITRES": ("id", "id_theme", "id_langue", "rang", "titre"),
+    "SOUS_CHAPITRES": ("id", "id_chapitre", "rang", "titre"),
+    "TERMES": ("id", "id_chapitre", "id_souschapitre", "rang", "terme", "explication", "exemple"),
+}
+
+
+def glossary_read(path):
+    with contextlib.closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        tables = {name: [dict(row) for row in db.execute(f'SELECT {",".join(cols)} FROM {name} ORDER BY id')]
+                  for name, cols in GLOSSARY_TABLES.items()}
+        return {"version": db.execute("PRAGMA user_version").fetchone()[0], "tables": tables}
+
+
+def glossary_check(tables):
+    if not isinstance(tables, dict) or tables.keys() != GLOSSARY_TABLES.keys():
+        raise ValueError("Structure de lexique inconnue.")
+    for name, cols in GLOSSARY_TABLES.items():
+        rows = tables[name]
+        if not isinstance(rows, list) or len(rows) > 25000:
+            raise ValueError("Taille du lexique invalide.")
+        ids = set()
+        for row in rows:
+            if not isinstance(row, dict) or row.keys() != set(cols):
+                raise ValueError("Champs du lexique invalides.")
+            for col, value in row.items():
+                if value is None and col in ("id_chapitre", "id_souschapitre", "rang", "exemple"):
+                    continue
+                if col == "rang" or col == "id" or col.startswith("id_"):
+                    if type(value) is not int or not (0 if col == "rang" else 1) <= value <= 2147483647:
+                        raise ValueError("Identifiant ou rang invalide.")
+                elif (not isinstance(value, str) or len(value) > 32000
+                      or (col in {"nom", "code", "titre", "terme"} and not value.strip())):
+                    raise ValueError("Texte de lexique invalide.")
+            if row["id"] in ids:
+                raise ValueError("Identifiant dupliqué.")
+            ids.add(row["id"])
+    parents = {row["id"]: row["id_chapitre"] for row in tables["SOUS_CHAPITRES"]}
+    for row in tables["TERMES"]:
+        chapter, sub = row["id_chapitre"], row["id_souschapitre"]
+        if sub is not None and chapter is not None and parents.get(sub) != chapter:
+            raise ValueError("Le sous-chapitre appartient à un autre chapitre.")
+
+
+DIAGNOSTICS = "assets/aide/diagnostics.json"
+REFERENCE_LIMIT = 2 * 1024 * 1024
+
+
+def data_version(value):
+    if type(value) is not int or not 0 <= value < 2147483647:
+        raise ValueError("Numéro de version invalide.")
+    return value
+
+
+def read_diagnostics(raw):
+    data = json.loads(raw)
+    if not isinstance(data, dict) or data.get("format") != "tec-diagnostics-1":
+        raise ValueError("Format de base des explications inconnu.")
+    data_version(data.get("version"))
+    entries = data.get("entries")
+    if not isinstance(entries, dict) or len(entries) > 5000:
+        raise ValueError("Liste d’explications invalide.")
+    for key, messages in entries.items():
+        if (not re.fullmatch(r"(python|javascript|sql|html|css|markdown)\.[A-Za-z][A-Za-z0-9_]{0,79}", key)
+                or not isinstance(messages, dict) or not messages or not messages.keys() <= {"fr", "de", "en"}
+                or any(not isinstance(v, str) or not v.strip() or len(v) > 4000 for v in messages.values())):
+            raise ValueError("Chaque explication doit préciser l’atelier, le type d’erreur et sa traduction.")
+    return {"format": "tec-diagnostics-1", "version": data["version"], "entries": entries}
+
+
+def preview_diagnostics(admin, csrf, incoming, base):
+    data = read_diagnostics(incoming)
+    path = admin.root / DIAGNOSTICS
+    with tec_release.instance_lock(admin.state):
+        raw = path.read_bytes()
+        if tec_release.sha(raw) != base:
+            raise AdminError(409, "Les explications ont changé. Rechargez la page.")
+        old = read_diagnostics(raw)
+        before, after = old["entries"], data["entries"]
+        changed = before != after
+        if not changed and data["version"] <= old["version"]:
+            return {"draft": None, "summary": ["Le contenu correspond à la version installée."]}
+        data["version"] = data_version(max(data["version"], old["version"] + 1))
+        staged = (json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
+        if len(staged) > REFERENCE_LIMIT:
+            raise ValueError("Base trop volumineuse.")
+        atomic_write(reference_draft(admin, csrf, "diagnostics"), staged, 0o600)
+        common = before.keys() & after.keys()
+        return {"draft": tec_release.sha(staged), "summary": [
+            f'Version {data["version"]} · {len(after.keys()-before.keys())} ajout(s), '
+            f'{sum(before[k] != after[k] for k in common)} modification(s), '
+            f'{len(before.keys()-after.keys())} suppression(s).']}
+
+
+def reference_draft(admin, csrf, kind):
+    return admin.state / (kind + "-" + hashlib.sha256(csrf.encode()).hexdigest() + ".draft")
+
+
+def glossary_preview(admin, csrf, tables, base, version=0):
+    version = data_version(version)
+    path = admin.root / GLOSSARY
+    with tec_release.instance_lock(admin.state):
+        if tec_release.sha(path.read_bytes()) != base:
+            raise AdminError(409, "Le lexique a changé. Rechargez la version en cours.")
+        glossary_check(tables)
+        old = glossary_read(path)
+        destination = reference_draft(admin, csrf, "glossary")
+        with tempfile.TemporaryDirectory(dir=admin.state) as tmp:
+            staged = Path(tmp) / "draft.db"
+            shutil.copyfile(path, staged)
+            with contextlib.closing(sqlite3.connect(staged)) as db, db:
+                db.execute("PRAGMA foreign_keys=ON")
+                for name in reversed(GLOSSARY_TABLES):
+                    db.execute("DELETE FROM " + name)
+                for name, cols in GLOSSARY_TABLES.items():
+                    db.executemany(f'INSERT INTO {name} ({",".join(cols)}) VALUES ({",".join("?" for _ in cols)})',
+                                   (tuple(row[c] for c in cols) for row in tables[name]))
+                if db.execute("PRAGMA foreign_key_check").fetchone():
+                    raise ValueError("Référence invalide dans le lexique.")
+                db.execute(f'PRAGMA user_version={data_version(max(version, old["version"] + 1))}')
+            raw = staged.read_bytes()
+            if len(raw) > REFERENCE_LIMIT or len(json.dumps(tables, ensure_ascii=False).encode()) + 128 > REFERENCE_LIMIT:
+                raise ValueError("Le lexique dépasse la limite de transfert de 2 Mio.")
+            atomic_write(destination, raw, 0o600)
+        stamp = tec_release.sha(raw)
+        counts = []
+        for name in GLOSSARY_TABLES:
+            before = {r["id"]: r for r in old["tables"][name]}
+            after = {r["id"]: r for r in tables[name]}
+            counts.append(f'{name} · {len(after.keys()-before.keys())} ajout(s), '
+                          f'{sum(before[k]!=after[k] for k in before.keys() & after.keys())} modification(s), '
+                          f'{len(before.keys()-after.keys())} suppression(s)')
+        changed = any({r["id"]: r for r in old["tables"][n]} != {r["id"]: r for r in tables[n]}
+                      for n in GLOSSARY_TABLES)
+        return {"base": base, "draft": stamp if changed or version > old["version"] else None, "summary": counts}
+
+
+def publish_reference(admin, csrf, kind, base, draft):
+    glossary = kind == "glossary"
+    path = admin.root / (GLOSSARY if glossary else DIAGNOSTICS)
+    staged = reference_draft(admin, csrf, kind)
+    with tec_release.instance_lock(admin.state):
+        old = path.read_bytes()
+        if tec_release.sha(old) != base or not staged.is_file():
+            raise AdminError(409, "La prévisualisation a expiré.")
+        raw = staged.read_bytes()
+        if tec_release.sha(raw) != draft:
+            raise AdminError(409, "Le brouillon a changé. Prévisualisez de nouveau.")
+        previous = "glossary-previous.db" if glossary else "diagnostics-previous.json"
+        atomic_write(admin.state / previous, old, 0o600)
+        tec_release.write(path, raw)
+        staged.unlink()
+
+
+def glossary_panel(csrf):
+    return account_bar(csrf, '<a href="./">Versions et mises à jour</a>') + f'''
+<section class="admin-card" id="lexicon" data-csrf="{escape(csrf)}"><h2>Lexiques</h2>
+<div class="actions"><button id="lex-remote">Vérifier sur webe.li</button>
+<button id="lex-download" hidden>Télécharger la version disponible</button>
+<a href="./?export=lexicon">Exporter la base SQLite</a><button id="lex-restore">Restaurer la version précédente…</button></div>
+<label>Importer un lexique (.db ou .json)<input type="file" id="lex-file" accept=".db,.sqlite,.json"></label>
+<p role="status" id="lex-status"></p>
+<fieldset id="lex-fields" disabled><legend>Contenu du lexique</legend>
+<label>Atelier<select id="lex-theme"></select></label><label>Langue<select id="lex-lang"></select></label>
+<label>Chapitre<select id="lex-chapter"></select></label><label>Sous-chapitre<select id="lex-sub"></select></label>
+<div class="actions"><button id="lex-add-chapter">Ajouter un chapitre</button><button id="lex-add-sub">Ajouter un sous-chapitre</button></div>
+<label>Rechercher un terme<input id="lex-search" type="search"></label><label>Terme à modifier<select id="lex-term"></select></label>
+<label>Terme<input id="lex-name"></label><label>Explication<textarea id="lex-text" rows="3"></textarea></label>
+<label>Exemple<textarea id="lex-example" rows="3"></textarea></label><label>Ordre<input type="number" min="0" id="lex-rank"></label>
+<div class="actions"><button id="lex-save">Garder dans le brouillon</button><button id="lex-delete">Retirer ce terme</button></div></fieldset>
+<div class="actions"><button id="lex-preview">Prévisualiser la publication</button>
+<button id="lex-publish" class="primary" hidden>Publier ce lexique</button></div><pre id="lex-summary"></pre></section>
+<script defer src="../assets/js/dist/sql-js@1.13.0/sql-wasm.js"></script><script defer src="editor.js"></script>'''
+
+
+def diagnostics_panel(csrf):
+    return account_bar(csrf, '<a href="./">Versions et mises à jour</a>') + f'''
+<section class="admin-card" id="diagnostics" data-csrf="{escape(csrf)}"><h2>Explications des erreurs</h2>
+<div class="actions"><a href="./?export=diagnostics">Exporter la base JSON</a>
+<button id="err-check">Vérifier sur webe.li</button><button id="err-download" hidden>Télécharger la version disponible</button>
+<button id="err-restore">Restaurer la version précédente…</button></div>
+<label>Importer une base d’explications (.json)<input type="file" id="err-file" accept=".json"></label>
+<p id="err-status" role="status"></p><button id="err-preview" disabled>Prévisualiser les changements</button>
+<pre id="err-summary"></pre><button id="err-publish" class="primary" hidden>Publier ces explications</button></section>
+<script defer src="editor.js"></script>'''
+
+
 def versions_panel(admin, csrf, candidate=None):
     info = tec_release.installed(admin.root)
     current = escape(info["version"]) if info else "installation initiale"
@@ -224,19 +419,24 @@ def versions_panel(admin, csrf, candidate=None):
     panel = bar + f'''<section class="admin-card"><h2>Versions et mises à jour</h2>
 <p>Version installée : <strong>{current}</strong></p>
 <form action="./" method="post">{hidden("csrf", csrf)}{hidden("action", "check_release")}
-<button>Vérifier sur GitHub</button></form>'''
+<button>Vérifier sur webe.li</button></form>'''
     if candidate:
         commit, release = candidate
         version = escape(release["version"])
         if info == release:
             panel += "<p>Cette instance est à jour.</p>"
         elif info and tec_release.version_key(release["version"]) <= tec_release.version_key(info["version"]):
-            panel += "<p>GitHub ne propose aucune version plus récente.</p>"
+            panel += "<p>webe.li ne propose aucune version plus récente.</p>"
         else:
             panel += f'''<p>Version disponible : <strong>{version}</strong> · <code>{commit[:12]}</code></p>
 <form action="./" method="post">{hidden("action", "install_release")}{hidden("csrf", csrf)}{hidden("commit", commit)}
 <button class="primary">Installer la version {version}</button></form>'''
-    return panel + "</section>"
+    return panel + f"""</section><section class="admin-card" id="distribution" data-csrf="{escape(csrf)}">
+<h2>Déposer une version signée</h2><label>Paquet préparé par le script de publication<input type="file" accept=".zip" id="release-file"></label>
+<button type="button" id="release-upload">Vérifier et déposer le paquet</button><p role="status" id="release-status"></p>
+</section><section class="admin-card"><h2>Lexiques</h2><a href="./?lexicon=edit">Gérer et mettre à jour les lexiques</a></section>
+<section class="admin-card"><h2>Explications des erreurs</h2><a href="./?diagnostics=edit">Gérer les explications des ateliers</a></section>
+<script defer src="editor.js"></script>"""
 
 
 class AdminHandler:
@@ -257,7 +457,16 @@ class AdminHandler:
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def admin_json(self, value):
+        body = json.dumps(value, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -274,11 +483,11 @@ class AdminHandler:
             self.send_header("Set-Cookie", value)
         self.end_headers()
 
-    def admin_form(self):
+    def admin_form(self, authenticated):
         if self.headers.get_content_type() != "application/x-www-form-urlencoded":
             raise AdminError(415, "Format de formulaire inconnu.")
         length = int(self.headers.get("Content-Length", "0"))
-        if self.headers.get("Transfer-Encoding") or not 0 < length <= MAX_FORM_BYTES:
+        if self.headers.get("Transfer-Encoding") or not 0 < length <= (MAX_FORM_BYTES if authenticated else 16384):
             raise AdminError(413, "Taille du formulaire invalide.")
         self.connection.settimeout(20)
         return fields(self.rfile.read(length).decode("utf-8"))
@@ -304,15 +513,69 @@ class AdminHandler:
             if self.command == "POST":
                 if self.headers.get("Origin") != origin:
                     raise AdminError(403, "Origine du formulaire refusée.")
-                data = self.admin_form()
+                data = self.admin_form(bool(csrf))
                 action = data.get("action")
                 if action == "login":
                     cookie = admin.login(data.get("username", ""), data.get("password", ""))
                     return self.admin_redirect("./", cookie)
                 if not csrf or not hmac.compare_digest(csrf.encode(), data.get("csrf", "").encode()):
                     raise AdminError(403, "Session expirée ou formulaire invalide. Reconnectez-vous.")
+                if action == "release_chunk":
+                    upload = data.get("upload", "")
+                    if not re.fullmatch(r"[0-9a-f]{32}", upload):
+                        raise ValueError("Identifiant de dépôt invalide.")
+                    # One bounded temporary package per authenticated session.
+                    folder = admin.state / ("upload-" + hashlib.sha256(csrf.encode()).hexdigest())
+                    offset = int(data["offset"])
+                    chunk = base64.b64decode(data["chunk"], validate=True)
+                    if len(chunk) > 512 * 1024 or offset < 0 or offset + len(chunk) > tec_release.LIMIT:
+                        raise ValueError("Taille du paquet invalide.")
+                    with admin.lock:
+                        marker = folder.with_suffix(".id")
+                        if offset == 0:
+                            atomic_write(marker, upload.encode(), 0o600)
+                            atomic_write(folder, b"", 0o600)
+                        if not marker.exists() or marker.read_text() != upload or folder.stat().st_size != offset:
+                            raise AdminError(409, "Le transfert a changé. Recommencez le dépôt.")
+                        with folder.open("ab") as stream:
+                            stream.write(chunk)
+                        if data.get("final") == "1":
+                            try:
+                                revision, info = tec_release.deposit(admin.root, admin.state, folder.read_bytes())
+                            finally:
+                                folder.unlink(missing_ok=True)
+                                marker.unlink(missing_ok=True)
+                            return self.admin_json(dict(revision=revision, version=info["version"]))
+                    return self.admin_json(dict(received=offset + len(chunk)))
+                if action == "lex_preview":
+                    return self.admin_json(glossary_preview(admin, csrf, json.loads(data["tables"]), data["base"], int(data.get("version", 0))))
+                if action in {"reference_versions", "lex_remote", "diagnostics_remote"}:
+                    feeds = {"reference_versions": "versions", "lex_remote": "lexicon", "diagnostics_remote": "diagnostics"}
+                    remote = tec_release.download(tec_release.FEED + feeds[action], REFERENCE_LIMIT)
+                    return self.admin_json(json.loads(remote))
+                if action == "diagnostics_preview":
+                    return self.admin_json(preview_diagnostics(admin, csrf, data["contents"], data["base"]))
+                if action == "diagnostics_publish":
+                    publish_reference(admin, csrf, "diagnostics", data["base"], data["draft"])
+                    return self.admin_json({"published": True})
+                if action == "lex_publish":
+                    publish_reference(admin, csrf, "glossary", data["base"], data["draft"])
+                    return self.admin_json({"published": True})
                 if action == "check_release":
-                    return self.admin_page(200, versions_panel(admin, csrf, tec_release.latest()))
+                    local = admin.state / "distribution" / "release.json"
+                    cached = tec_release.read_catalogue(local.read_bytes(), admin.root / tec_release.PUBLIC_KEY) if local.exists() else None
+                    if cached and admin.origin == "https://webe.li":
+                        candidate = cached
+                    else:
+                        try:
+                            candidate = tec_release.latest()
+                        except tec_release.ReleaseError:
+                            if not cached:
+                                raise
+                            candidate = cached
+                        if cached and tec_release.version_key(cached[1]["version"]) > tec_release.version_key(candidate[1]["version"]):
+                            candidate = cached
+                    return self.admin_page(200, versions_panel(admin, csrf, candidate))
                 if action == "install_release":
                     with admin.lock:
                         if not admin.session(token):
@@ -335,16 +598,49 @@ class AdminHandler:
             if not csrf:
                 message = "Mot de passe modifié. Reconnectez-vous." if query.get("password") == "changed" else ""
                 return self.admin_page(200, login_panel(), message)
+            if query.get("export") in {"lexicon", "diagnostics"}:
+                glossary = query["export"] == "lexicon"
+                path = admin.root / (GLOSSARY if glossary else DIAGNOSTICS)
+                body = path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/vnd.sqlite3" if glossary else "application/json")
+                self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if query.get("diagnostics") == "edit":
+                return self.admin_page(200, diagnostics_panel(csrf))
+            if query.get("diagnostics") in {"data", "previous"}:
+                active = query["diagnostics"] == "data"
+                path = admin.root / DIAGNOSTICS if active else admin.state / "diagnostics-previous.json"
+                if not path.exists():
+                    raise AdminError(404, "Aucune version précédente disponible.")
+                raw = path.read_bytes()
+                return self.admin_json(read_diagnostics(raw) | {"base": tec_release.sha(raw)})
+            if query.get("lexicon") == "edit":
+                return self.admin_page(200, glossary_panel(csrf))
+            if query.get("lexicon") in {"data", "previous"}:
+                path = admin.root / GLOSSARY if query["lexicon"] == "data" else admin.state / "glossary-previous.db"
+                if not path.exists():
+                    raise AdminError(404, "Aucune version précédente disponible.")
+                with tec_release.instance_lock(admin.state):
+                    return self.admin_json(glossary_read(path) | {"base": tec_release.sha(path.read_bytes())})
             if query.get("account") == "password":
                 return self.admin_page(200, password_panel(csrf))
             message = "Version installée." if query.get("installed") == "1" else ""
             return self.admin_page(200, versions_panel(admin, csrf), message)
         except tec_release.ReleaseError as exc:
             return self.admin_page(409, '<a href="./?versions=1">Retour aux versions</a>', str(exc), error=True)
-        except (AdminError, OSError, ValueError, CookieError) as exc:
+        except (AdminError, OSError, ValueError, KeyError, sqlite3.Error, CookieError) as exc:
             status, message = 400, "Formulaire invalide."
             if isinstance(exc, AdminError):
                 status, message = exc.status, str(exc)
+            elif csrf and data.get("action") == "lex_preview" and isinstance(exc, sqlite3.IntegrityError):
+                message = "Vérifiez les références entre les termes, les chapitres, les ateliers et les langues, ainsi que les doublons."
+            elif csrf and data.get("action") in {"lex_preview", "diagnostics_preview"} and isinstance(exc, ValueError):
+                message = str(exc)
             elif isinstance(exc, OSError):
                 status, message = 500, "Impossible d’accéder aux données de cette instance. Vérifiez les droits du serveur."
             panel = '<a href="./">Retour à l’administration</a>' if csrf else login_panel()

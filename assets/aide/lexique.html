@@ -295,8 +295,8 @@ function renderLexique() {
       sc.id AS id_souschapitre, sc.titre AS souschapitre, sc.rang AS sc_rang,
       th.id AS id_theme, th.nom AS theme
     FROM TERMES t
-    LEFT JOIN CHAPITRES c       ON t.id_chapitre = c.id
     LEFT JOIN SOUS_CHAPITRES sc ON t.id_souschapitre = sc.id
+    LEFT JOIN CHAPITRES c ON COALESCE(t.id_chapitre, sc.id_chapitre) = c.id
     LEFT JOIN THEMES th         ON th.id = c.id_theme
     LEFT JOIN LANGUES l         ON c.id_langue = l.id
     ORDER BY th.nom, chap_rang, sc_rang, t.rang;

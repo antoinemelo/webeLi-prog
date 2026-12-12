@@ -50,7 +50,7 @@
 		return Math.max(1, Math.ceil(expanded.length / Math.max(1, cols)));
 	  }
 
-	  function updateGutter(){
+	  function updateGutter(){ if (document.getElementById('code')?.tecView) return;
 		if(!ta || !gut) return;
 		const { charWidth, padL, padR } = metrics();
 		const inner = Math.max(1, ta.clientWidth - padL - padR);
@@ -86,7 +86,7 @@
 	  ro.observe(document.querySelector('.editor-wrap'));
 
 	  // Ajuste les hauteurs (textarea + overlay)
-	  function fitHeights(){
+	  function fitHeights(){ if (document.getElementById('code')?.tecView) return;
 		const wrap = document.querySelector('.editor-wrap');
 		if(!wrap) return;
 		const h = wrap.getBoundingClientRect().height;
@@ -254,7 +254,7 @@
 		  return out;
 		}
 
-    function syncHighlight(){
+    function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
       const ta = document.getElementById('code');
       const hi = document.getElementById('highlighting');
       hi.innerHTML = highlightHTMLLike(ta.value);

@@ -671,3 +671,29 @@ body[data-app="html"] #fileTabsCss [hidden]{ display:none; }
 body:is([data-app="markdown"], [data-app="sql"]) #projectMenu span{ display:inline !important; }
 body:is([data-app="markdown"], [data-app="sql"]) #projectMenu{ --bs-btn-color:var(--project-accent); --bs-btn-border-color:var(--project-accent); --bs-btn-hover-bg:var(--project-hover); --bs-btn-hover-color:#fff; --bs-btn-hover-border-color:var(--project-hover); --bs-btn-active-bg:var(--project-hover); --bs-btn-active-color:#fff; --bs-btn-active-border-color:var(--project-hover); }
 body:is([data-app="markdown"], [data-app="sql"]) .right > .toolbar{ flex-shrink:0; flex-wrap:wrap; }
+
+/* The editing surface and its line numbers share one scroll container. */
+.editor-wrap.tec-editing { display:block; min-height:0 }
+.tec-editing > .gutter, .tec-editing #highlighting, .tec-editing #ac,
+textarea[hidden] { display:none!important }
+.tec-editing .codecell, .tec-editor, .tec-editor .cm-editor { height:100%; min-height:0 }
+.tec-editor { position:relative; color:var(--text-main); background:var(--surface-3) }
+.tec-editor .cm-scroller { overflow:auto; font:14px/1.55 ui-monospace,Menlo,Consolas,monospace }
+.tec-editor .cm-content { caret-color:var(--text-main) }
+.tec-editor .cm-cursor { border-left-color:var(--text-main) }
+.tec-editor .cm-gutters { color:var(--text-muted); background:var(--surface-2); border-color:var(--border) }
+.tec-editor .cm-editor.cm-focused .cm-selectionBackground, .tec-editor .cm-selectionBackground { background:#6699bc70 }
+.tec-editor .cm-activeLine, .tec-editor .cm-activeLineGutter { background:#789bbb19 }
+.tec-editor .cm-tooltip { color:var(--text-main); background:var(--surface-1); border-color:var(--border) }
+.tec-file-editor { height:clamp(14rem,42vh,36rem); min-height:12rem; resize:vertical; overflow:hidden }
+
+.tec-editor { --cm-key:#c6a8ff; --cm-string:#93dfb7; --cm-value:#ffc48d; --cm-name:#8dd4ff }
+html[data-theme="light"] .tec-editor { --cm-key:#693898; --cm-string:#186044; --cm-value:#8a4107; --cm-name:#135a85 }
+.tec-editor :is(.tok-keyword,.tok-meta,.tok-operatorKeyword) { color:var(--cm-key) }
+.tec-editor :is(.tok-string,.tok-string2,.tok-regexp) { color:var(--cm-string) }
+.tec-editor :is(.tok-number,.tok-atom,.tok-bool,.tok-literal) { color:var(--cm-value) }
+.tec-editor :is(.tok-typeName,.tok-propertyName,.tok-labelName,.tok-variableName.tok-definition) { color:var(--cm-name) }
+.tec-editor .tok-comment { color:var(--text-muted); font-style:italic }
+.tec-editor .tok-heading { color:var(--cm-name); font-weight:700 }
+.tec-editor .tok-emphasis { font-style:italic }
+.tec-editor .tok-strong { font-weight:700 }

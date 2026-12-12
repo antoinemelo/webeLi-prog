@@ -15,6 +15,53 @@ if (($_SERVER['HTTPS'] ?? '') !== 'on' || 'https://' . ($_SERVER['HTTP_HOST'] ??
     exit('Utilisez l’adresse HTTPS configurée pour cette instance.');
 }
 $method = $_SERVER['REQUEST_METHOD'];
+if (isset($_GET['feed']) && in_array($method, ['GET', 'HEAD'], true)) {
+    $folder = $instance['state'] . '/distribution/';
+    if ($_GET['feed'] === 'diagnostics') {
+        $path = dirname(__DIR__) . '/assets/aide/diagnostics.json';
+        if (!is_file($path)) { http_response_code(404); exit; }
+        header('Content-Type: application/json; charset=utf-8');
+        if ($method === 'GET') readfile($path);
+        exit;
+    }
+    if (in_array($_GET['feed'], ['versions', 'lexicon'], true)) {
+        try {
+            $db = new PDO('sqlite:' . dirname(__DIR__) . '/assets/aide/aide.db', null, null,
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+            $db->exec('PRAGMA query_only=ON');
+            $db->beginTransaction();
+            if ($_GET['feed'] === 'versions') {
+                $lexicon = (int)$db->query('PRAGMA user_version')->fetchColumn();
+                $errors = json_decode(file_get_contents(dirname(__DIR__) . '/assets/aide/diagnostics.json'), true, 16, JSON_THROW_ON_ERROR);
+                $db->commit();
+                header('Content-Type: application/json; charset=utf-8');
+                if ($method === 'GET') echo json_encode(['lexicon' => $lexicon, 'diagnostics' => $errors['version']], JSON_THROW_ON_ERROR);
+                exit;
+            }
+            $tables = [];
+            foreach (['LANGUES', 'THEMES', 'CHAPITRES', 'SOUS_CHAPITRES', 'TERMES'] as $name) {
+                $tables[$name] = $db->query("SELECT * FROM $name ORDER BY id")->fetchAll();
+            }
+            $version = (int)$db->query('PRAGMA user_version')->fetchColumn();
+            $db->commit();
+            header('Content-Type: application/json; charset=utf-8');
+            if ($method === 'GET') echo json_encode(['version' => $version, 'tables' => $tables], JSON_THROW_ON_ERROR);
+        } catch (Throwable $error) { http_response_code(503); }
+        exit;
+    }
+    $revision = $_GET['revision'] ?? '';
+    if ($_GET['feed'] === 'release') {
+        $path = $folder . 'release.json';
+        header('Content-Type: application/json');
+    } elseif ($_GET['feed'] === 'package' && is_string($revision) && preg_match('/^[a-f0-9]{64}$/D', $revision)) {
+        $path = $folder . $revision . '.zip';
+        header('Content-Type: application/zip');
+    } else { http_response_code(404); exit; }
+    if (!is_file($path)) { http_response_code(404); exit; }
+    header('Content-Length: ' . filesize($path));
+    if ($method === 'GET') readfile($path);
+    exit;
+}
 if (($_GET['contact'] ?? '') === '1') {
     handleContact($instance, $method);
     exit;
@@ -23,7 +70,7 @@ if (!in_array($method, ['GET', 'HEAD', 'POST'], true)) {
     http_response_code(405);
     exit;
 }
-$limit = 3 * 1024 * 1024 + 4096;
+$limit = 6 * 1024 * 1024 + 4096;
 $input = file_get_contents('php://input', false, null, 0, $limit + 1);
 if ($input === false || strlen($input) > $limit) {
     http_response_code(413);
@@ -62,7 +109,7 @@ foreach (explode("\r\n", $headers) as $header) {
     [$name, $value] = explode(':', $header, 2);
     if ($name === 'Status') {
         http_response_code((int)trim($value));
-    } elseif (in_array($name, ['Location', 'Set-Cookie', 'Content-Type', 'Content-Security-Policy'], true)) {
+    } elseif (in_array($name, ['Location', 'Set-Cookie', 'Content-Type', 'Content-Disposition', 'Content-Security-Policy'], true)) {
         header($header);
     }
 }

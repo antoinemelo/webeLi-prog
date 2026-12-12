@@ -1,3 +1,4 @@
+const editor = require('./editor-browser.cjs');
 // Optional browser regression suite. Start ServeurHTTP_Web.py first.
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
@@ -27,7 +28,7 @@ const fs = require('node:fs/promises');
     ];
     const markdown = '# Vérification Markdown\n\n**gras** et _souligné_\n\n'
       + samples.map(([language, code]) => '```' + language + '\n' + code + '\n```').join('\n\n');
-    await page.locator('#code').fill(markdown);
+    await editor(page).fill(markdown);
     await page.locator('#preview h1').filter({hasText: 'Vérification Markdown'}).waitFor();
     const blocks = page.locator('#preview pre code');
     assert.equal(await blocks.count(), samples.length);
@@ -49,9 +50,9 @@ const fs = require('node:fs/promises');
     console.log('OK: code colors follow the light and dark themes.');
 
     await page.reload({waitUntil: 'load'});
-    assert.equal(await page.locator('#code').inputValue(), markdown);
+    assert.equal(await editor(page).inputValue(), markdown);
     await page.locator('#preview .hljs-keyword').first().waitFor();
-    await page.locator('#code').press('ControlOrMeta+Home');
+    await editor(page).press('ControlOrMeta+Home');
     await page.screenshot({path: '/tmp/tec-markdown-highlight-desktop.png', fullPage: true});
     const downloading = page.waitForEvent('download');
     await page.locator('#dropdownFiles').click();
@@ -66,7 +67,7 @@ const fs = require('node:fs/promises');
     // Missing optional highlighting must not break the Markdown renderer.
     await page.route('**/highlight_min.js', route => route.fulfill({status: 200, body: ''}));
     await page.reload({waitUntil: 'load'});
-    assert.equal(await page.locator('#code').inputValue(), markdown);
+    assert.equal(await editor(page).inputValue(), markdown);
     assert.equal(await blocks.nth(0).textContent(), samples[0][1] + '\n');
     assert.equal(await page.locator('#preview .hljs-keyword').count(), 0);
     assert.deepEqual(errors, []);

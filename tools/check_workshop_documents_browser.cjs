@@ -1,3 +1,4 @@
+const editor = require('./editor-browser.cjs');
 // Multi-document editing and CSS projects, including the school's insecure HTTP mode.
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
@@ -38,10 +39,10 @@ const fs = require('node:fs/promises');
         };
         window.showOpenFilePicker = async () => [{name: 'imported', getFile: async () => new File([state.openText], state.openName)}];
       });
-      await page.goto(`http://atelier.test:8000/labs/${lab}/`, {waitUntil: 'load'});
+      await page.goto(`http://atelier.test:${new URL(process.env.WORKSHOP_BASE_URL || 'http://atelier.test:8000').port || 80}/labs/${lab}/`, {waitUntil: 'load'});
       await page.waitForFunction(() => window.workshopDocuments);
       assert.equal(await page.evaluate(() => isSecureContext), false);
-      const code = page.locator('#code'), tabs = page.locator('#documentBadges [role="tab"]'), add = page.locator('#addDocument');
+      const code = editor(page), tabs = page.locator('#documentBadges [role="tab"]'), add = page.locator('#addDocument');
       const idle = () => page.waitForFunction(() => !workshopDocuments.busy());
       const click = id => page.locator('#' + id).evaluate(element => element.click());
       const save = async name => { await page.evaluate(name => { fileTest.name = name; }, name); await page.keyboard.press('Control+s'); await idle(); };
@@ -55,7 +56,7 @@ const fs = require('node:fs/promises');
         await click('run'); await idle();
         assert(await page.locator('#addCssFile').isHidden(), 'preview must not reveal the CSS +');
         await page.locator('#projectMenu').click(); await page.locator('#newCssFile').click();
-        await page.locator('.css-text-file').fill('h1 { color: rgb(1, 2, 3); }');
+        await editor(page, '.tab-pane.active .css-text-file').fill('h1 { color: rgb(1, 2, 3); }');
         await click('run'); await idle();
         await page.frameLocator('#preview').locator('h1').waitFor();
         assert.equal(await page.frameLocator('#preview').locator('h1').evaluate(el => getComputedStyle(el).color), 'rgb(1, 2, 3)');
@@ -73,8 +74,8 @@ const fs = require('node:fs/promises');
       if (lab === 'html') {
         assert(await page.locator('#addCssFile').isHidden());
         await click('newCssFile');
-        assert.equal(await page.locator('.css-text-file').inputValue(), 'h1 { color: rgb(1, 2, 3); }');
-        await page.locator('.css-text-file').fill('h1 { color: rgb(4, 5, 6); }');
+        assert.equal(await editor(page, '.tab-pane.active .css-text-file').inputValue(), 'h1 { color: rgb(1, 2, 3); }');
+        await editor(page, '.tab-pane.active .css-text-file').fill('h1 { color: rgb(4, 5, 6); }');
         await click('run'); await idle();
         assert.equal(await page.frameLocator('#preview').locator('h1').evaluate(el => getComputedStyle(el).color), 'rgb(4, 5, 6)');
       } else await page.locator('#preview h1').filter({hasText: 'Deuxième'}).waitFor();
@@ -86,7 +87,7 @@ const fs = require('node:fs/promises');
       assert(await page.locator('#' + secondId).evaluate(el => el.parentElement.classList.contains('text-bg-info')));
       if (lab === 'html') {
         assert(await page.locator('#addCssFile').isVisible());
-        assert.equal(await page.locator('.css-text-file').inputValue(), 'h1 { color: rgb(4, 5, 6); }');
+        assert.equal(await editor(page, '.tab-pane.active .css-text-file').inputValue(), 'h1 { color: rgb(4, 5, 6); }');
       } else await page.locator('#preview h1').filter({hasText: 'Premier'}).waitFor();
       await code.fill(firstCode + '\n<!-- one -->');
       await save('ignored');
@@ -130,7 +131,7 @@ const fs = require('node:fs/promises');
       if (lab === 'html') {
         assert(await page.locator('#addCssFile').isHidden());
         await page.locator('#projectMenu').click(); await page.locator('#closedCssFileList button').click();
-        assert.equal(await page.locator('.css-text-file').inputValue(), 'h1 { color: rgb(4, 5, 6); }');
+        assert.equal(await editor(page, '.tab-pane.active .css-text-file').inputValue(), 'h1 { color: rgb(4, 5, 6); }');
         await page.locator('#run').click(); await idle();
         await page.screenshot({path: '/tmp/tec-html-css-project-desktop.png', fullPage: true});
         await page.setViewportSize({width: 390, height: 844});
@@ -157,17 +158,17 @@ const fs = require('node:fs/promises');
       fp.on('dialog', dialog => dialog.type() === 'prompt' ? dialog.accept('style.css') : dialog.accept());
       await fp.route('**/*', route => new URL(route.request().url()).hostname === 'atelier.test' ? route.continue() : route.fulfill({status: 200, body: '{}'}));
       await fp.goto(shared, {waitUntil: 'load'});
-      assert((await fp.locator('#code').inputValue()).includes('edited during save'));
-      if (lab === 'html') assert((await fp.locator('#code').inputValue()).includes('rgb(4, 5, 6)'));
+      assert((await editor(fp).inputValue()).includes('edited during save'));
+      if (lab === 'html') assert((await editor(fp).inputValue()).includes('rgb(4, 5, 6)'));
       await fp.reload({waitUntil: 'load'}); assert.equal(await fp.locator('#documentBadges [role="tab"]').count(), 1);
       assert.equal(await fp.evaluate(() => typeof showSaveFilePicker), 'undefined');
-      await fp.locator('#code').fill(firstCode);
+      await editor(fp).fill(firstCode);
       if (lab === 'html') {
         const chooser = fp.waitForEvent('filechooser');
         await fp.locator('#importCssFiles').evaluate(el => el.click());
         await (await chooser).setFiles({name: 'style.css', mimeType: 'text/css', buffer: Buffer.from('h1 { color: purple; }')});
         await fp.waitForFunction(() => !workshopDocuments.busy());
-        assert.equal(await fp.locator('.css-text-file').inputValue(), 'h1 { color: purple; }');
+        assert.equal(await editor(fp, '.tab-pane.active .css-text-file').inputValue(), 'h1 { color: purple; }');
         await fp.locator('.css-file-close').click();
       }
       const downloading = fp.waitForEvent('download'); await fp.keyboard.press('Control+s');
@@ -183,14 +184,14 @@ const fs = require('node:fs/promises');
         const chooser = fp.waitForEvent('filechooser'); await fp.locator('#openLocal').evaluate(el => el.click());
         await (await chooser).setFiles({name: download.suggestedFilename(), mimeType: 'application/zip', buffer});
         await fp.waitForFunction(() => !workshopDocuments.busy());
-        assert.equal(await fp.locator('.css-text-file').inputValue(), 'h1 { color: purple; }');
+        assert.equal(await editor(fp, '.tab-pane.active .css-text-file').inputValue(), 'h1 { color: purple; }');
       } else assert.equal(buffer.toString(), firstCode);
       assert((await fp.locator('#documentBadges [role="tab"]').first().textContent()).includes('.' + extension));
       await fp.locator('#' + shareId).evaluate(el => el.click());
       if (lab === 'html') {
         const imageCode = '<h1>Image locale</h1><img src="photo.svg">';
         const chooseImage = async color => {
-          await fp.locator('#code').fill(imageCode);
+          await editor(fp).fill(imageCode);
           const chooser = fp.waitForEvent('filechooser');
           await fp.locator('#run').click();
           await (await chooser).setFiles({name: 'photo.svg', mimeType: 'image/svg+xml',
