@@ -160,7 +160,7 @@ def parse_args(argv=None):
         default=CACHE_SECONDS,
         help="Duree du cache navigateur (0 pour desactiver)",
     )
-    parser.add_argument("--admin", action="store_true", help="Activer la connexion et l’édition des sources")
+    parser.add_argument("--admin", action="store_true", help="Activer le compte admin pour les mises à jour de cette instance")
     return parser.parse_args(argv)
 
 

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from site_admin import AdminHandler, atomic_write, open_admin
+from site_admin import AdminHandler, admin_state, atomic_write, open_admin
 
 
 class HostedRequest(AdminHandler):
@@ -42,10 +42,11 @@ class HostedRequest(AdminHandler):
 
 def main():
     os.umask(0o022)
-    admin = open_admin(ROOT, "127.0.0.1")
-    store = admin.state / "web-sessions.json"
-    with (admin.state / "sessions.lock").open("ab") as lock:
+    state = admin_state(ROOT)
+    store = state / "web-sessions.json"
+    with (state / "sessions.lock").open("ab") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        admin = open_admin(ROOT, "127.0.0.1")
         if store.exists():
             data = json.loads(store.read_bytes())
             if data["account"] == admin.digest.hex():

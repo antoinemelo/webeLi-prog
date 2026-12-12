@@ -1,4 +1,4 @@
-"""Administration optionnelle des sources publiques des ateliers."""
+"""Administration des versions et du compte de cette instance."""
 
 import getpass
 import hashlib
@@ -7,7 +7,6 @@ import ipaddress
 import json
 import os
 import secrets
-import stat
 import sys
 import tempfile
 import threading
@@ -17,22 +16,14 @@ import tec_release
 from html import escape
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 
 ROOT = Path(__file__).resolve().parent
-LABS = ("html", "javascript", "markdown", "python", "sql", "dactylo")
-PUBLIC_SOURCES = (
-    "*.html", "labs/*.html", "assets/css/*.css", "assets/js/*.js",
-    "assets/js/exercices/*.txt", "assets/aide/*.html", "assets/liens/*.html",
-    "assets/index.html", "exam/*.html", "blockchain/index.html",
-    "labs/python/*.py", "labs/python/*.js", "labs/python/*.json",
-    *(f"labs/{lab}/index.html" for lab in LABS),
-)
 ADMIN_PATHS = {"/admin/", "/admin/index.html"}
 COOKIE = "webeli_admin"
 SESSION_TTL = 30 * 60
-MAX_SOURCE = 1024 * 1024
+MAX_FORM_BYTES = 3 * 1024 * 1024 + 4096
 
 
 class AdminError(Exception):
@@ -60,21 +51,26 @@ def atomic_write(path, content, mode):
             tmp.unlink(missing_ok=True)
 
 
-def open_admin(root, host):
+def admin_state(root):
     base = Path.home() / ".config" / "informaticli"
     instance_id = hashlib.sha256(os.fsencode(root.resolve())).hexdigest()[:16]
     state = Path(os.environ.get("INFORMATICLI_ADMIN_DIR", base / "instances" / instance_id)).expanduser().resolve()
     if state.is_relative_to(root) or root.is_relative_to(state):
         raise ValueError("Choisissez un dossier administratif privé en dehors du site.")
+    state.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name == "posix" and state.stat().st_mode & 0o077:
+        raise ValueError("Réservez le dossier administratif à son propriétaire (chmod 700).")
+    return state
+
+
+def open_admin(root, host):
+    state = admin_state(root)
     origin = os.environ.get("INFORMATICLI_ADMIN_ORIGIN", "").rstrip("/")
     if origin:
         parsed = urlsplit(origin)
         if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
                 or parsed.path or parsed.query or parsed.fragment or host != "127.0.0.1"):
             raise ValueError("Le proxy nécessite une origine HTTPS et --host 127.0.0.1.")
-    state.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if os.name == "posix" and state.stat().st_mode & 0o077:
-        raise ValueError("Réservez le dossier administratif à son propriétaire (chmod 700).")
     account = state / "account.json"
     if not account.exists():
         if not sys.stdin.isatty():
@@ -86,20 +82,29 @@ def open_admin(root, host):
         record = {"salt": salt.hex(), "hash": password_hash(password, salt).hex()}
         with open(os.open(account, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as stream:
             json.dump(record, stream)
-    record = json.loads(account.read_text(encoding="utf-8"))
     if (state / "installation-pending").exists():
         with tec_release.instance_lock(state):
             tec_release.recover(root, state)
-    return SiteAdmin(root, state, bytes.fromhex(record["salt"]), bytes.fromhex(record["hash"]), origin)
+    return SiteAdmin(root, state, origin)
 
 
 class SiteAdmin:
-    def __init__(self, root, state, salt, digest, origin=""):
+    def __init__(self, root, state, origin=""):
         self.root, self.state = root, state
-        self.salt, self.digest, self.origin = salt, digest, origin
+        self.origin = origin
+        self.digest = None
         self.sessions = {}
         self.failures = []
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
+        self.refresh_account()
+
+    def refresh_account(self):
+        record = json.loads((self.state / "account.json").read_bytes())
+        digest = bytes.fromhex(record["hash"])
+        if digest != self.digest:
+            self.salt, self.digest = bytes.fromhex(record["salt"]), digest
+            self.sessions.clear()
+            self.failures.clear()
 
     def request_origin(self, host, peer, forwarded_proto):
         if not ipaddress.ip_address(peer).is_loopback:
@@ -111,17 +116,22 @@ class SiteAdmin:
             return "http://" + host
         return None
 
+    def verify_password(self, password, username="admin"):
+        now = time.time()
+        self.failures = [t for t in self.failures if t > now - 60]
+        if len(self.failures) >= 5:
+            raise AdminError(429, "Trop de tentatives. Réessayez dans une minute.")
+        valid = hmac.compare_digest(password_hash(password, self.salt), self.digest)
+        if not valid or username != "admin":
+            self.failures.append(now)
+            raise AdminError(403, "Identifiant ou mot de passe incorrect.")
+        self.failures.clear()
+
     def login(self, username, password):
         with self.lock:
+            self.refresh_account()
+            self.verify_password(password, username)
             now = time.time()
-            self.failures = [t for t in self.failures if t > now - 60]
-            if len(self.failures) >= 5:
-                raise AdminError(429, "Trop de tentatives. Réessayez dans une minute.")
-            valid = hmac.compare_digest(password_hash(password, self.salt), self.digest)
-            if not valid or username != "admin":
-                self.failures.append(now)
-                raise AdminError(403, "Identifiant ou mot de passe incorrect.")
-            self.failures.clear()
             self.sessions = {k: v for k, v in self.sessions.items() if v[1] > now}
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (secrets.token_urlsafe(32), now + SESSION_TTL)
@@ -129,6 +139,7 @@ class SiteAdmin:
 
     def session(self, token):
         with self.lock:
+            self.refresh_account()
             csrf, expiry = self.sessions.get(token, (None, 0))
             if expiry <= time.time():
                 self.sessions.pop(token, None)
@@ -136,42 +147,23 @@ class SiteAdmin:
             self.sessions[token] = (csrf, time.time() + SESSION_TTL)
             return csrf
 
-    def sources(self):
-        return sorted({
-            path.relative_to(self.root).as_posix()
-            for pattern in PUBLIC_SOURCES for path in self.root.glob(pattern)
-            if path.is_file() and path.resolve() == path and not path.name.startswith(".")
-        })
-
-    def target(self, name):
-        if name not in self.sources():
-            raise AdminError(404, "Ce fichier ne fait pas partie des sources modifiables.")
-        path = self.root / name
-        if path.stat().st_size > MAX_SOURCE:
-            raise AdminError(413, "Le fichier dépasse la limite de 1 Mio.")
-        return path
-
-    def backup(self, name):
-        return self.state / "previous" / name
-
-    def save(self, name, content, revision):
+    def change_password(self, token, current, new, confirmation):
         with self.lock, tec_release.instance_lock(self.state):
-            tec_release.recover(self.root, self.state)
-            path = self.target(name)
-            original = path.read_bytes()
-            if hashlib.sha256(original).hexdigest() != revision:
-                raise AdminError(409, "Ce fichier a changé depuis son ouverture. Copiez votre saisie avant de recharger la version actuelle.")
-            normalized = content.replace("\r\n", "\n").replace("\r", "\n")
-            if b"\r\n" in original and b"\n" not in original.replace(b"\r\n", b""):
-                normalized = normalized.replace("\n", "\r\n")
-            updated = normalized.encode("utf-8")
-            if len(updated) > MAX_SOURCE or "\x00" in content:
-                raise AdminError(400, "Le contenu doit être un texte UTF-8 de 1 Mio au maximum.")
-            if original != updated:
-                backup = self.backup(name)
-                backup.parent.mkdir(parents=True, exist_ok=True)
-                atomic_write(backup, original, 0o600)
-                atomic_write(path, updated, stat.S_IMODE(path.stat().st_mode))
+            if not self.session(token):
+                raise AdminError(403, "Session expirée. Reconnectez-vous.")
+            self.verify_password(current)
+            if len(new) < 12:
+                raise AdminError(400, "Utilisez au moins 12 caractères pour le nouveau mot de passe.")
+            if new != confirmation:
+                raise AdminError(400, "La confirmation diffère du nouveau mot de passe.")
+            if new == current:
+                raise AdminError(400, "Choisissez un mot de passe différent du mot de passe actuel.")
+            salt = secrets.token_bytes(16)
+            digest = password_hash(new, salt)
+            record = {"salt": salt.hex(), "hash": digest.hex()}
+            atomic_write(self.state / "account.json", json.dumps(record).encode(), 0o600)
+            self.salt, self.digest = salt, digest
+            self.sessions.clear()
 
 
 def fields(raw):
@@ -186,63 +178,35 @@ def hidden(name, value):
 
 
 def login_panel():
-    return '''<div class="admin-card"><h2>Connexion</h2><p>Connectez-vous pour modifier les fichiers du site et des ateliers.</p>
+    return '''<div class="admin-card"><h2>Connexion</h2><p>Connectez-vous pour gérer les mises à jour de cette instance.</p>
 <form method="post" action="./"><input type="hidden" name="action" value="login">
 <label for="username">Identifiant</label><input id="username" name="username" value="admin" autocomplete="username" required>
 <label for="password">Mot de passe</label><input id="password" type="password" name="password" autocomplete="current-password" required>
 <div class="actions"><button class="primary">Se connecter</button></div></form></div>'''
 
 
-def editor_panel(admin, csrf, name, previous=False, draft=None, revision=None):
-    path = admin.target(name)
-    original = path.read_bytes()
-    revision = revision if revision is not None else hashlib.sha256(original).hexdigest()
-    backup = admin.backup(name)
-    if previous and not backup.is_file():
-        raise AdminError(404, "Aucune version précédente pour ce fichier.")
-    content = draft if draft is not None else (backup.read_bytes() if previous else original).decode("utf-8")
-    groups = {"Site et ressources": [], "Fichiers communs": [],
-              **{label: [] for label in ("HTML / CSS", "JavaScript", "Markdown", "Python", "SQL", "Dactylo")},
-              "Exercices de frappe": []}
-    labels = dict(zip(LABS, ("HTML / CSS", "JavaScript", "Markdown", "Python", "SQL", "Dactylo")))
-    for item in admin.sources():
-        parts = Path(item).parts
-        if item.startswith("assets/js/exercices/"):
-            group = "Exercices de frappe"
-        elif item.startswith("assets/js/"):
-            prefix = Path(item).stem.split("-")[0].split("_")[0]
-            group = labels.get(prefix, "Fichiers communs")
-        elif len(parts) == 3 and parts[0] == "labs":
-            group = labels[parts[1]]
-        else:
-            group = "Site et ressources"
-        selected = " selected" if item == name else ""
-        groups[group].append(f'<option{selected}>{escape(item)}</option>')
-    choices = [f'<optgroup label="{label}">{"".join(options)}</optgroup>'
-               for label, options in groups.items() if options]
-    csrf_field = hidden("csrf", csrf)
-    previous_link = ""
-    if backup.is_file():
-        url = "./?" + urlencode({"file": name, "previous": "1"})
-        previous_link = f'<a href="{escape(url)}">Consulter la version précédente</a>'
-    current_url = escape("./?" + urlencode({"file": name}))
-    draft_flag = "true" if previous or draft is not None else "false"
-    return f'''<div class="session-bar"><span>Compte <strong>admin</strong> · <a href="./?versions=1">Versions et mises à jour</a></span>
-<form method="post" action="./">{csrf_field}{hidden("action", "logout")}<button>Se déconnecter</button></form></div>
-<form method="get" action="./" class="file-picker"><div><label for="file">Fichier du site ou d’un atelier</label>
-<select name="file" id="file">{"".join(choices)}</select></div><button>Ouvrir le fichier</button></form>
-<form method="post" action="./" id="source-form">{csrf_field}{hidden("action", "save")}{hidden("file", name)}{hidden("revision", revision)}
-<label for="source">Code de <code>{escape(name)}</code></label>
-<textarea id="source" name="content" spellcheck="false" autocapitalize="off" data-draft="{draft_flag}">
-{escape(content)}</textarea>
-<div class="actions"><button class="primary">Enregistrer sur le site</button><a href="{current_url}">Recharger le fichier</a>
-{previous_link}</div></form>'''
+def account_bar(csrf, link):
+    return f'''<div class="session-bar"><span>Compte <strong>admin</strong> · {link}</span>
+<form method="post" action="./">{hidden("csrf", csrf)}{hidden("action", "logout")}<button>Se déconnecter</button></form></div>'''
+
+
+def password_panel(csrf):
+    bar = account_bar(csrf, '<a href="./">Versions et mises à jour</a>')
+    return bar + f'''<section class="admin-card"><h2>Modifier mon mot de passe</h2>
+<form method="post" action="./">{hidden("csrf", csrf)}{hidden("action", "change_password")}
+<input type="hidden" name="username" value="admin" autocomplete="username">
+<label for="current">Mot de passe actuel</label><input type="password" id="current" name="current" autocomplete="current-password" required>
+<label for="new">Nouveau mot de passe (12 caractères minimum)</label><input type="password" id="new" name="new" autocomplete="new-password" minlength="12" required>
+<label for="confirmation">Confirmer le nouveau mot de passe</label><input type="password" id="confirmation" name="confirmation" autocomplete="new-password" minlength="12" required>
+<p>Après l’enregistrement, reconnectez-vous avec votre nouveau mot de passe sur chaque appareil.</p>
+<div class="actions"><button class="primary">Enregistrer le mot de passe</button></div></form></section>'''
 
 
 def versions_panel(admin, csrf, candidate=None):
     info = tec_release.installed(admin.root)
     current = escape(info["version"]) if info else "installation initiale"
-    panel = f'''<p><a href="./">← Éditeur du site</a></p><section class="admin-card"><h2>Versions et mises à jour</h2>
+    bar = account_bar(csrf, '<a href="./?account=password">Modifier mon mot de passe</a>')
+    panel = bar + f'''<section class="admin-card"><h2>Versions et mises à jour</h2>
 <p>Version installée : <strong>{current}</strong></p>
 <form action="./" method="post">{hidden("csrf", csrf)}{hidden("action", "check_release")}
 <button>Vérifier sur GitHub</button></form>'''
@@ -299,7 +263,7 @@ class AdminHandler:
         if self.headers.get_content_type() != "application/x-www-form-urlencoded":
             raise AdminError(415, "Format de formulaire inconnu.")
         length = int(self.headers.get("Content-Length", "0"))
-        if self.headers.get("Transfer-Encoding") or not 0 < length <= 3 * MAX_SOURCE + 4096:
+        if self.headers.get("Transfer-Encoding") or not 0 < length <= MAX_FORM_BYTES:
             raise AdminError(413, "Taille du formulaire invalide.")
         self.connection.settimeout(20)
         return fields(self.rfile.read(length).decode("utf-8"))
@@ -336,6 +300,8 @@ class AdminHandler:
                     return self.admin_page(200, versions_panel(admin, csrf, tec_release.latest()))
                 if action == "install_release":
                     with admin.lock:
+                        if not admin.session(token):
+                            raise AdminError(403, "Session expirée. Reconnectez-vous.")
                         restart = tec_release.apply_latest(admin.root, admin.state, data.get("commit", ""))
                     self.admin_redirect("./?versions=1&installed=1")
                     if restart and getattr(self.server, "can_restart", False):
@@ -346,22 +312,18 @@ class AdminHandler:
                     with admin.lock:
                         admin.sessions.pop(token, None)
                     return self.admin_redirect("./", "")
-                if action == "save" and {"content", "file", "revision"} <= data.keys():
-                    admin.save(data["file"], data["content"], data["revision"])
-                    return self.admin_redirect("./?" + urlencode({"file": data["file"], "saved": "1"}))
+                if action == "change_password":
+                    admin.change_password(token, data.get("current", ""), data.get("new", ""), data.get("confirmation", ""))
+                    return self.admin_redirect("./?password=changed", "")
                 raise AdminError(400, "Commande inconnue.")
-            if not csrf:
-                return self.admin_page(200, login_panel())
             query = fields(urlsplit(self.path).query)
-            if query.get("versions") == "1":
-                message = "Version installée." if query.get("installed") == "1" else ""
-                return self.admin_page(200, versions_panel(admin, csrf), message)
-            previous = query.get("previous") == "1"
-            message = "Version précédente. Enregistrez pour la restaurer." if previous else ""
-            if query.get("saved") == "1":
-                message = "Fichier enregistré sur le site."
-            panel = editor_panel(admin, csrf, query.get("file", "index.html"), previous)
-            return self.admin_page(200, panel, message)
+            if not csrf:
+                message = "Mot de passe modifié. Reconnectez-vous." if query.get("password") == "changed" else ""
+                return self.admin_page(200, login_panel(), message)
+            if query.get("account") == "password":
+                return self.admin_page(200, password_panel(csrf))
+            message = "Version installée." if query.get("installed") == "1" else ""
+            return self.admin_page(200, versions_panel(admin, csrf), message)
         except tec_release.ReleaseError as exc:
             return self.admin_page(409, '<a href="./?versions=1">Retour aux versions</a>', str(exc), error=True)
         except (AdminError, OSError, ValueError, CookieError) as exc:
@@ -369,16 +331,10 @@ class AdminHandler:
             if isinstance(exc, AdminError):
                 status, message = exc.status, str(exc)
             elif isinstance(exc, OSError):
-                status, message = 500, "Impossible de lire ou d’enregistrer le fichier. Vérifiez les droits du serveur."
+                status, message = 500, "Impossible d’accéder aux données de cette instance. Vérifiez les droits du serveur."
             panel = '<a href="./">Retour à l’administration</a>' if csrf else login_panel()
-            if csrf and data.get("action") == "save" and status in (400, 409, 500) and {"file", "content", "revision"} <= data.keys():
-                try:
-                    panel = editor_panel(admin, csrf, data["file"], draft=data["content"], revision=data["revision"])
-                except (AdminError, OSError, ValueError):
-                    pass
-            if not csrf and data.get("action") == "save" and isinstance(data.get("content"), str):
-                panel += ('<label for="draft">Votre saisie à copier avant de vous reconnecter</label>'
-                          f'<textarea readonly id="draft">\n{escape(data["content"])}</textarea>')
+            if csrf and data.get("action") == "change_password":
+                panel = password_panel(csrf)
             return self.admin_page(status, panel, message, error=True)
 
     def do_POST(self):

@@ -100,3 +100,13 @@ class UpdateTests(unittest.TestCase):
     def test_version_number_is_monotone(self):
         v = tec.next_version(None)
         self.assertGreater(release.version_key(tec.next_version(v)), release.version_key(v))
+
+    def test_menu_dispatches_publication_and_can_quit_without_changes(self):
+        with patch("sys.argv", ["scripts/tec.py"]), patch("builtins.print"), patch.object(tec, "publish") as publish:
+            with patch("builtins.input", side_effect=["invalide", "1"]):
+                tec.main()
+            publish.assert_called_once_with(tec.DEFAULT_REMOTE, [])
+            publish.reset_mock()
+            with patch("builtins.input", return_value="0"):
+                tec.main()
+            publish.assert_not_called()

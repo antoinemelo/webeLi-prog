@@ -37,7 +37,7 @@ $env = [
     'CONTENT_LENGTH' => (string)strlen($input),
     'PYTHONDONTWRITEBYTECODE' => '1',
 ];
-// Fixed program, no shell. A temporary stream also handles large source edits.
+// Pass the form body to the fixed Python entry point.
 $stream = tmpfile();
 fwrite($stream, $input);
 rewind($stream);

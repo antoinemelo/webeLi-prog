@@ -32,7 +32,7 @@ n'est nécessaire sur les postes élèves. Voir le
 
 ## Administration du site
 
-Depuis le dossier du site, lancer le serveur avec l’édition activée.
+Depuis le dossier de l’instance locale, lancer le serveur avec l’administration activée.
 
 ```bash
 python3 ServeurHTTP_Web.py --admin
@@ -40,31 +40,31 @@ python3 ServeurHTTP_Web.py --admin
 
 Au premier lancement, choisir le mot de passe dans le terminal. Ouvrir
 `http://127.0.0.1:8000/admin/` et se connecter avec l’identifiant **admin**.
-Choisir un fichier, modifier son code puis cliquer sur **Enregistrer sur le site**.
-La version précédente est disponible dans le même écran. Le compte et les copies
-sont conservés dans un dossier privé propre à cette installation.
+L’écran **Versions et mises à jour** affiche la version installée.
+Le lien **Modifier mon mot de passe** permet de renouveler le mot de passe
+propre à cette instance. Après enregistrement, se reconnecter sur chaque appareil.
 
-Le lancement habituel conserve le site en lecture seule pour les visiteurs.
-Pour activer l’éditeur derrière HTTPS, consulter la
-[configuration de l’administration](docs/deployment.md#administration-des-sources).
+Pour servir l’administration derrière HTTPS, consulter le
+[guide de déploiement](docs/deployment.md#administration-de-linstance).
 
 ## Publier et installer une version
 
-Le poste de développement publie les versions sur la branche `main` de
-`antoinemelo/webeLi-prog`. Les instances web et locales les installent depuis
-**Administration → Versions et mises à jour**. Le bouton **Vérifier sur GitHub**
-affiche la version disponible. **Installer** applique le commit affiché.
+Depuis le dossier de développement, ouvrir le menu de diffusion.
 
 ```bash
-# Première mise en ligne de webe.li/tec avec création du compte de cette instance
-python3 scripts/tec.py bootstrap
-
-# Nouvelles versions du logiciel (ajouter --add chemin/fichier pour un nouveau fichier)
-python3 scripts/tec.py publish
-
-# Préparer une distribution locale du dernier commit de cette copie de développement
-python3 scripts/tec.py instance ../tec-classe
+python3 scripts/tec.py
 ```
+
+Choisir **1 — Publier et pousser une version sur GitHub**. Le script teste le
+projet, numérote la version si le logiciel a changé et pousse le commit sur la
+branche `main` de `antoinemelo/webeLi-prog`. Pour inclure un nouveau fichier
+au prochain envoi, le préparer avec `git add -- chemin/du/fichier` avant de
+lancer le menu.
+
+Sur chaque instance, ouvrir **Administration → Versions et mises à jour**,
+cliquer sur **Vérifier sur GitHub**, puis sur **Installer la version** proposée.
+Pour préparer une nouvelle distribution locale, choisir **2** dans le menu.
+Le choix **3** regroupe la publication GitHub et le premier déploiement web.
 
 Dans le dossier distribué, lancer `python3 ServeurHTTP_Web.py --admin` et choisir
 le mot de passe propre à l’instance. Les six ateliers fonctionnent sur le poste ou

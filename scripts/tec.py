@@ -253,7 +253,7 @@ def bootstrap(args):
             if not re.fullmatch(b"[0-9a-f]{40}", prior_commit):
                 raise ValueError("Marqueur de reprise FTPS invalide.")
             _, prior_files = snapshot(prior_commit.decode())
-        for name in ["site_admin.py", "tec_release.py", "admin/hosted.py", "admin/index.html", "admin/editor.js",
+        for name in ["site_admin.py", "tec_release.py", "admin/hosted.py", "admin/index.html",
                      "admin/.htaccess", "admin/index.php"]:
             ftp_create(ftp, args.web_dir + "/" + name, files[name], previous=prior_files.get(name))
         relative_state = posixpath.relpath(args.private_dir, args.web_dir)
@@ -269,10 +269,30 @@ def bootstrap(args):
     print(f"Site vérifié · {url} · {version}\nAccès administrateur : {receipt}")
 
 
+def menu():
+    print("TEC · Diffusion des versions\n"
+          "  1  Publier et pousser une version sur GitHub\n"
+          "  2  Préparer une copie pour une installation locale\n"
+          "  3  Première mise en ligne (GitHub et hébergement web)\n"
+          "  0  Quitter")
+    while True:
+        choice = input("Votre choix : ").strip()
+        if choice == "0":
+            return []
+        if choice == "1":
+            return ["publish"]
+        if choice == "2":
+            folder = input("Nouveau dossier de destination (Entrée pour annuler) : ").strip()
+            return ["instance", folder] if folder else []
+        if choice == "3":
+            return ["bootstrap"]
+        print("Saisissez 1, 2, 3 ou 0.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    push = commands.add_parser("publish", help="valider les modifications suivies et les pousser sur GitHub")
+    push = commands.add_parser("publish", help="publier et pousser une version sur GitHub")
     first = commands.add_parser("bootstrap", help="première publication GitHub + activation du site via FTPS et HTTPS")
     for command in (push, first):
         command.add_argument("--add", action="append", default=[], metavar="FICHIER", help="inclure un nouveau fichier")
@@ -285,10 +305,19 @@ def main():
     first.add_argument("--access-file", type=Path, default=Path.home()/".config/informaticli/access/webe-li-tec.json")
     package = commands.add_parser("instance", help="préparer le logiciel local depuis le commit publié")
     package.add_argument("dossier", type=Path)
-    args = parser.parse_args()
+    try:
+        arguments = sys.argv[1:] or menu()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return
+    if not arguments:
+        return
+    args = parser.parse_args(arguments)
     os.chdir(ROOT)
     if args.command == "publish":
         publish(args.remote, args.add)
+        print("Sur chaque instance, ouvrez Administration → Versions et mises à jour, "
+              "puis choisissez « Vérifier sur GitHub » et « Installer ».")
     elif args.command == "bootstrap":
         bootstrap(args)
     else:
