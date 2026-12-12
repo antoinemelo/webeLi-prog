@@ -106,21 +106,49 @@ class UpdateTests(unittest.TestCase):
             release.apply_latest(self.root, self.state, "a"*40)
             self.assertFalse((self.state / "bootstrap-commit").exists())
 
-    def test_signed_deposit_and_offline_install(self):
+    def test_github_commit_archive_requires_the_publishers_signature(self):
         self.install("2026Q4.1", {}, bootstrap=True)
-        raw, files = package("2026Q4.2", {})
-        data = archive(raw, files, self.key)
-        revision, info = release.deposit(self.root, self.state, data)
-        self.assertEqual(revision, release.sha(raw))
-        with patch.object(release, "download", side_effect=AssertionError("réseau")):
-            release.apply_latest(self.root, self.state, revision)
-        self.assertEqual(info, release.installed(self.root))
-        fake = io.BytesIO()
-        with ZipFile(io.BytesIO(data)) as src, ZipFile(fake, "w") as out:
-            for name in src.namelist():
-                out.writestr(name, b"changed" if name == "RELEASE.sig" else src.read(name))
-        with self.assertRaises(release.ReleaseError):
-            release.deposit(self.root, self.state, fake.getvalue())
+        raw, files = package("2026Q4.2", {"index.html": b"new"})
+        commit = "1" * 40
+        good = archive(raw, files, self.key)
+        ref = json.dumps({"object": {"type": "commit", "sha": commit}}).encode()
+        for signature in (b"invalid", None, True):
+            stream = io.BytesIO()
+            with ZipFile(io.BytesIO(good)) as source, ZipFile(stream, "w") as dest:
+                for name in source.namelist():
+                    data = source.read(name)
+                    if name == "RELEASE.sig" and signature is not True:
+                        if signature is None:
+                            continue
+                        data = signature
+                    dest.writestr("repo-" + commit + "/" + name, data)
+            with patch.object(release, "download", side_effect=[ref, raw, stream.getvalue()]) as fetch:
+                if signature is True:
+                    release.apply_latest(self.root, self.state, commit)
+                    self.assertEqual((self.root / "index.html").read_bytes(), b"new")
+                else:
+                    with self.assertRaises(release.ReleaseError):
+                        release.apply_latest(self.root, self.state, commit)
+                    self.assertEqual((self.root / "index.html").read_bytes(), b"initial")
+                self.assertIn(commit, fetch.call_args_list[1].args[0])
+                self.assertTrue(fetch.call_args_list[2].args[0].endswith("/zip/" + commit))
+        with patch.object(release, "download", side_effect=[ref,raw]) as fetch:
+            self.assertFalse(release.apply_latest(self.root, self.state, commit))
+            self.assertEqual(fetch.call_count, 2)
+
+    def test_upgrade_keeps_custom_diagnostics_and_offers_new_catalogue(self):
+        for custom in (False, True):
+            with self.subTest(custom=custom):
+                root = self.root / str(custom)
+                root.mkdir()
+                key = release.DIAGNOSTICS
+                release.install(root,self.state,*package("2026Q4.1",{key:b"old"}),bootstrap=True)
+                if custom:
+                    (root / key).write_bytes(b"custom")
+                release.install(root,self.state,*package("2026Q4.2",{key:b"new"}))
+                self.assertEqual((root / key).read_bytes(), b"custom" if custom else b"new")
+                cached = self.state / "catalogues" / (release.sha(b"new") + ".json")
+                self.assertEqual(cached.read_bytes(), b"new")
 
     def test_version_number_is_monotone(self):
         v = tec.next_version(None)

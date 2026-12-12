@@ -61,18 +61,16 @@ branche `main` de `antoinemelo/webeLi-prog`. Pour inclure un nouveau fichier
 au prochain envoi, le préparer avec `git add -- chemin/du/fichier` avant de
 lancer le menu.
 
-Le même choix prépare `dist/TEC-<version>.zip`, le paquet signé à déposer dans
-**Admin → Déposer une version signée** sur webe.li. Choisir le fichier, le
-vérifier puis cliquer sur **Installer sur cette instance**. Les autres instances
-récupèrent ensuite cette version avec **Vérifier sur webe.li** puis **Installer**.
-Pour une instance disposant encore de l’ancien écran, utiliser une première fois
-**Vérifier sur GitHub** puis **Installer** afin d’activer ce nouveau circuit.
+Le commit contient le manifeste et sa signature. Depuis **Admin → Vérifier sur GitHub**,
+chaque instance compare son manifeste à celui de `main`. Si une version est disponible,
+**Installer la version …** en vérifie la signature et applique la mise à jour.
+La [transition depuis 2026Q4.5](docs/deployment.md#transition-depuis-2026q45) concerne l’ancien écran de webe.li.
 
 Le choix **2** prépare un dossier autonome. Depuis ce dossier, lancer
 `python3 ServeurHTTP_Web.py` pour les six ateliers ou
 `python3 ServeurHTTP_Web.py --admin` pour gérer l’instance. Le compte et le mot
-de passe sont propres à cette copie. Un paquet signé transféré sur clé USB peut
-aussi être déposé et installé depuis l’Admin local.
+de passe sont propres à cette copie. Les ateliers fonctionnent hors ligne.
+La recherche et l’installation d’une version logicielle nécessitent une connexion à GitHub.
 
 ### Transférer les données pédagogiques
 
@@ -80,6 +78,14 @@ Dans Admin, ouvrir **Lexiques** ou **Explications des erreurs**. **Exporter**
 télécharge la base installée sur le poste. Les lexiques utilisent SQLite
 (`aide.db`, compatible avec pw-aide) et les explications utilisent le format
 JSON UTF-8 (`diagnostics.json`) avec les messages français, allemands et anglais.
+
+Dans **Structure**, choisir une fiche ou rechercher son nom. Le panneau de droite permet
+de modifier son explication et son exemple, ou d’ajouter des entrées. Glisser une fiche
+vers sa destination ou ouvrir **Déplacer ou réordonner**. Pour les erreurs, choisir la
+langue de la fiche. **Vue élève** ouvre le lexique ou le catalogue consultable en atelier.
+**Prévisualiser les changements** puis **Publier sur cette instance** rend le brouillon
+accessible aux élèves. Le menu **Versions** permet aussi de compléter un catalogue
+personnalisé avec les fiches et exemples manquants de la version TEC installée.
 
 Pour transférer une base vers une autre instance, choisir le fichier dans
 **Importer**, **Prévisualiser** les changements puis **Publier**. Pour récupérer

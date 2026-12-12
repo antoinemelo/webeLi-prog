@@ -8,15 +8,25 @@
   const tr = (fr, de, en) => ({fr, de, en})[language()] || fr;
   const modes = {html: cm.html, css: cm.css, javascript: cm.javascript,
     markdown: cm.markdown, python: cm.python, sql: () => cm.sql({dialect: cm.SQLite})};
-  let explanations={};
+  let explanations={}, examples={};
   const referenceUrl=new URL('../aide/diagnostics.json',document.currentScript.src);
-  fetch(referenceUrl,{cache:'no-store'}).then(response=>response.json()).then(data=>{
-    if(data.format==='tec-diagnostics-1') explanations=data.entries;
+  const refreshExplanations=()=>fetch(referenceUrl,{cache:'no-store'}).then(response=>response.json()).then(data=>{
+    if(data.format==='tec-diagnostics-1'){explanations=data.entries;examples=data.examples || {};}
   }).catch(()=>{});
-  function explain(workshop,key) {
-    const entry=explanations[workshop+'.'+key] || explanations[workshop+'.default'];
-    return entry?.[language()] || entry?.fr || tr('Vérifiez cette ligne.', 'Diese Zeile prüfen.', 'Check this line.');
+  refreshExplanations();
+  const signal='tec-references:'+new URL('../../',referenceUrl).pathname+':diagnostics';
+  window.addEventListener('storage',e=>{if(e.key===signal)refreshExplanations();});
+  window.addEventListener('pageshow',e=>{if(e.persisted)refreshExplanations();});
+  function explain(workshop,key,fallback,includeExample=true) {
+    if(fallback && !Object.hasOwn(explanations,workshop+'.'+key))return fallback;
+    const id=Object.hasOwn(explanations,workshop+'.'+key) ? workshop+'.'+key : workshop+'.default';
+    const entry=explanations[id] || {};
+    const lang=entry[language()] ? language() : entry.fr ? 'fr' : Object.keys(entry)[0];
+    const message=entry[lang] || tr('Vérifiez cette ligne.', 'Diese Zeile prüfen.', 'Check this line.');
+    const example=examples[id]?.[lang];
+    return includeExample && example ? message+'\n'+tr('Exemple','Beispiel','Example')+'\n'+example : message;
   }
+  const htmlLintUrl=new URL('./dist/codemirror/html-lint.js?v=1',document.currentScript.src);
   const pending = new Set();
   function mount(field, mode, name) {
     if (field.tecView) return field.tecView;
@@ -24,6 +34,7 @@
     const initial = field.value;
     const host = document.createElement('div');
     host.className = primary ? 'tec-editor' : 'tec-editor tec-file-editor';
+    host.dataset.mode=mode;
     field.after(host);
     field.hidden = true;
     if (primary) field.closest('.editor-wrap').classList.add('tec-editing');
@@ -40,7 +51,19 @@
       pending.add(flush);
       timer = setTimeout(flush, 220);
     }
+    let stopLint;
     const diagnostics = cm.linter(view => {
+      if(mode==='html'){
+        stopLint?.();
+        return new Promise(resolve=>{
+          const worker=new Worker(htmlLintUrl);
+          const finish=items=>{worker.terminate();stopLint=null;resolve(items);};
+          stopLint=()=>finish([]);
+          worker.onmessage=event=>finish(event.data.map(({key,...range})=>({...range,message:explain('html',key)})));
+          worker.onerror=()=>finish([]);
+          worker.postMessage(view.state.doc.toString());
+        });
+      }
       const found = [];
       if (!['html','css','javascript','markdown'].includes(mode)) return found;
       if (mode === 'markdown') {
@@ -74,7 +97,7 @@
       cm.EditorState.transactionExtender.of(transaction=>{
         if(!transaction.docChanged || large(transaction.startState.doc)===large(transaction.newDoc))return null;
         return {effects:languageMode.reconfigure(large(transaction.newDoc)?largeLanguage:normalLanguage)};
-      }), cm.syntaxHighlighting(cm.classHighlighter), cm.indentUnit.of('    '),
+      }), cm.syntaxHighlighting(cm.classHighlighter), cm.syntaxHighlighting(cm.workshopHighlighter), cm.workshopWords(mode), cm.indentUnit.of('    '),
       cm.EditorView.domEventHandlers({dragover:forwardFiles,drop:forwardFiles}),
       cm.keymap.of([cm.indentWithTab]), cm.EditorView.contentAttributes.of({
         'aria-label':name || field.getAttribute('aria-label') || mode, spellcheck:'false'}),
@@ -84,7 +107,7 @@
         if (update.docChanged || update.selectionSet) schedule();
         if (update.transactions.some(t=>t.isUserEvent('undo') || t.isUserEvent('redo'))) queueMicrotask(flush);
       })];
-    if (mode==='markdown') extensions.push(cm.EditorView.lineWrapping);
+    extensions.push(cm.EditorView.lineWrapping);
     if (['html','css','javascript','markdown'].includes(mode)) extensions.push(diagnostics);
     const state = doc => cm.EditorState.create({doc,extensions:[extensions,
       languageMode.of(doc.length>128*1024 || doc.split('\n',1501).length>1500 ? largeLanguage : normalLanguage)]});
@@ -118,6 +141,7 @@
     field.disposeEditor=()=>{
       clearTimeout(timer);
       pending.delete(flush);
+      stopLint?.();
       view.destroy();
     };
     return view;

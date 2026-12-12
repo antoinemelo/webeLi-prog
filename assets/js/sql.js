@@ -280,8 +280,18 @@ function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
       SQL_ERROR_LINE = absoluteLine;
       const col = pos.col + (pos.localLine===1 ? part.startColumn-1 : 0);
       const tr = TecEditor.tr;
-      const reason = /no such table/i.test(msg) ? 'MissingTable' : /no such column/i.test(msg) ? 'MissingColumn'
-        : /no such function/i.test(msg) ? 'MissingFunction' : 'default';
+      const patterns=[
+        [/no such table/i,'MissingTable'],[/no such column|has no column named/i,'MissingColumn'],
+        [/no such function/i,'MissingFunction'],[/ambiguous column/i,'AmbiguousColumn'],
+        [/already exists/i,'TableExists'],[/duplicate column name/i,'DuplicateColumn'],
+        [/columns? but .*values? (?:were|was) supplied|values? for .*columns?|VALUES must have the same number/i,'ValueCount'],
+        [/UNIQUE constraint/i,'UniqueConstraint'],[/NOT NULL constraint/i,'NotNullConstraint'],
+        [/CHECK constraint/i,'CheckConstraint'],[/FOREIGN KEY constraint/i,'ForeignKeyConstraint'],
+        [/datatype mismatch|cannot store .* value in/i,'DatatypeMismatch'],[/misuse of aggregate|aggregate functions are not allowed/i,'AggregateMisuse'],
+        [/same number of result columns/i,'CompoundColumns'],[/wrong number of arguments/i,'WrongArguments'],
+        [/incomplete input/i,'IncompleteInput'],[/unrecognized token/i,'UnknownToken'],[/syntax error/i,'SyntaxError']
+      ];
+      const reason=patterns.find(([pattern])=>pattern.test(msg))?.[1] || 'default';
       const tip=TecEditor.explain('sql',reason);
       const link = document.createElement('button');
       link.type='button'; link.className='btn btn-sm btn-outline-danger';
