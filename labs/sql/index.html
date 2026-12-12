@@ -10,7 +10,8 @@
   <link rel="icon" href="../../assets/images/grid.ico" sizes="any">
   <meta name="theme-color" content="#0b1220">
  
-	<script src="../../assets/js/app.js?v=20261111-projects"></script>
+	<script src="../../assets/js/visits.js" defer></script>
+  <script src="../../assets/js/app.js?v=20261111-projects"></script>
 	<!-- Bootstrap & Icons -->
 	<link rel="stylesheet" href="../../assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
 	<link rel="stylesheet" href="../../assets/css/dist/bootstrap@5.3.8/bootstrap_min.css">
@@ -58,8 +59,8 @@
 <nav class="navbar navbar-dark py-2">
   <div class="container-fluid">
     <span class="navbar-brand d-flex align-items-center gap-2">
-      <a href="../../" class="text-decoration-none d-inline-flex align-items-center gap-2">
-        <i class="bi bi-database"></i>
+      <a href="../../" class="text-decoration-none d-inline-flex align-items-center gap-2" title="Retour aux ateliers">
+        <i class="bi bi-grid" aria-hidden="true"></i><span class="visually-hidden" data-i18n="portalSkip">Aller aux ateliers</span>
       </a> <span data-i18n="sqlTitle"></span>
       <span id="dirtyDot" class="ms-2" style="display:none;color:#ff4507;">●</span>
     </span>
@@ -138,7 +139,7 @@
             <li class="px-3"><span data-i18n="loadLabel"></span></li>
             <li><a id="seedSchool" class="dropdown-item" href="#"><i class="bi bi-mortarboard me-2"></i><span data-i18n="seedSchool"></span></a></li>
             <li><a id="loadGlossary" class="dropdown-item" href="#"><i class="bi bi-bookmarks me-2"></i><span data-i18n="loadGlossary"></span></a></li>
-			<li>
+			<li data-online-only>
 				<a id="loadVisits" class="dropdown-item" href="#">
 				  <i class="bi bi-people me-2"></i>
 				  <span data-i18n="loadVisits"></span>

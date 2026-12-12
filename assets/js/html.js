@@ -1093,25 +1093,7 @@
 
     })();
 
-	(() => {
-	  const PRODUCT = "html";       // adapter: "python" | "html" | "markdown" | "sql"
-	  const PATH    = location.pathname;
-	  const SITE    = location.hostname; // "informatic.li"
 
-	  // 1 hit / onglet / 90 min
-	  const KEY = `trk:${SITE}:${PRODUCT}:${PATH}`;
-	  const last = +sessionStorage.getItem(KEY) || 0;
-	  if (Date.now() - last < 90*60*1000) return;
-	  sessionStorage.setItem(KEY, Date.now());
-
-	  fetch("https://parapente.world/lab/api/track.php", {
-		method: "POST",
-		mode: "cors",
-		headers: { "Content-Type":"application/json" },
-		keepalive: true,
-		body: JSON.stringify({ site: SITE, product: PRODUCT, path: PATH })
-	  }).catch(()=>{});
-	})();
 
 	// Exécution avec F9
 	  document.addEventListener('keydown', function (e) {

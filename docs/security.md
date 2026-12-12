@@ -23,7 +23,6 @@ personne possedant le lien peut le lire.
 
 Les ateliers utilisent le stockage local du navigateur. Une telemetrie limitee
 peut envoyer le domaine, le produit et le chemin consulte au service configure.
-La page d'accueil charge egalement un service tiers de discussion en ligne.
 Ces integrations doivent etre mentionnees dans la politique de confidentialite
 du site deploye ; l'affirmation « sans cookies » ne couvre pas automatiquement
 les services tiers.

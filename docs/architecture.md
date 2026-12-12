@@ -4,12 +4,15 @@
 
 InformaticLi est une application statique « browser first ». Les editeurs,
 interpreteurs et bases SQLite s'executent principalement dans le navigateur.
-Le serveur Python principal ne fait que distribuer les fichiers.
+Le serveur Python distribue les pages, fournit le relais de l’atelier Python et,
+avec `--admin`, traite les formulaires de modification des sources.
 
 ```text
 Navigateur
   |
-  +-- index.html + assets/css/app.css
+  +-- index.html + assets/css/portal.css
+  |
+  +-- admin/          connexion et édition optionnelle via site_admin.py
   |
   +-- labs/
   |     +-- html/        apercu dans une iframe sandboxee

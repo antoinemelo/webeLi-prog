@@ -11,6 +11,7 @@ import sys
 import time
 import socket
 import threading
+from site_admin import AdminHandler, open_admin
 from python_bridge import BRIDGE_PATH, PythonBridge, PythonBridgeHandler
 
 
@@ -76,7 +77,7 @@ def dec_connections():
 # =========================
 # HANDLER
 # =========================
-class StaticHandler(PythonBridgeHandler, SimpleHTTPRequestHandler):
+class StaticHandler(AdminHandler, PythonBridgeHandler, SimpleHTTPRequestHandler):
     server_version = "StaticSchoolHTTP/1.2"
     cache_seconds = CACHE_SECONDS
 
@@ -97,6 +98,8 @@ class StaticHandler(PythonBridgeHandler, SimpleHTTPRequestHandler):
         clean = unquote(parsed.path).lstrip("/")
         candidate = (ROOT_DIR / clean).resolve()
 
+        if any(part.startswith(".") for part in Path(clean).parts) or candidate.suffix.lower() == ".php":
+            return str(ROOT_DIR / "__forbidden__")
         root = str(ROOT_DIR)
         cand = str(candidate)
         if cand != root and not cand.startswith(root + os.sep):
@@ -105,6 +108,8 @@ class StaticHandler(PythonBridgeHandler, SimpleHTTPRequestHandler):
         return str(candidate)
 
     def do_GET(self):
+        if self.is_admin_path():
+            return self.serve_admin()
         parsed = urlparse(self.path)
         url_path = unquote(parsed.path)
 
@@ -127,13 +132,13 @@ class StaticHandler(PythonBridgeHandler, SimpleHTTPRequestHandler):
         if path.startswith(("/labs/python/", "/assets/aide/")):
             self.send_header("Cross-Origin-Opener-Policy", "same-origin")
             self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        if path.startswith(BRIDGE_PATH) or self.cache_seconds <= 0:
+        if self.is_admin_path() or path.startswith(BRIDGE_PATH) or self.cache_seconds <= 0:
             self.send_header("Cache-Control", "no-store, max-age=0")
         else:
             self.send_header("Cache-Control", f"public, max-age={self.cache_seconds}")
 
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Referrer-Policy", "same-origin" if self.is_admin_path() else "no-referrer")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         super().end_headers()
 
@@ -155,6 +160,7 @@ def parse_args(argv=None):
         default=CACHE_SECONDS,
         help="Duree du cache navigateur (0 pour desactiver)",
     )
+    parser.add_argument("--admin", action="store_true", help="Activer la connexion et l’édition des sources")
     return parser.parse_args(argv)
 
 
@@ -163,9 +169,19 @@ def main(argv=None):
     os.chdir(ROOT_DIR)
     ip = get_local_ip() if args.host == "0.0.0.0" else args.host
 
+    try:
+        admin = open_admin(ROOT_DIR, args.host) if args.admin else None
+    except (ValueError, OSError, KeyError) as exc:
+        print(f"Configuration de l’administration : {exc}", file=sys.stderr)
+        return 1
     StaticHandler.cache_seconds = max(0, args.cache_secondes)
     httpd = ThreadingHTTPServer((args.host, args.port), StaticHandler)
     httpd.python_bridge = PythonBridge()
+    httpd.site_admin = admin
+    httpd.can_restart = True
+    if admin:
+        admin_address = admin.origin or f"http://127.0.0.1:{args.port}"
+        print(f"Administration activée pour {admin_address} (rubrique Administration).", flush=True)
 
     print("\n========= Serveur WEB ============")
     print(f"Racine  : {ROOT_DIR}")
@@ -180,7 +196,9 @@ def main(argv=None):
     finally:
         httpd.server_close()
         print("\nServeur arrêté.")
+    if getattr(httpd, "restart_requested", False):
+        os.execv(sys.executable, [sys.executable, *sys.argv])
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

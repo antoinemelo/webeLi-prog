@@ -23,6 +23,116 @@ Le site suppose que son dossier est la racine HTTP. Un deploiement sous un
 sous-chemin doit etre valide avec `python3 tools/check_project.py` et un test
 navigateur des ateliers.
 
+### Administration des sources
+
+`python3 ServeurHTTP_Web.py --admin` sert les ateliers et l’éditeur sur le même
+port. `ServeurHTTP_Complet.py --admin` propose le même accès sur la machine
+du serveur de classe. Les élèves peuvent continuer à utiliser les outils en HTTP
+sur le réseau. L’administrateur se connecte sur `http://127.0.0.1:8000/admin/`
+depuis le serveur. Le premier lancement interactif crée le compte **admin**.
+Le mot de passe doit contenir au moins douze caractères.
+
+Par défaut, chaque racine de site possède un dossier distinct sous
+`~/.config/informaticli/instances/`. Ce dossier contient l’empreinte salée
+du mot de passe et la dernière version remplacée de chaque fichier, sous
+`previous/`. Pour plusieurs installations, définir `INFORMATICLI_ADMIN_DIR`
+avec un dossier privé distinct par site, hors de toute racine publiée. Sous Unix,
+ce dossier doit appartenir au compte du service et avoir les droits `700`.
+Pour renouveler le mot de passe, arrêter le serveur, déplacer `account.json`
+hors du dossier privé vers un emplacement privé, puis relancer avec `--admin`.
+Le redémarrage ferme les sessions. Une session inactive expire après 30 minutes.
+
+Le menu de fichiers donne accès aux pages publiques, aux feuilles de style,
+aux scripts applicatifs des six ateliers, aux exercices de frappe et aux modules
+Python exécutés dans le navigateur. Le serveur doit pouvoir écrire dans les
+répertoires des sources à modifier. Chaque enregistrement s’applique aux fichiers
+que ce serveur distribue. Actualiser l’atelier pour charger la nouvelle version.
+Si deux onglets ont ouvert le même fichier, le second enregistrement signale
+le conflit et présente la saisie à copier. Pour annuler une modification, choisir
+**Consulter la version précédente** puis **Enregistrer sur le site**.
+
+### Versions GitHub
+
+Le poste de publication utilise Python 3.11+, Git et une identité autorisée à
+pousser vers `antoinemelo/webeLi-prog`. Depuis `dev`, exécuter
+`python3 scripts/tec.py publish`. Le script valide le projet, intègre les
+modifications des fichiers suivis et les nouveaux fichiers indiqués par
+`--add`, puis avance `main` depuis le commit courant. Une divergence Git
+interrompt la publication. Les fichiers non suivis de la machine restent locaux.
+Le transport de publication par défaut est SSH. `--remote origin` utilise
+l’authentification du dépôt configuré. Chaque changement de logiciel fait avancer
+le compteur trimestriel, par exemple `2026Q4.1` puis `2026Q4.2`. Le manifeste
+`RELEASE.json` précise la version et les empreintes SHA-256 du contenu distribué.
+
+**Première mise en ligne.** `python3 scripts/tec.py bootstrap` regroupe la
+publication GitHub et l’initialisation du serveur Hostpoint. Fournir le compte
+FTPS dans le terminal ou via `TEC_FTPS_USER` et `TEC_FTPS_PASSWORD`.
+Le compte d’hébergement doit pouvoir joindre GitHub par HTTPS et exécuter Python
+3 via PHP 8 et `proc_open`. Le dossier public par défaut est `/www/webe.li/tec`.
+Un fichier de configuration propre à l’installation indique à la passerelle PHP
+la racine privée FTPS `/.informaticli/tec-webe-li`. Pour un autre hébergement,
+préciser `--url`, `--web-dir`, `--private-dir`, `--ftps-host`, `--python` et
+`--access-file` (voir `bootstrap --help`). Le compte **admin** reçoit un secret
+aléatoire. Sa copie de remise est conservée sur le poste de publication, sous
+`~/.config/informaticli/access/webe-li-tec.json`, avec des droits privés.
+
+Le serveur installe le commit publié par HTTPS et le script vérifie ensuite le
+manifeste servi au public. GitHub et l’hébergeur sont deux services distincts.
+Si la seconde étape échoue, le commit GitHub reste publié. Relancer la même
+commande avec le même fichier d’accès reprend l’amorçage. Après cette première
+installation, utiliser **Versions et mises à jour** dans le compte admin.
+Les comptes d’instance n’ont besoin d’aucune clé d’écriture GitHub.
+
+**Instances locales.** `python3 scripts/tec.py instance ../tec-classe` extrait
+les fichiers du commit local dans un nouveau dossier que l’on peut copier sur un
+autre poste. Python suffit pour les ateliers, le relais et l’administration.
+Chaque installation crée son compte lors du premier `--admin`. Sur une instance
+créée avant la séparation des comptes par racine, définir explicitement
+`INFORMATICLI_ADMIN_DIR=~/.config/informaticli/admin` pour retrouver son ancien
+compte et ses sauvegardes. Conserver ce chemin pour cette seule instance.
+
+**Application d’une version.** L’écran des versions lit le manifeste local hors
+ligne. Une vérification explicite interroge la branche de diffusion. L’installation
+télécharge l’archive du commit sélectionné puis vérifie toutes les empreintes
+avant les écritures. Les bases pédagogiques déjà présentes, le PDF du cours,
+`partage/`, les mots de passe et les configurations d’hébergement sont conservés.
+Une modification locale incompatible est signalée par son chemin. Les versions
+précédentes des fichiers modifiés sont conservées sous `before-*` dans le dossier
+privé. Un journal permet la restauration après une erreur ou au redémarrage de
+l’administration après une interruption. Sous ServeurHTTP une modification du
+serveur Python le relance et demande une nouvelle connexion. Sous PHP, chaque
+requête administrative démarre avec le code actuellement installé.
+
+#### Hébergement sous HTTPS
+
+Un hébergeur statique peut distribuer l’accueil et les ateliers par simple copie.
+L’édition en ligne nécessite le processus Python, avec accès en écriture à ces
+mêmes fichiers. Si l’hébergeur ne propose que le transfert de fichiers,
+utiliser l’éditeur sur une copie locale puis transférer les fichiers modifiés.
+
+Pour un site Apache sous `/tec/`, lancer une instance locale du serveur Python
+sur l’hôte web, depuis la racine effectivement publiée. Définir par exemple
+`INFORMATICLI_ADMIN_ORIGIN=https://cours.exemple.ch` et utiliser
+`python3 ServeurHTTP_Web.py --admin --host 127.0.0.1 --port 8100`.
+Dans le VirtualHost **HTTPS**, avec les modules proxy, proxy_http et headers,
+acheminer la rubrique administrative vers cette instance.
+
+```apache
+ProxyPreserveHost On
+<Location "/tec/admin/">
+    RequestHeader set X-Forwarded-Proto "https"
+</Location>
+ProxyPass        "/tec/admin/" "http://127.0.0.1:8100/admin/"
+ProxyPassReverse "/tec/admin/" "http://127.0.0.1:8100/admin/"
+```
+
+Le VirtualHost HTTP doit rediriger vers HTTPS. Le proxy remplace l’en-tête de
+protocole, conserve l’hôte public et communique avec Python sur la boucle locale.
+Conserver les fichiers de configuration privés hors du répertoire publié. Servir
+les sources modifiables (`.html`, `.js`, `.css`, `.py`, `.json`, `.txt`) comme
+des fichiers statiques. L’option historique `--php` sert les pages publiques
+dans un processus distinct et ne fournit pas l’éditeur.
+
 ### Exécution Python interruptible
 
 Les serveurs fournis ajoutent `Cross-Origin-Opener-Policy: same-origin` et
@@ -42,7 +152,7 @@ python ServeurHTTP_Complet.py
 ```
 
 Ce lanceur écoute sur `0.0.0.0:8000` par défaut. Les élèves utilisent par exemple
-`http://192.168.1.1:8000/`. Le fichier **`python_bridge.py` doit accompagner le
+`http://192.168.1.1:8000/`. Les modules **`python_bridge.py` et `site_admin.py` doivent accompagner le
 lanceur**. `ServeurHTTP_Web.py --host 0.0.0.0` prend également en charge le relais.
 Il ne faut lancer aucun serveur sur les postes élèves et aucun certificat
 n'est requis pour ce mode HTTP.
@@ -58,7 +168,7 @@ programmes faisant beaucoup de lectures ou d'appels Turtle.
 
 Pour mettre à jour une installation existante, copier ensemble :
 
-- `ServeurHTTP_Complet.py` et `python_bridge.py` à la racine du site ;
+- `ServeurHTTP_Complet.py`, `python_bridge.py` et `site_admin.py` à la racine du site ;
 - `labs/python/index.html` et `labs/python/worker.js` ;
 - `assets/js/python-execution.js` et `assets/js/dico.js` ;
 - `assets/js/python-files.js` et `assets/css/app.css` pour les boutons **+** et

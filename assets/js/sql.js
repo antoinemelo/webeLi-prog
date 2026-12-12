@@ -780,7 +780,8 @@ function loadDB(dbKey, dbLabel, exampleSQL){
   outEl.innerHTML = `<div class="text-secondary">>&nbsp;Téléchargement de ${dbLabel} en cours...</div>`;
 
     try{
-      const url = `https://parapente.world/lab/api/dump.php?db=${encodeURIComponent(dbKey)}`;
+      const url = dbKey === "glossary" && !tecOnline ? "../../assets/aide/aide.db"
+        : `https://parapente.world/lab/api/dump.php?db=${encodeURIComponent(dbKey)}`;
       const res = await fetch(url, { mode: 'cors' });
       if(!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = new Uint8Array(await res.arrayBuffer());
@@ -845,25 +846,7 @@ document.getElementById('loadVisits').addEventListener('click', e=>{
     // Init
     window.addEventListener('load', async ()=>{ restore(); buildDict(); await workshopDocuments.operation(initDB); });
 
-	(() => {
-	  const PRODUCT = "sql";       // adapter: "python" | "html" | "markdown" | "sql"
-	  const PATH    = location.pathname;
-	  const SITE    = location.hostname; // "informatic.li"
 
-	  // 1 hit / onglet / 90 min
-	  const KEY = `trk:${SITE}:${PRODUCT}:${PATH}`;
-	  const last = +sessionStorage.getItem(KEY) || 0;
-	  if (Date.now() - last < 90*60*1000) return;
-	  sessionStorage.setItem(KEY, Date.now());
-
-	  fetch("https://parapente.world/lab/api/track.php", {
-		method: "POST",
-		mode: "cors",
-		headers: { "Content-Type":"application/json" },
-		keepalive: true,
-		body: JSON.stringify({ site: SITE, product: PRODUCT, path: PATH })
-	  }).catch(()=>{});
-	})();
 
 	// Exécution avec F9
 	  document.addEventListener('keydown', function (e) {
