@@ -15,3 +15,6 @@ partage/*
 htmlcov/
 playwright-report/
 test-results/
+
+# Configuration propre à l’hébergement, créée lors de l’amorçage FTPS.
+/admin/instance.php

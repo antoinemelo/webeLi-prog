@@ -831,25 +831,7 @@
 		  // Safari pur (iOS + macOS), exclut Chrome/Firefox/Edge
 		  const isSafari = /^((?!chrome|android|CriOS|FxiOS|EdgiOS).)*safari/i.test(ua);
 		});
-		(() => {
-		  const PRODUCT = "python";       // adapter: "python" | "html" | "markdown" | "sql"
-		  const PATH    = location.pathname;
-		  const SITE    = location.hostname; // "informatic.li"
 
-		  // 1 hit / onglet / 90 min
-		  const KEY = `trk:${SITE}:${PRODUCT}:${PATH}`;
-		  const last = +sessionStorage.getItem(KEY) || 0;
-		  if (Date.now() - last < 90*60*1000) return;
-		  sessionStorage.setItem(KEY, Date.now());
-
-		  fetch("https://parapente.world/lab/api/track.php", {
-			method: "POST",
-			mode: "cors",
-			headers: { "Content-Type":"application/json" },
-			keepalive: true,
-			body: JSON.stringify({ site: SITE, product: PRODUCT, path: PATH })
-		  }).catch(()=>{});
-		})();
 
     // Use the same commands as the File menu, including browser fallbacks.
     window.addEventListener('keydown', event => {
