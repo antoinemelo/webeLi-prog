@@ -4,79 +4,92 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f9fc">
-  <title>Guide des ateliers · WebeLi</title>
-  <link rel="icon" href="../assets/images/grid.svg" type="image/svg+xml">
+  <title data-i18n="guideTab">Guide des ateliers · TEC</title>
+  <link rel="icon" href="../assets/images/tec-favicon.ico" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="../assets/images/tec-domino.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="../assets/images/tec-touch.png">
+  <link rel="manifest" href="../assets/manifest.json">
   <link rel="stylesheet" href="../assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
   <link rel="stylesheet" href="../assets/css/portal.css">
+  <script defer src="../assets/js/dico.js"></script>
   <script defer src="../assets/js/theme.js"></script>
   <script defer src="../assets/js/visits.js"></script>
   <script defer src="../assets/js/portal.js"></script>
 </head>
 <body>
-  <a class="skip" href="#generalites">Aller au guide</a>
+  <a class="skip" href="#generalites" data-i18n="guideSkip">Aller au guide</a>
   <header class="mast"><div class="wrap mast-inner">
-    <a class="wordmark" href="../"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>WebeLi</a>
-    <nav class="main-nav" aria-label="Navigation"><a href="../#ateliers">Ateliers</a><a href="./" aria-current="page">Guide</a></nav>
-    <div class="preferences" hidden><button class="theme-button" id="themeBtn" type="button" aria-label="Changer de thème"><i class="bi bi-circle-half" aria-hidden="true"></i></button></div>
+    <a class="wordmark" href="../"><img src="../assets/images/tec-logo.svg" alt="TEC" width="112" height="32"></a>
+    <nav class="main-nav" aria-label="Navigation"><a href="../#ateliers" data-i18n="portalTools">Ateliers</a><a href="./" aria-current="page" data-i18n="portalGuide">Guide</a></nav>
+    <div class="preferences" hidden>
+      <label class="language"><i class="bi bi-globe2" aria-hidden="true"></i><span class="sr-only" data-i18n="langMenu">Langue</span><select id="language"><option value="fr" lang="fr" aria-label="Français">FR</option><option value="de" lang="de" aria-label="Deutsch">DE</option><option value="en" lang="en" aria-label="English">EN</option></select></label>
+      <button class="theme-button" id="themeBtn" type="button"><i class="bi bi-circle-half" aria-hidden="true"></i><span class="sr-only" data-i18n="themeLabel">Affichage</span></button>
+    </div>
   </div></header>
   <main class="wrap guide">
     <header class="page-intro" id="generalites">
-      <h1>Guide des ateliers</h1>
-      <p>Choisissez un atelier et essayez son premier exercice. Pour garder une copie de votre travail, utilisez le menu Fichier ou le téléchargement proposé dans l’atelier.</p>
+      <h1 data-i18n="guideHeading">Guide des ateliers</h1>
+      <p data-i18n="guideIntro">Choisissez un atelier et essayez son premier exercice. Pour garder une copie de votre travail, utilisez le menu Fichier ou le téléchargement proposé dans l’atelier.</p>
     </header>
     <div class="guide-layout">
-      <nav class="guide-nav" aria-label="Sommaire"><strong>Dans ce guide</strong>
+      <nav class="guide-nav" aria-label="Sommaire"><strong data-i18n="guideContents">Dans ce guide</strong>
         <a href="#html-css">HTML / CSS</a><a href="#javascript">JavaScript</a><a href="#markdown">Markdown</a>
-        <a href="#python">Python</a><a href="#sql">SQL</a><a href="#dactylo">Dactylo</a><a href="#ressources">Ressources</a>
+        <a href="#python">Python</a><a href="#sql">SQL</a><a href="#dactylo" data-i18n="portalTyping">Dactylo</a><a href="#ressources" data-i18n="portalResources">Ressources</a><a href="#a-propos" data-i18n="guideAbout">À propos de WebeLi</a>
       </nav>
       <div class="guide-body">
         <section class="html" id="html-css"><h2><i class="bi bi-code-slash tile-icon" aria-hidden="true"></i> HTML / CSS</h2>
-          <p>Saisissez le titre suivant dans l’éditeur puis cliquez sur <strong>Aperçu</strong>. Modifiez sa couleur et relancez l’aperçu. La touche F9 fait de même.</p>
-          <pre><code>&lt;h1 style="color: teal"&gt;Ma première page&lt;/h1&gt;</code></pre><a href="html/">Ouvrir HTML / CSS →</a>
+          <p data-i18n="guideHtml">Saisissez le titre suivant dans l’éditeur puis cliquez sur Aperçu. Modifiez sa couleur et relancez l’aperçu. La touche F9 fait de même.</p>
+          <pre><code>&lt;h1 style="color: teal"&gt;Ma première page&lt;/h1&gt;</code></pre><a href="html/" data-i18n="guideOpenHtml">Ouvrir HTML / CSS →</a>
         </section>
         <section class="javascript" id="javascript"><h2><i class="bi bi-braces tile-icon" aria-hidden="true"></i> JavaScript</h2>
-          <p>Insérez ce script dans une page de l’éditeur. Lancez l’aperçu avec F9 et ouvrez la console pour lire le résultat du calcul.</p>
-          <pre><code>&lt;script&gt;console.log(6 * 7);&lt;/script&gt;</code></pre><a href="javascript/">Ouvrir JavaScript →</a>
+          <p data-i18n="guideJs">Insérez ce script dans une page de l’éditeur. Lancez l’aperçu avec F9 et ouvrez la console pour lire le résultat du calcul.</p>
+          <pre><code>&lt;script&gt;console.log(6 * 7);&lt;/script&gt;</code></pre><a href="javascript/" data-i18n="guideOpenJs">Ouvrir JavaScript →</a>
         </section>
         <section class="markdown" id="markdown"><h2><i class="bi bi-markdown tile-icon" aria-hidden="true"></i> Markdown</h2>
-          <p>Tapez un titre et deux éléments de liste. L’aperçu se met à jour pendant la saisie. Vous pouvez ensuite exporter le document en HTML.</p>
+          <p data-i18n="guideMd">Tapez un titre et deux éléments de liste. L’aperçu se met à jour pendant la saisie. Vous pouvez ensuite exporter le document en HTML.</p>
           <pre><code># Mon carnet
 - Une idée
-- Une question</code></pre><a href="markdown/">Ouvrir Markdown →</a>
+- Une question</code></pre><a href="markdown/" data-i18n="guideOpenMd">Ouvrir Markdown →</a>
         </section>
         <section class="python" id="python"><h2><i class="bi bi-terminal tile-icon" aria-hidden="true"></i> Python</h2>
-          <p>Écrivez ces deux lignes puis cliquez sur <strong>Exécuter</strong>. Saisissez votre prénom et observez le résultat dans la console.</p>
+          <p data-i18n="guidePy">Écrivez ces deux lignes puis cliquez sur Exécuter. Saisissez votre prénom et observez le résultat dans la console.</p>
           <pre><code>prenom = input("Ton prénom ? ")
-print("Bonjour", prenom)</code></pre><a href="python/">Ouvrir Python →</a>
+print("Bonjour", prenom)</code></pre><a href="python/" data-i18n="guideOpenPy">Ouvrir Python →</a>
         </section>
         <section class="sql" id="sql"><h2><i class="bi bi-database tile-icon" aria-hidden="true"></i> SQL</h2>
-          <p>Lancez cette requête avec F9. SQLite affiche un tableau d’une ligne avec la valeur 7. Pour explorer des tables, chargez ensuite la base scolaire dans le menu SQLite.</p>
-          <pre><code>SELECT 3 + 4 AS total;</code></pre><a href="sql/">Ouvrir SQL →</a>
+          <p data-i18n="guideSql">Lancez cette requête avec F9. SQLite affiche un tableau d’une ligne avec la valeur 7. Pour explorer des tables, chargez ensuite la base scolaire dans le menu SQLite.</p>
+          <pre><code>SELECT 3 + 4 AS total;</code></pre><a href="sql/" data-i18n="guideOpenSql">Ouvrir SQL →</a>
         </section>
-        <section class="typing" id="dactylo"><h2><i class="bi bi-keyboard tile-icon" aria-hidden="true"></i> Dactylo</h2>
-          <p>Choisissez <strong>Technique</strong> ou <strong>Vitesse</strong>, sélectionnez un exercice puis cliquez sur <strong>Démarrer</strong>. Recopiez le texte proposé. Le menu <strong>Ma progression</strong> permet de télécharger vos résultats.</p>
-          <a href="dactylo/">Ouvrir Dactylo →</a>
+        <section class="typing" id="dactylo"><h2><i class="bi bi-keyboard tile-icon" aria-hidden="true"></i> <span data-i18n="portalTyping">Dactylo</span></h2>
+          <p data-i18n="guideTyping">Choisissez Technique ou Vitesse, sélectionnez un exercice puis cliquez sur Démarrer. Recopiez le texte proposé. Le menu Ma progression permet de télécharger vos résultats.</p>
+          <a href="dactylo/" data-i18n="guideOpenTyping">Ouvrir Dactylo →</a>
         </section>
-        <section id="ressources"><h2>Ressources</h2>
+        <section id="ressources"><h2 data-i18n="portalResources">Ressources</h2>
           <ul class="resource-links">
-            <li><a href="../assets/supports/Th_Ex.pdf">Cours et exercices (PDF)</a></li>
-            <li><a href="../assets/aide/lexique.html">Lexique informatique</a></li>
-            <li><a href="fonctionnalites.html">Comparaison des fonctionnalités</a></li>
-            <li><a href="langages.html">Comparaison des langages</a></li>
-            <li><a href="pedagogique.html">Choisir un outil pour la classe</a></li>
-            <li data-online-only><a href="../blockchain/">Cas pratique blockchain</a></li>
-            <li data-online-only><a href="../exam/">Espace examens</a></li>
-            <li data-online-only><a href="../stats.html">Statistiques d’utilisation</a></li>
+            <li><a href="../assets/supports/Th_Ex.pdf" data-i18n="guideCourse">Cours et exercices (PDF)</a></li>
+            <li><a href="../assets/aide/lexique.html" data-i18n="guideGlossary">Lexique informatique</a></li>
+            <li><a href="fonctionnalites.html" data-i18n="guideFeatures">Comparaison des fonctionnalités</a></li>
+            <li><a href="langages.html" data-i18n="guideLanguages">Comparaison des langages</a></li>
+            <li><a href="pedagogique.html" data-i18n="guideClass">Choisir un outil pour la classe</a></li>
+            <li data-online-only><a href="../blockchain/" data-i18n="guideBlockchain">Cas pratique blockchain</a></li>
+            <li data-online-only><a href="../exam/" data-i18n="guideExams">Espace examens</a></li>
+            <li data-online-only><a href="../stats.html" data-i18n="guideStats">Statistiques d’utilisation</a></li>
           </ul>
-          <details><summary>À propos de WebeLi</summary><p>Ces ateliers gratuits sont proposés par une équipe d’enseignants et de développeurs avec le soutien de SIMCE.</p>
-            <ul class="resource-links"><li><a href="https://www.simce.swiss/helpdesk">Signaler un problème</a></li>
-              <li><a href="https://www.paypal.com/donate/?hosted_button_id=4WK3Y8EU33SMC">Soutenir les ateliers</a></li>
-              <li><a href="https://buymeacoffee.com/simce">Offrir un café à l’équipe</a></li></ul>
-          </details>
+        </section>
+        <section id="a-propos"><h2 data-i18n="guideAbout">À propos de WebeLi</h2>
+          <p data-i18n="guideTeam">Ces ateliers gratuits sont proposés par une équipe d’enseignants et de développeurs.</p>
+          <ul class="resource-links">
+            <li><a href="../contact.html" data-i18n="guideIssue">Signaler un problème</a></li>
+            <li><a href="https://www.paypal.com/donate/?hosted_button_id=4WK3Y8EU33SMC" data-i18n="guideSupport">Soutenir les ateliers</a></li>
+            <li><a href="https://buymeacoffee.com/simce" data-i18n="guideCoffee">Offrir un café à l’équipe</a></li>
+          </ul>
         </section>
       </div>
     </div>
   </main>
-  <footer class="site-footer"><div class="wrap footer-inner"><span>WebeLi <span class="footer-dot">/</span> SIMCE</span><nav><a href="../">Tous les ateliers</a><a href="../admin/">Administration</a></nav></div></footer>
+  <footer class="site-footer"><div class="wrap footer-inner">
+    <nav aria-label="Liens utiles"><a href="../labs/#ressources" data-i18n="portalResources">Ressources</a><a href="../contact.html" data-i18n="portalContact">Contact</a></nav>
+    <a class="login-link" href="../admin/"><i class="bi bi-lock" aria-hidden="true"></i><span class="sr-only" data-i18n="portalAdmin">Administration</span></a>
+  </div></footer>
 </body>
 </html>

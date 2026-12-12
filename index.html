@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f9fc">
   <meta name="description" content="Six ateliers pour programmer, écrire, interroger des données et travailler sa frappe dans le navigateur.">
-  <title>Les ateliers numériques · WebeLi</title>
-  <link rel="icon" href="assets/images/grid.svg" type="image/svg+xml">
+  <title>tec</title>
+  <link rel="icon" href="assets/images/tec-favicon.ico" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="assets/images/tec-domino.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="assets/images/tec-touch.png">
+  <link rel="manifest" href="assets/manifest.json">
   <link rel="stylesheet" href="assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
   <link rel="stylesheet" href="assets/css/portal.css">
   <script defer src="assets/js/dico.js"></script>
@@ -17,7 +20,7 @@
 <body data-app="index">
   <a class="skip" href="#ateliers" data-i18n="portalSkip">Aller aux ateliers</a>
   <header class="mast"><div class="wrap mast-inner">
-    <a class="wordmark" href="./" aria-label="WebeLi"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>WebeLi</a>
+    <a class="wordmark" href="./"><img src="assets/images/tec-logo.svg" alt="TEC" width="112" height="32"></a>
     <nav class="main-nav" aria-label="Navigation"><a href="#ateliers" aria-current="page" data-i18n="portalTools">Ateliers</a><a href="labs/" data-i18n="portalGuide">Guide</a></nav>
     <div class="preferences" hidden>
       <label class="language"><i class="bi bi-globe2" aria-hidden="true"></i><span class="sr-only" data-i18n="langMenu">Langue</span><select id="language"><option value="fr" lang="fr" aria-label="Français">FR</option><option value="de" lang="de" aria-label="Deutsch">DE</option><option value="en" lang="en" aria-label="English">EN</option></select></label>
@@ -25,48 +28,39 @@
     </div>
   </div></header>
   <main class="wrap">
-    <header class="hero">
-      <div class="hero-copy">
-        <h1><span data-i18n="portalHero">Les ateliers</span> <em data-i18n="portalHeroEm">numériques</em></h1>
-        <p data-i18n="portalIntro">Six outils pour créer, coder et s’entraîner directement dans le navigateur.</p>
-      </div>
-      <div class="key-art" aria-hidden="true"><div class="keys">
-        <div class="key key-code">&lt;/&gt;</div><div class="key key-hash">#</div><div class="key key-brace">{ }</div><div class="key key-enter">↵</div>
-      </div></div>
-    </header>
     <section class="catalog" id="ateliers" aria-labelledby="catalog-title">
-      <h2 id="catalog-title" data-i18n="portalChoose">Choisir un atelier</h2>
+      <h1 id="catalog-title" data-i18n="portalChoose">Choisir un atelier</h1>
       <div class="tool-grid">
+        <a class="tool typing" href="labs/dactylo/">
+          <span class="tile-icon"><i class="bi bi-keyboard" aria-hidden="true"></i></span>
+          <h2 data-i18n="portalTyping">Dactylo</h2><p data-i18n="portalTypeDesc">Entraînez votre précision et votre vitesse de frappe au clavier.</p>
+        </a>
         <a class="tool html" href="labs/html/">
           <span class="tile-icon"><i class="bi bi-code-slash" aria-hidden="true"></i></span>
-          <h3>HTML / CSS</h3><p data-i18n="portalHtml">Construisez une page web et voyez vos styles prendre forme.</p>
+          <h2>HTML / CSS</h2><p data-i18n="portalHtml">Construisez une page web et voyez vos styles prendre forme.</p>
         </a>
         <a class="tool javascript" href="labs/javascript/">
           <span class="tile-icon"><i class="bi bi-braces" aria-hidden="true"></i></span>
-          <h3>JavaScript</h3><p data-i18n="portalJs">Rendez une page interactive et testez votre code dans la console.</p>
+          <h2>JavaScript</h2><p data-i18n="portalJs">Rendez une page interactive et testez votre code dans la console.</p>
         </a>
         <a class="tool markdown" href="labs/markdown/">
           <span class="tile-icon"><i class="bi bi-markdown" aria-hidden="true"></i></span>
-          <h3>Markdown</h3><p data-i18n="portalMd">Rédigez un document et suivez sa mise en forme en direct.</p>
+          <h2>Markdown</h2><p data-i18n="portalMd">Rédigez un document et suivez sa mise en forme en direct.</p>
         </a>
         <a class="tool python" href="labs/python/">
           <span class="tile-icon"><i class="bi bi-terminal" aria-hidden="true"></i></span>
-          <h3>Python</h3><p data-i18n="portalPy">Écrivez un script, lancez-le et dessinez avec Turtle.</p>
+          <h2>Python</h2><p data-i18n="portalPy">Écrivez un script, lancez-le et dessinez avec Turtle.</p>
         </a>
         <a class="tool sql" href="labs/sql/">
           <span class="tile-icon"><i class="bi bi-database" aria-hidden="true"></i></span>
-          <h3>SQL</h3><p data-i18n="portalSql">Explorez une base SQLite et interrogez ses tables.</p>
-        </a>
-        <a class="tool typing" href="labs/dactylo/">
-          <span class="tile-icon"><i class="bi bi-keyboard" aria-hidden="true"></i></span>
-          <h3 data-i18n="portalTyping">Dactylo</h3><p data-i18n="portalTypeDesc">Entraînez votre précision et votre vitesse de frappe au clavier.</p>
+          <h2>SQL</h2><p data-i18n="portalSql">Explorez une base SQLite et interrogez ses tables.</p>
         </a>
       </div>
     </section>
   </main>
   <footer class="site-footer"><div class="wrap footer-inner">
-    <span>WebeLi <span class="footer-dot">/</span> SIMCE</span>
-    <nav><a href="labs/#ressources" data-i18n="portalResources">Ressources</a><a href="mailto:msg@informatic.li" data-i18n="portalContact">Contact</a><a href="admin/"><i class="bi bi-lock" aria-hidden="true"></i> <span data-i18n="portalAdmin">Administration</span></a></nav>
+    <nav aria-label="Liens utiles"><a href="labs/#ressources" data-i18n="portalResources">Ressources</a><a href="contact.html" data-i18n="portalContact">Contact</a></nav>
+    <a class="login-link" href="admin/"><i class="bi bi-lock" aria-hidden="true"></i><span class="sr-only" data-i18n="portalAdmin">Administration</span></a>
   </div></footer>
 </body>
 </html>

@@ -7,6 +7,7 @@ import ipaddress
 import json
 import os
 import secrets
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -23,6 +24,9 @@ ROOT = Path(__file__).resolve().parent
 ADMIN_PATHS = {"/admin/", "/admin/index.html"}
 COOKIE = "webeli_admin"
 SESSION_TTL = 30 * 60
+MIN_PASSWORD_LENGTH = 8
+LOGIN_WINDOW = 60
+MAX_LOGIN_FAILURES = 5
 MAX_FORM_BYTES = 3 * 1024 * 1024 + 4096
 
 
@@ -75,8 +79,8 @@ def open_admin(root, host):
     if not account.exists():
         if not sys.stdin.isatty():
             raise ValueError("Pour créer le compte admin, lancez une première fois --admin dans un terminal.")
-        password = getpass.getpass("Choisissez un mot de passe pour admin (12 caractères minimum) : ")
-        if len(password) < 12 or password != getpass.getpass("Confirmez le mot de passe : "):
+        password = getpass.getpass(f"Choisissez un mot de passe pour admin ({MIN_PASSWORD_LENGTH} caractères minimum) : ")
+        if len(password) < MIN_PASSWORD_LENGTH or password != getpass.getpass("Confirmez le mot de passe : "):
             raise ValueError("Mot de passe trop court ou confirmation différente.")
         salt = secrets.token_bytes(16)
         record = {"salt": salt.hex(), "hash": password_hash(password, salt).hex()}
@@ -94,7 +98,6 @@ class SiteAdmin:
         self.origin = origin
         self.digest = None
         self.sessions = {}
-        self.failures = []
         self.lock = threading.RLock()
         self.refresh_account()
 
@@ -104,7 +107,6 @@ class SiteAdmin:
         if digest != self.digest:
             self.salt, self.digest = bytes.fromhex(record["salt"]), digest
             self.sessions.clear()
-            self.failures.clear()
 
     def request_origin(self, host, peer, forwarded_proto):
         if not ipaddress.ip_address(peer).is_loopback:
@@ -117,15 +119,28 @@ class SiteAdmin:
         return None
 
     def verify_password(self, password, username="admin"):
-        now = time.time()
-        self.failures = [t for t in self.failures if t > now - 60]
-        if len(self.failures) >= 5:
-            raise AdminError(429, "Trop de tentatives. Réessayez dans une minute.")
-        valid = hmac.compare_digest(password_hash(password, self.salt), self.digest)
+        # Share the attempt budget across processes, restarts and client addresses.
+        db = sqlite3.connect(self.state / "login-limits.sqlite", timeout=3)
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TABLE IF NOT EXISTS failures (attempt REAL NOT NULL)")
+            now = time.time()
+            count, last = db.execute("SELECT COUNT(*), MAX(attempt) FROM failures").fetchone()
+            if count >= MAX_LOGIN_FAILURES and last + LOGIN_WINDOW > now:
+                raise AdminError(429, "Trop de tentatives. Réessayez dans une minute.")
+            db.execute("DELETE FROM failures WHERE attempt <= ?", (now - LOGIN_WINDOW,))
+            valid = hmac.compare_digest(password_hash(password, self.salt), self.digest) and len(password) >= MIN_PASSWORD_LENGTH
+            if valid and username == "admin":
+                db.execute("DELETE FROM failures")
+            else:
+                db.execute("INSERT INTO failures VALUES (?)", (now,))
+            db.commit()
+        except sqlite3.Error as exc:
+            raise AdminError(503, "Connexion momentanément indisponible.") from exc
+        finally:
+            db.close()
         if not valid or username != "admin":
-            self.failures.append(now)
             raise AdminError(403, "Identifiant ou mot de passe incorrect.")
-        self.failures.clear()
 
     def login(self, username, password):
         with self.lock:
@@ -152,8 +167,8 @@ class SiteAdmin:
             if not self.session(token):
                 raise AdminError(403, "Session expirée. Reconnectez-vous.")
             self.verify_password(current)
-            if len(new) < 12:
-                raise AdminError(400, "Utilisez au moins 12 caractères pour le nouveau mot de passe.")
+            if len(new) < MIN_PASSWORD_LENGTH:
+                raise AdminError(400, f"Utilisez au moins {MIN_PASSWORD_LENGTH} caractères pour le nouveau mot de passe.")
             if new != confirmation:
                 raise AdminError(400, "La confirmation diffère du nouveau mot de passe.")
             if new == current:
@@ -178,10 +193,10 @@ def hidden(name, value):
 
 
 def login_panel():
-    return '''<div class="admin-card"><h2>Connexion</h2><p>Connectez-vous pour gérer les mises à jour de cette instance.</p>
+    return f'''<div class="admin-card"><h2>Connexion</h2><p>Connectez-vous pour gérer les mises à jour de cette instance.</p>
 <form method="post" action="./"><input type="hidden" name="action" value="login">
 <label for="username">Identifiant</label><input id="username" name="username" value="admin" autocomplete="username" required>
-<label for="password">Mot de passe</label><input id="password" type="password" name="password" autocomplete="current-password" required>
+<label for="password">Mot de passe</label><input id="password" type="password" name="password" autocomplete="current-password" minlength="{MIN_PASSWORD_LENGTH}" required>
 <div class="actions"><button class="primary">Se connecter</button></div></form></div>'''
 
 
@@ -196,8 +211,8 @@ def password_panel(csrf):
 <form method="post" action="./">{hidden("csrf", csrf)}{hidden("action", "change_password")}
 <input type="hidden" name="username" value="admin" autocomplete="username">
 <label for="current">Mot de passe actuel</label><input type="password" id="current" name="current" autocomplete="current-password" required>
-<label for="new">Nouveau mot de passe (12 caractères minimum)</label><input type="password" id="new" name="new" autocomplete="new-password" minlength="12" required>
-<label for="confirmation">Confirmer le nouveau mot de passe</label><input type="password" id="confirmation" name="confirmation" autocomplete="new-password" minlength="12" required>
+<label for="new">Nouveau mot de passe ({MIN_PASSWORD_LENGTH} caractères minimum)</label><input type="password" id="new" name="new" autocomplete="new-password" minlength="{MIN_PASSWORD_LENGTH}" required>
+<label for="confirmation">Confirmer le nouveau mot de passe</label><input type="password" id="confirmation" name="confirmation" autocomplete="new-password" minlength="{MIN_PASSWORD_LENGTH}" required>
 <p>Après l’enregistrement, reconnectez-vous avec votre nouveau mot de passe sur chaque appareil.</p>
 <div class="actions"><button class="primary">Enregistrer le mot de passe</button></div></form></section>'''
 
@@ -242,7 +257,7 @@ class AdminHandler:
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
 

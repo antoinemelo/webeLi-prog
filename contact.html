@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f9fc">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'">
+  <title data-i18n="contactTab">Contact · TEC</title>
+  <link rel="icon" href="assets/images/tec-favicon.ico" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="assets/images/tec-domino.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="assets/images/tec-touch.png">
+  <link rel="manifest" href="assets/manifest.json">
+  <link rel="stylesheet" href="assets/css/portal.css">
+  <link rel="stylesheet" href="assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
+  <script defer src="assets/js/dico.js"></script>
+  <script defer src="assets/js/theme.js"></script>
+  <script defer src="assets/js/portal.js"></script>
+  <script defer src="assets/js/contact.js"></script>
+</head>
+<body>
+  <header class="mast"><div class="wrap mast-inner">
+    <a class="wordmark" href="./"><img src="assets/images/tec-logo.svg" alt="TEC" width="112" height="32"></a>
+    <nav class="main-nav" aria-label="Navigation"><a href="./#ateliers" data-i18n="portalTools">Ateliers</a><a href="labs/" data-i18n="portalGuide">Guide</a></nav>
+    <div class="preferences" hidden>
+      <label class="language"><i class="bi bi-globe2" aria-hidden="true"></i><span class="sr-only" data-i18n="langMenu">Langue</span><select id="language"><option value="fr" lang="fr" aria-label="Français">FR</option><option value="de" lang="de" aria-label="Deutsch">DE</option><option value="en" lang="en" aria-label="English">EN</option></select></label>
+      <button class="theme-button" id="themeBtn" type="button"><i class="bi bi-circle-half" aria-hidden="true"></i><span class="sr-only" data-i18n="themeLabel">Affichage</span></button>
+    </div>
+  </div></header>
+  <main class="admin wrap">
+    <h1 data-i18n="contactHeading">Contacter l’équipe TEC</h1>
+    <noscript><p>Activez JavaScript pour envoyer un message depuis ce formulaire.</p></noscript>
+    <p id="local-contact" hidden><span data-i18n="contactInternet">Ce formulaire nécessite une connexion Internet.</span> <a href="https://webe.li/tec/contact.html" data-i18n="contactOnline">Ouvrir le formulaire en ligne</a></p>
+    <p id="feedback" role="status" aria-live="polite"></p>
+    <form id="contact-form" class="admin-card" method="post" hidden>
+      <label for="reply" data-i18n="contactReply">Votre adresse e-mail</label>
+      <input id="reply" name="reply" type="email" autocomplete="email" maxlength="254" required>
+      <label for="message" data-i18n="contactMessage">Votre message</label>
+      <textarea id="message" name="message" rows="7" maxlength="4000" required></textarea>
+      <div hidden><label for="website">Site web</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <div class="actions"><button type="submit" class="primary" data-i18n="contactSubmit">Envoyer le message</button></div>
+    </form>
+  </main>
+</body>
+</html>

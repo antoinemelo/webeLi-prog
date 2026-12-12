@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <rect x="2" y=".6" width="28" height="30.8" rx="5" fill="#091b22" stroke="#597079" stroke-width=".8"/>
+  <circle data-tool="typing" cx="10" cy="6.5" r="4" fill="#c06691"/>
+  <circle data-tool="html" cx="22" cy="6.5" r="4" fill="#cc6d50"/>
+  <circle data-tool="javascript" cx="10" cy="16.0" r="4" fill="#ab8419"/>
+  <circle data-tool="markdown" cx="22" cy="16.0" r="4" fill="#4089bc"/>
+  <circle data-tool="python" cx="10" cy="25.5" r="4" fill="#279572"/>
+  <circle data-tool="sql" cx="22" cy="25.5" r="4" fill="#9677c4"/>
+</svg>

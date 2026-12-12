@@ -5,8 +5,13 @@ window.Theme=(function(){
 
   const mqLight = matchMedia('(prefers-color-scheme: light)');
 
+  let temporaryTheme;
+  function savedTheme(){
+    try { return localStorage.getItem(KEY) || temporaryTheme; } catch { return temporaryTheme; }
+  }
+
   function read(){
-    return localStorage.getItem(KEY) || (mqLight.matches ? 'light' : 'dark');
+    return savedTheme() || (mqLight.matches ? 'light' : 'dark');
   }
 
   function apply(mode){
@@ -32,7 +37,7 @@ window.Theme=(function(){
 
   function set(mode){
     if(!canWrite) return;
-    localStorage.setItem(KEY, mode);
+    try { localStorage.setItem(KEY, mode); } catch { temporaryTheme = mode; }
     apply(mode);
   }
 
@@ -46,7 +51,7 @@ window.Theme=(function(){
 
     // changement système (si aucun choix stocké)
     mqLight.addEventListener('change', e=>{
-      if(!localStorage.getItem(KEY)) apply(e.matches?'light':'dark');
+      if(!savedTheme()) apply(e.matches?'light':'dark');
     });
 
     // synchro multi-onglets

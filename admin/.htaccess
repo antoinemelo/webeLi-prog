@@ -1,5 +1,5 @@
 DirectoryIndex index.php index.html
 Options -Indexes
-<FilesMatch "^(hosted\.py|instance\.php)$">
+<FilesMatch "^(hosted\.py|instance\.php|\.env\.contact\.php)$">
     Require all denied
 </FilesMatch>

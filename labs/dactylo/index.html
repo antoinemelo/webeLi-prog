@@ -2,10 +2,12 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Dactylographie</title>
+  <title>Dactylographie · TEC</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" href="../../assets/images/grid.svg" type="image/svg+xml">
-  <link rel="icon" href="../../assets/images/grid.ico" sizes="any">
+  <link rel="icon" href="../../assets/images/tec-favicon.ico" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="../../assets/images/tec-domino.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="../../assets/images/tec-touch.png">
+  <link rel="manifest" href="../../assets/manifest.json">
   <meta name="theme-color" content="#0b1220">
 
   <!-- Bootstrap & Icons -->
@@ -279,9 +281,9 @@
   <div class="container-fluid">
     <span class="navbar-brand d-flex align-items-center gap-2">
       <a href="../../" class="text-decoration-none d-inline-flex align-items-center gap-2" title="Retour aux ateliers">
-        <i class="bi bi-grid" aria-hidden="true"></i><span class="visually-hidden" data-i18n="portalSkip">Aller aux ateliers</span>
+        <img src="../../assets/images/tec-domino.svg" width="24" height="24" alt=""><span class="visually-hidden" data-i18n="portalSkip">Aller aux ateliers</span>
       </a>
-      <span>Dactylographie</span>
+      <span data-i18n="typingTitle">Dactylographie</span>
       <span id="currentExerciseName" class="ms-3 text-info fw-semibold"></span>
     </span>
 	<span id="progressFileBadge" class="badge text-bg-info ms-2 d-none">
@@ -312,12 +314,12 @@
 		<div class="btn-group ms-3" role="group">
 		  <input type="checkbox" class="btn-check" id="chkTech" autocomplete="off">
 		  <label class="btn btn-outline-secondary" for="chkTech">
-			<i class="bi bi-wrench-adjustable-circle"></i> <span class="label">Technique</span>
+			<i class="bi bi-wrench-adjustable-circle"></i> <span class="label" data-i18n="typingTechnique">Technique</span>
 		  </label>
 
 		  <input type="checkbox" class="btn-check" id="chkSpeed" autocomplete="off">
 		  <label class="btn btn-outline-secondary" for="chkSpeed">
-			<i class="bi bi-speedometer"></i> <span class="label">Vitesse</span>
+			<i class="bi bi-speedometer"></i> <span class="label" data-i18n="typingSpeed">Vitesse</span>
 		  </label>
 		</div>
 
@@ -326,7 +328,7 @@
 		<div id="fileMenuWrap" class="btn-group ms-3">
 		  <button id="fileMenuBtn" class="btn btn-sm btn-outline-success dropdown-toggle d-inline-flex align-items-center gap-2" 
 				data-bs-toggle="dropdown">
-			<i class="bi bi-file-earmark"></i> <span class="label">Ma progression</span>
+			<i class="bi bi-file-earmark"></i> <span class="label" data-i18n="typingProgress">Ma progression</span>
 		  </button>
 
 		  <ul class="dropdown-menu dropdown-menu-dark">
@@ -349,7 +351,7 @@
 		</div>
 
         <button id="btnStart" class="btn btn-sm btn-primary" disabled>
-          <i class="bi bi-play-fill me-sm-1"></i><span class="label">Démarrer (F9)</span>
+          <i class="bi bi-play-fill me-sm-1"></i><span class="label" data-i18n="typingStart">Démarrer (F9)</span>
         </button>
 
         <button id="btnReset" class="btn btn-sm btn-warning">

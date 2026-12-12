@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="32" viewBox="0 0 112 32" role="img" aria-labelledby="title">
+  <title id="title">TEC</title>
+  <style>@media (prefers-color-scheme:dark) { .letters { fill:#edf5f5 } }</style>
+  <rect x="2" y=".6" width="28" height="30.8" rx="5" fill="#091b22" stroke="#597079" stroke-width=".8"/>
+  <circle data-tool="typing" cx="10" cy="6.5" r="4" fill="#c06691"/>
+  <circle data-tool="html" cx="22" cy="6.5" r="4" fill="#cc6d50"/>
+  <circle data-tool="javascript" cx="10" cy="16.0" r="4" fill="#ab8419"/>
+  <circle data-tool="markdown" cx="22" cy="16.0" r="4" fill="#4089bc"/>
+  <circle data-tool="python" cx="10" cy="25.5" r="4" fill="#279572"/>
+  <circle data-tool="sql" cx="22" cy="25.5" r="4" fill="#9677c4"/>
+  <g class="letters" fill="#17262b">
+    <path d="M38 5h22v4.8h-8.3V27h-5.4V9.8H38z"/>
+    <path d="M64 5h18v4.6H69.3v4h10.9v4.6H69.3v4.2H82V27H64z"/>
+    <path d="M108.5 9.1l-3.8 3.1c-1.4-1.9-3.3-2.9-5.8-2.9-4 0-6.8 2.8-6.8 6.7s2.8 6.7 6.8 6.7c2.5 0 4.4-1 5.8-2.9l3.8 3.1c-2.1 3-5.5 4.7-9.7 4.7-7 0-12.2-4.8-12.2-11.6S91.8 4.4 98.8 4.4c4.2 0 7.6 1.7 9.7 4.7z"/>
+  </g>
+</svg>

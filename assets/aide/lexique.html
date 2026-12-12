@@ -2,14 +2,16 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>Lexique</title>
+  <title>Lexique complet · TEC</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Lexique complet des notions d'informatique classées par thématiques, chapitres et sous-chapitres." />
   <meta name="theme-color" content="#0b1220" />
 
   <!-- Favicon -->
-  <link rel="icon" href="../images/grid.svg" type="image/svg+xml">
-  <link rel="icon" href="../images/grid.ico" sizes="any">
+  <link rel="icon" href="../images/tec-favicon.ico" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="../images/tec-domino.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="../images/tec-touch.png">
+  <link rel="manifest" href="../manifest.json">
 
   <!-- Bootstrap & Icons -->
   <link rel="stylesheet" href="../css/dist/bootstrap@5.3.8/bootstrap_min.css">
@@ -143,8 +145,8 @@
   <nav class="navbar navbar-expand-lg navbar-dark sticky-top">
     <div class="container">
       <a class="navbar-brand d-flex align-items-center gap-2" href="../../">
-        <i class="bi bi-journal-text"></i>
-        <span>INFORMATIC – Lexique</span>
+        <img src="../images/tec-domino.svg" width="28" height="28" alt="">
+        <span>TEC · Lexique</span>
       </a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#topnav">
         <span class="navbar-toggler-icon"></span>
@@ -177,9 +179,10 @@
       </aside>
 
       <!-- Lexique -->
-      <section class="col-12 col-lg-9" id="lexiqueContent">
+      <section class="col-12 col-lg-9">
         <h1>Lexique complet</h1>
-        <p class="text-secondary">Navigation : choisissez une thématique dans le menu de gauche.</p>
+        <p class="text-secondary">Choisissez une thématique dans le sommaire.</p>
+        <div id="lexiqueContent"></div>
       </section>
     </div>
   </main>
@@ -309,8 +312,8 @@ function renderLexique() {
   const acc = document.getElementById("lexiqueContent");
   const toc = document.getElementById("toc");
 
-  acc.innerHTML = "";
-  toc.innerHTML = "";
+  const entries = [];
+  const links = [];
 
   let currentThemeId = null;
   let currentChapId  = null;
@@ -329,31 +332,33 @@ function renderLexique() {
       currentChapId = null;
       currentScId = null;
 
-      acc.innerHTML += `<h2 id="theme-${idTheme}"><i class="bi bi-journal-bookmark me-1"></i>${escapeHtml(theme)}</h2>`;
-      toc.innerHTML += `<a class="list-group-item list-group-item-action" href="#theme-${idTheme}">${escapeHtml(theme)}</a>`;
+      entries.push(`<h2 id="theme-${idTheme}"><i class="bi bi-journal-bookmark me-1"></i>${escapeHtml(theme)}</h2>`);
+      links.push(`<a class="list-group-item list-group-item-action" href="#theme-${idTheme}">${escapeHtml(theme)}</a>`);
     }
 
     if (idChap !== null && idChap !== currentChapId) {
       currentChapId = idChap;
       currentScId = null;
-      acc.innerHTML += `<h3 id="chap-${idChap}"><i class="bi bi-bookmark me-1"></i>${escapeHtml(chap)}</h3>`;
+      entries.push(`<h3 id="chap-${idChap}"><i class="bi bi-bookmark me-1"></i>${escapeHtml(chap)}</h3>`);
     }
 
 	const SHOW_SOUS_CHAPITRES = false;
 	if (SHOW_SOUS_CHAPITRES && idSc !== null && idSc !== currentScId) {
 	  currentScId = idSc;
-	  acc.innerHTML += `<h4>${escapeHtml(souschap)}</h4>`;
+	  entries.push(`<h4>${escapeHtml(souschap)}</h4>`);
 	}
 
     const expHtml = renderSafeHtml(nlToBrExceptQuoted(explication));
     const exText  = normalizeCodeTextExceptQuoted(exemple);
 
-    acc.innerHTML += `
+    entries.push(`
       <div class="term">
         <div class="explication">${expHtml}</div>
         ${exemple ? `<pre class="exemple"><code>${escapeHtml(exText)}</code></pre>` : ""}
-      </div>`;
+      </div>`);
   });
+  acc.innerHTML = entries.join("");
+  toc.innerHTML = links.join("");
 }
 
 init();

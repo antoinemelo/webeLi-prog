@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from html.parser import HTMLParser
 from http.client import HTTPConnection
@@ -236,6 +237,27 @@ class AdminTests(unittest.TestCase):
         for _ in range(5):
             self.assertEqual(self.request(data=dict(action="login", password="incorrect"))[0], 403)
         self.assertEqual(self.request(data=dict(action="login", username="admin", password=self.password))[0], 429)
+        restarted = open_admin(self.root, "127.0.0.1")
+        with self.assertRaises(AdminError) as blocked:
+            restarted.login("admin", self.password)
+        self.assertEqual(blocked.exception.status, 429)
+        with patch("site_admin.time.time", return_value=time.time() + 61):
+            self.assertTrue(restarted.login("admin", self.password))
+
+    def test_eight_character_minimum_at_creation_and_rotation(self):
+        initial = secrets.token_hex(4)
+        private = self.root.parent / "eight"
+        with patch.dict(os.environ, {"INFORMATICLI_ADMIN_DIR": str(private)}), patch("sys.stdin.isatty", return_value=True):
+            with patch("getpass.getpass", return_value=initial[:-1]), self.assertRaises(ValueError):
+                open_admin(self.root, "127.0.0.1")
+            with patch("getpass.getpass", return_value=initial):
+                created = open_admin(self.root, "127.0.0.1")
+            self.assertTrue(created.login("admin", initial))
+        self.login()
+        form = self.password_form()
+        self.assertEqual(self.request(data={**form, "new": initial[:-1], "confirmation": initial[:-1]})[0], 400)
+        self.assertEqual(self.request(data={**form, "new": initial, "confirmation": initial})[0], 303)
+        self.assertTrue(self.admin.login("admin", initial))
 
     @unittest.skipUnless(os.name == "posix", "Passerelle hébergée Unix")
     def test_hosted_requests_share_rotated_account_and_invalidate_old_cookie(self):

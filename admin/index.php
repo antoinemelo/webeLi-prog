@@ -15,6 +15,10 @@ if (($_SERVER['HTTPS'] ?? '') !== 'on' || 'https://' . ($_SERVER['HTTP_HOST'] ??
     exit('Utilisez l’adresse HTTPS configurée pour cette instance.');
 }
 $method = $_SERVER['REQUEST_METHOD'];
+if (($_GET['contact'] ?? '') === '1') {
+    handleContact($instance, $method);
+    exit;
+}
 if (!in_array($method, ['GET', 'HEAD', 'POST'], true)) {
     http_response_code(405);
     exit;
@@ -64,4 +68,91 @@ foreach (explode("\r\n", $headers) as $header) {
 }
 if ($method !== 'HEAD') {
     echo $body;
+}
+
+function contactResponse(int $status, array $result = []): void {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($result);
+}
+
+function reserveContactSlot(string $state, string $address): bool {
+    $db = new PDO('sqlite:' . $state . '/contact-limits.sqlite', null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 3,
+    ]);
+    $db->exec('CREATE TABLE IF NOT EXISTS attempts (client TEXT NOT NULL, sent INTEGER NOT NULL)');
+    $db->exec('BEGIN IMMEDIATE');
+    $now = time();
+    $client = hash('sha256', $address);
+    $db->prepare('DELETE FROM attempts WHERE sent <= ?')->execute([$now - 3600]);
+    $count = $db->prepare('SELECT COUNT(*), COUNT(CASE WHEN client = ? THEN 1 END) FROM attempts');
+    $count->execute([$client]);
+    [$total, $perClient] = $count->fetch(PDO::FETCH_NUM);
+    $count->closeCursor();
+    $allowed = $total < 40 && $perClient < 4;
+    if ($allowed) {
+        $db->prepare('INSERT INTO attempts (client, sent) VALUES (?, ?)')->execute([$client, $now]);
+    }
+    $db->exec('COMMIT');
+    return $allowed;
+}
+
+function handleContact(array $instance, string $method): void {
+    // The mailbox and counters are private to the hosting instance.
+    $mailbox = __DIR__ . '/.env.contact.php';
+    $recipient = is_file($mailbox) ? require $mailbox : null;
+    if (!is_string($recipient) || !filter_var($recipient, FILTER_VALIDATE_EMAIL) || !is_callable('mail') ||
+        !class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+        contactResponse(503);
+        return;
+    }
+    if ($method === 'GET') {
+        contactResponse(200, ['available' => true]);
+        return;
+    }
+    if ($method !== 'POST') {
+        header('Allow: GET, POST');
+        contactResponse(405);
+        return;
+    }
+    if (($_SERVER['HTTP_ORIGIN'] ?? '') !== $instance['origin']) {
+        contactResponse(403);
+        return;
+    }
+    if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') {
+        contactResponse(415);
+        return;
+    }
+    $raw = file_get_contents('php://input', false, null, 0, 32769);
+    if ($raw === false || strlen($raw) > 32768) {
+        contactResponse(413);
+        return;
+    }
+    $form = json_decode($raw, true, 4);
+    $reply = $form['reply'] ?? null;
+    $message = $form['message'] ?? null;
+    if (!is_array($form) || array_diff(array_keys($form), ['reply', 'message', 'website']) ||
+        ($form['website'] ?? null) !== '' || !is_string($reply) || strlen($reply) > 254 ||
+        preg_match('/[\x00-\x20\x7f]/', $reply) || !filter_var($reply, FILTER_VALIDATE_EMAIL) ||
+        !is_string($message) || trim($message) === '' || !preg_match('/\A.{1,4000}\z/us', $message) ||
+        preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $message)) {
+        contactResponse(422);
+        return;
+    }
+    try {
+        if (!reserveContactSlot($instance['state'], $_SERVER['REMOTE_ADDR'] ?? '')) {
+            header('Retry-After: 3600');
+            contactResponse(429);
+            return;
+        }
+        $headers = [
+            'From' => 'TEC <noreply@webe.li>', 'Reply-To' => $reply,
+            'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding' => 'base64',
+        ];
+        $accepted = mail($recipient, 'Contact TEC', chunk_split(base64_encode($message)), $headers);
+        contactResponse($accepted ? 202 : 503, ['accepted' => $accepted]);
+    } catch (Throwable $error) {
+        contactResponse(503);
+    }
 }
