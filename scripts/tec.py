@@ -40,6 +40,11 @@ def git(*args, binary=False):
     return result.stdout if binary else result.stdout.decode().strip()
 
 
+def git_archive(revision):
+    # git archive applies checkout conversions; signatures cover canonical repository bytes.
+    return git("-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=zip", revision, binary=True)
+
+
 def next_version(old):
     now = datetime.now(timezone.utc)
     quarter = (now.month - 1) // 3 + 1
@@ -97,7 +102,7 @@ def publish(remote, additions):
         if name.startswith(("partage/", "admin/instance.php")) or any(part.startswith(".env") for part in PurePosixPath(name).parts):
             raise ValueError(f"Données privées présentes dans l’index : {name}")
     tree = git("write-tree")
-    with ZipFile(io.BytesIO(git("archive", "--format=zip", tree, binary=True))) as z:
+    with ZipFile(io.BytesIO(git_archive(tree))) as z:
         hashes = {n: release.sha(z.read(n)) for n in z.namelist() if release.managed(n)}
         old = release.manifest(z.read(release.MANIFEST)) if release.MANIFEST in z.namelist() else None
     desktop_files = git("ls-tree", "-r", "-z", tree, "--", "desktop", ".github/workflows/desktop.yml", binary=True)
@@ -123,11 +128,13 @@ def publish(remote, additions):
     commit = git("rev-parse", "HEAD")
     git("push", remote, "HEAD:refs/heads/" + release.BRANCH)
     print(f"GitHub · {release.BRANCH} · {version} · {commit}", flush=True)
+    print(f"Suivre les constructions TECd : https://github.com/{release.REPO}/actions/workflows/desktop.yml")
+    print(f"Archives publiques après validation des quatre plateformes : https://github.com/{release.REPO}/releases")
     return commit
 
 
 def snapshot(commit, *, local_shortcuts=False):
-    archive = git("archive", "--format=zip", commit, binary=True)
+    archive = git_archive(commit)
     raw, files = release.payload(archive)
     if local_shortcuts:
         # Launch shortcuts belong to desktop copies. Older web updaters validate

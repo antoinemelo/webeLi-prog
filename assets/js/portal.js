@@ -27,7 +27,7 @@ if (releaseNumber) {
     .catch(() => {}); // An incomplete local copy still provides navigation.
 
   function updateIconTitles() {
-    for (const link of document.querySelectorAll('.site-footer nav a')) {
+    for (const link of document.querySelectorAll('.site-footer nav a, .desktop-downloads summary')) {
       link.title = link.querySelector('.sr-only').textContent;
     }
   }

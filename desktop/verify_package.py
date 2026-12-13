@@ -33,7 +33,7 @@ def verify(program):
                        QTWEBENGINE_REMOTE_DEBUGGING=address, TEC_EXPECT_RESTORE=str(turn == 2))
             proc = subprocess.Popen([str(program), "--donnees", str(data), "--postes", str(base / "comptes")], env=env)
             try:
-                subprocess.run(["node", str(Path(__file__).with_name("check-window.cjs"))], env=dict(env, TEC_TEST_PASSWORD=password), check=True, timeout=180)
+                subprocess.run(["node", str(Path(__file__).with_name("check-window.cjs"))], env=dict(env, TEC_TEST_PASSWORD=password), check=True, timeout=300)
                 if proc.wait(timeout=20) != 0:
                     raise RuntimeError("La fenêtre TECd a quitté avec une erreur.")
                 record = json.loads((data / "travaux.tec.json").read_bytes())

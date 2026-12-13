@@ -14,13 +14,14 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import tec_release
+from scripts.tec import git_archive
 
 
 def build(output, preview):
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        source = subprocess.check_output(["git", "archive", "--format=zip", "HEAD"], cwd=ROOT)
+        source = git_archive("HEAD")
         raw, files = tec_release.payload(source)
         with ZipFile(io.BytesIO(source)) as archive:
             signature = archive.read("RELEASE.sig")
