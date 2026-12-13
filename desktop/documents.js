@@ -10,6 +10,8 @@
     return response;
   }
   function handle({id, name, revision}) {
+    // Finder may send a decomposed name. Keep the exact path behind the opaque ID.
+    name = name.normalize('NFC');
     return {id, name, kind:'file',
       async getFile() {
         const response = await request('read/' + id);

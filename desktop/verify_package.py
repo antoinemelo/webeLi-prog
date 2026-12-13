@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from desktop.accounts import account_path
@@ -43,9 +44,11 @@ def stop(proc):
 
 def verify_documents(program, base):
     receipt = base / "documents.json"
-    first, second = (base / f"Élève {letter}.py" for letter in "AB")
+    # Finder can supply decomposed characters even for a name created in NFC.
+    first = base / unicodedata.normalize("NFD", "Élève A.py")
+    second = base / "Élève B.py"
     for path in (first, second):
-        path.write_bytes(("# " + path.name).encode())
+        path.write_bytes(("# " + unicodedata.normalize("NFC", path.name)).encode())
     env = dict(os.environ, TEC_SESSION_DIR=str(base / "profil documents"), TEC_DONNEES=str(base / "données documents"))
     cold = [str(program), "--verifier-fenetre", str(receipt), "--", str(first)]
     warm = [str(program), "--", str(second)]
@@ -67,7 +70,7 @@ def verify_documents(program, base):
             if not path.read_bytes().endswith("# enregistré".encode()):
                 details = receipt.read_text() if receipt.is_file() else "Le document n’a pas été enregistré."
                 raise RuntimeError(f"{path.name} · {details}")
-            print(f"{path.name} ouvert et enregistré en {time.monotonic() - start:.2f} s", flush=True)
+            print(f"{unicodedata.normalize('NFC', path.name)} ouvert et enregistré en {time.monotonic() - start:.2f} s", flush=True)
             if path == first:
                 start = time.monotonic()
                 subprocess.run(warm, env=env, check=True, timeout=30)

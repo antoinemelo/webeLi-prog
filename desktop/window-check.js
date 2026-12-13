@@ -8,6 +8,8 @@
     }
     throw Error(label);
   }
+  const failures = [];
+  window.addEventListener('error', event => { if (event.message) failures.push(event.message); });
   try {
     const path = location.pathname;
     if (document.currentScript?.src.endsWith('?documents')) {
@@ -45,6 +47,9 @@
       await report({ok:true, engine:navigator.userAgent});
     }
   } catch (error) {
-    await report({ok:false, path:location.pathname, error:error.message});
+    const script = window.pythonScripts?.current();
+    await report({ok:false, path:location.pathname, error:error.message, failures:failures.slice(-3),
+      activeName:script?.name, ready:document.readyState, desktopFiles:!!window.tecDesktopFiles,
+      launchedWithDocument:new URL(location.href).searchParams.has('document')});
   }
 })();
