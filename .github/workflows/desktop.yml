@@ -30,13 +30,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.11'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '24'
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxcb-cursor0 libxcb-keysyms1 libxcb-icccm4 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 libnss3 libgl1 libxi6 libatomic1 libegl1 libegl-mesa0 libgl1-mesa-dri xvfb xauth
       - run: python -m pip install -r desktop/requirements.txt
@@ -49,8 +49,10 @@ jobs:
       - if: runner.os != 'Linux'
         env:
           QTWEBENGINE_CHROMIUM_FLAGS: ${{ matrix.os == 'macos-26-intel' && '--disable-gpu' || '' }}
+          QT_QUICK_BACKEND: ${{ matrix.os == 'macos-26-intel' && 'software' || '' }}
+          QT_LOGGING_RULES: ${{ matrix.os == 'macos-26-intel' && 'qt.webenginecontext.debug=true' || '' }}
         run: python desktop/verify_package.py "dist/essai/${{ matrix.executable }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ matrix.archive }}
           path: dist/desktop/${{ matrix.archive }}
@@ -64,7 +66,7 @@ jobs:
     runs-on: ubuntu-22.04
     container: debian:${{ matrix.version }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: TECd-Debian-amd64.tar.gz
       - name: Vérifier les bibliothèques du bureau Debian
@@ -93,10 +95,10 @@ jobs:
       contents: write
     concurrency: tecd-publication
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           path: archives
           merge-multiple: true
