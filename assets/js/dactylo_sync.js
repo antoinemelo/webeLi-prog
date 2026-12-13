@@ -42,7 +42,8 @@ function reportFileError(error) {
   if (error?.name !== "AbortError") alert("Progression Dactylo : " + (error?.message || error));
 }
 
-window.addEventListener("load", () => databaseReady().catch(reportFileError));
+// Typing and navigation do not require SQLite. Open it when a progress file is used.
+setDBName(LS_DACTYLO_DB in localStorage ? "Session restaurée" : "Session (base vide)");
 
 function setDBName(name) {
   if (!badge) return;

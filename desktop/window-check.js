@@ -1,6 +1,9 @@
 // Loaded only during the packaged application's explicit native window check.
 (async () => {
-  const report = message => fetch('/_tecd/check', {method:'POST', body:JSON.stringify(message)});
+  let result;
+  const report = message => result ||= fetch('/_tecd/check', {
+    method:'POST', keepalive:true, body:JSON.stringify(message)
+  });
   async function wait(check, label) {
     for (let i = 0; i < 300; i++) {
       if (check()) return;
@@ -8,6 +11,10 @@
     }
     throw Error(label);
   }
+  // Surface unexpected native alerts as test failures instead of waiting for a click on CI.
+  window.alert = message => {
+    void report({ok:false, path:location.pathname, error:String(message).slice(0, 300)});
+  };
   const failures = [];
   window.addEventListener('error', event => { if (event.message) failures.push(event.message); });
   try {
@@ -38,6 +45,7 @@
       }
     } else if (path === '/labs/dactylo/') {
       await wait(() => document.querySelector('#btnStart')?.disabled === false, 'exercice 00a');
+      await databaseReady();
       location.assign('/labs/sql/');
     } else if (path === '/labs/sql/') {
       await wait(() => document.querySelector('#code')?.tecView && document.querySelector('#output')?.textContent.includes('vide'), 'SQLite');

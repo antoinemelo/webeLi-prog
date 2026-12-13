@@ -1,6 +1,6 @@
 {
   "application": "webeLi-tec",
-  "desktop_sources": "f27624785b06ca74668b66a88d6912374f16e34cb60b21b774dc5ef617265073",
+  "desktop_sources": "f513c0e737adb9995eae54a59ace90da0311233bd94b1eace56d804f51c4e819",
   "files": {
     "ServeurFTP_Fichiers.py": "14a8355b8658c69bae24aa2ea551f4c9bc9dd9a715efc9101e7084ce2265215c",
     "ServeurHTTP_Complet.py": "5085f2b37fdc9a5afeef82a173555fbe6060aebf39fed5a45ebd2cb0072fdd93",
@@ -57,7 +57,7 @@
     "assets/js/app.js": "b956d42185d636f7d13b4074c056a867457eb635a1afd522a0a354f3ed8907ea",
     "assets/js/contact.js": "bd569777b5b0a79054975c5b034f42450b17c4cbc04b60b8d1552a8d771bfdb2",
     "assets/js/dactylo.js": "7c9e65d3dbae0f911a946395df325843a166e377317b39c7870da6280a3e4686",
-    "assets/js/dactylo_sync.js": "ce5f5d8cf9064c84d2135ef79cdde142fcbe0777f034e30050b9348d7c4d2418",
+    "assets/js/dactylo_sync.js": "9decc5b33255794d6f221672747d9f0da69aaeec73942595235d1a1dec3329fa",
     "assets/js/dico.js": "054f990a0ba95c0860aaffb5ad1414b1e60df55a733c7fcba240ed3cd9c7bea0",
     "assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js": "d1505263b4c1ce5a31ea75152a32587042fc26c9cd48cb234bba098b84898eaa",
     "assets/js/dist/brython@3.13.2/brython_min.js": "a003bd47c6dda2318d7578c4964d6e862cdaeb475dbb4ed8430c5861d712100a",
@@ -224,7 +224,7 @@
     "contact.html": "afcbfd4946911965c08909a01764f68a0010eca49d33c07841831224486e9825",
     "exam/index.html": "9627dffef1d29a57ad1004ccc8912c07b3dae4201ea7e420a04700e73fc8c313",
     "index.html": "9520865c60308ff99dca1d4ea898e8478b29d6f88381f04f05c2fcf55cc34e9d",
-    "labs/dactylo/index.html": "a2fd82445a721b7daca43e1551b3fdf9cd7d1bf30c7249d4715cf2ab824eef4b",
+    "labs/dactylo/index.html": "9a7c48ff5d2e4c5e4d0083a36ae581a5cfc3ceb9a99ad5fa6d8a8f18a086d976",
     "labs/fonctionnalites.html": "fc5525881d7b56fe475d939bf2db4efbf6e158f61aefbc8ca585987774fe8d3b",
     "labs/html/index.html": "0cac49a31a01517478a87fe909ff9caf2e43d027faaa1208ccddccd4cf02bf22",
     "labs/index.html": "e4a06fff886afb0aa6fe9c59ff066f43bb839040ec5490084b622fd62600ce2b",
@@ -249,5 +249,5 @@
     "tec_release.py": "d60a58bb413907033059321ac8cb442995284a4517496773d4ff8982935104b3"
   },
   "format": 1,
-  "version": "2026Q4.20"
+  "version": "2026Q4.21"
 }

@@ -293,7 +293,7 @@ class Handler(StaticHandler):
                 raw = filename.read_bytes().replace(b"TECw", b"TECd")
                 if path.endswith(".html") and self.host == "127.0.0.1":
                     restore = path in {"/index.html", "/labs/python/index.html"} and "ouvrir" in urlsplit(self.path).query.split("&")
-                    editor = path in {f"/labs/{lab}/index.html" for lab in ("html", "javascript", "markdown", "python", "sql")}
+                    editor = path in {f"/labs/{lab}/index.html" for lab in ("dactylo", "html", "javascript", "markdown", "python", "sql")}
                     raw = raw.replace(b"<head>", b"<head>" + self.runtime_scripts(restore, editor).encode(), 1)
                 self.send_response(200)
                 self.send_header("Content-Type", self.guess_type(str(filename)))
