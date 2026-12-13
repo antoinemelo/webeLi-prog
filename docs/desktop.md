@@ -29,6 +29,27 @@ Le choix de l’application par défaut se fait une fois par utilisateur.
 - **Windows** — Dans le dossier extrait, lancez `Associer-Python.cmd`. Sur un fichier `.py`, choisissez **Ouvrir avec → TECd → Toujours**.
 - **macOS** — Dans le Finder, sélectionnez un script puis **Lire les informations → Ouvrir avec → TECd → Tout modifier**.
 
+## Bibliothèques dans l’atelier Python
+
+L’atelier embarque Brython 3.15.1, tabulate 0.10.0 et more-itertools 10.5.0.
+Les scripts peuvent importer `tabulate` pour afficher un tableau de texte et
+`more_itertools` pour regrouper des éléments avec `chunked()`.
+
+Pour utiliser les mêmes données dans les deux ateliers, ouvrez le menu de la base
+dans l’atelier SQL et choisissez **Base partagée avec Python…**. Saisissez
+`clients.db`. Un nouveau nom copie les données SQL actuelles. Un nom existant
+rouvre la base partagée. Dans Python, `sqlite3.connect("clients.db")` ouvre
+cette base. Utilisez `execute()` avec des paramètres, `fetchone()` ou `fetchall()`
+pour lire les lignes, et `commit()` pour enregistrer les écritures. Les deux
+ateliers retrouvent les données validées à la prochaine requête. Une connexion
+à `:memory:` conserve ses données uniquement pendant son utilisation. Le ZIP du projet Python
+contient aussi les bases partagées utilisées par les scripts ouverts.
+
+L’atelier rend les figures des pages 66 à 68 du manuel dans la zone de résultat.
+Il prend en charge `matplotlib.lines.Line2D`, `gca().add_line()`, `figure()`,
+`plot()`, `bar()`, `xlim()`, `ylim()`, `title()`, `xlabel()`, `ylabel()` et `show()`.
+Cette sélection de fonctions utilise le moteur graphique local de TEC.
+
 ## Désinstaller
 
 Fermez TECd. Pour une copie portable, mettez le dossier extrait ou `TECd.app` à la corbeille. Si vous avez utilisé `Installer-TECd.sh` sur Debian, lancez **Desinstaller-TECd.sh** dans le dossier extrait et confirmez. Le menu contextuel **Applications → TECd → Désinstaller TECd** propose la même opération. Les travaux personnels et le compte Admin sont conservés. Les copies additionnelles téléchargées via Admin se trouvent dans `TEC-Versions` ou dans le dossier personnel des versions.

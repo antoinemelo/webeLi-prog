@@ -29,7 +29,12 @@ def build(output, preview):
         tec_release.verify_signature(raw, signature)
         info = tec_release.manifest(raw)
         if preview:
-            files = {name: (ROOT / name).read_bytes() for name in files}
+            # A preview must include new workshop resources and omit deleted ones.
+            paths = subprocess.check_output(
+                ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT
+            ).decode().split("\0")
+            files = {name: (ROOT / name).read_bytes() for name in paths
+                     if tec_release.managed(name) and (ROOT / name).is_file()}
             info.update(files={name: tec_release.sha(content) for name, content in files.items()}, preview=True)
             metadata = {"RELEASE.json": json.dumps(info).encode()}
         else:

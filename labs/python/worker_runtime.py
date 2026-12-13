@@ -69,6 +69,8 @@ def turtle_getattr(name):
 
 def run(code, files):
     # Each run gets fresh program globals, handles and Turtle references.
+    if "matplotlib.pyplot" in sys.modules:
+        sys.modules["matplotlib.pyplot"].figure()
     turtle_module = ModuleType("turtle")
     turtle_module.__getattr__ = turtle_getattr
     sys.modules["turtle"] = turtle_module

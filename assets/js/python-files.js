@@ -257,6 +257,10 @@
     try {
       const scripts = window.pythonScripts.snapshot();
       const data = [...files].map(([name, text]) => ({name, data: text}));
+      for (const name of window.pythonScripts.databaseFiles()) {
+        if (files.has(name)) throw new Error(message('pyDatabaseNameConflict') + ' ' + name);
+        data.push({name, data:WorkshopSQLite.decode(WorkshopSQLite.read(name).data)});
+      }
       await WorkshopProject.download({scripts, files: data, extension: 'py', filename: 'atelier-python.zip'});
     } catch (error) {
       await TecDialog.alert(error.message);

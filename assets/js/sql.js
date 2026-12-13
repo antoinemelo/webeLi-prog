@@ -392,7 +392,9 @@ function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
     });
 
     // ========================= Base SQLite: seed Th_Ex, import/export, exécution =========================
-    let SQL, db, observer, snapshotVersion, snapshotBytes;
+    const activeFileKey = 'tec.sqlite.sql-active';
+    let sharedName = null, sharedRevision = null;
+    let SQL, db, snapshots;
     let dbFileHandle=null; const dbBadge=document.getElementById('dbBadge'); const dbNameEl=document.getElementById('dbName');
     function setDBName(name){ if(name){ dbBadge.classList.remove('d-none'); dbNameEl.textContent=name; } else { dbBadge.classList.add('d-none'); dbNameEl.textContent='—'; } }
 
@@ -425,7 +427,13 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 
 	async function initDB(){
 	  SQL = await initSqlJs({ locateFile: file => `../../assets/js/dist/sql-js@1.13.0/${file}` });
-	  const saved = localStorage.getItem(LS_DB);
+	  const activeName = localStorage.getItem(activeFileKey);
+      const shared = activeName && WorkshopSQLite.read(activeName);
+      if (shared) {
+        replaceDatabase(WorkshopSQLite.decode(shared.data), activeName, null, shared);
+        return;
+      }
+      const saved = localStorage.getItem(LS_DB);
 	  if(saved){
 		db = new SQL.Database(b64ToU8(saved));
 		setDBName('Session (restaurée)');
@@ -438,28 +446,9 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 	  try{ db.run('PRAGMA foreign_keys = ON;'); }catch(_){}
 	}
 
-    // sql.js export() closes its connection. Snapshot committed data through a
-    // separate connection so open transactions, TEMP tables and PRAGMAs survive.
-    function mainFile(connection) {
-      return connection.exec('PRAGMA database_list')[0].values.find(row => row[1] === 'main')[2];
-    }
-
     function databaseSnapshot() {
-      if (!observer) {
-        observer = new SQL.Database();
-        observer.run('ATTACH DATABASE ? AS workshop', [mainFile(db)]);
-      }
-      const version = observer.exec('PRAGMA workshop.data_version')[0].values[0][0];
-      if (snapshotBytes && version === snapshotVersion) return snapshotBytes;
-      const copy = new SQL.Database();
-      try {
-        observer.run('VACUUM workshop INTO ?', [mainFile(copy)]);
-        snapshotBytes = copy.export();
-        snapshotVersion = version;
-        return snapshotBytes;
-      } finally {
-        copy.close();
-      }
+      snapshots ||= WorkshopSQLite.snapshots(SQL, db);
+      return snapshots.read();
     }
 
     let persistedBytes;
@@ -467,7 +456,8 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
       try {
         const bytes = databaseSnapshot();
         if (bytes !== persistedBytes) {
-          localStorage.setItem(LS_DB, u8ToB64(bytes));
+          if (sharedName) sharedRevision = WorkshopSQLite.save(sharedName, sharedRevision, WorkshopSQLite.encode(bytes));
+          else localStorage.setItem(LS_DB, u8ToB64(bytes));
           persistedBytes = bytes;
         }
       } catch (error) {
@@ -478,17 +468,58 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
       }
     }
 
-    function replaceDatabase(bytes, name, handle = null) {
+    function replaceDatabase(bytes, name, handle = null, shared = null) {
       const next = new SQL.Database(bytes);
       try { next.exec('PRAGMA schema_version;'); next.run('PRAGMA foreign_keys = ON;'); }
       catch (error) { next.close(); throw error; }
-      observer?.close();
-      observer = snapshotBytes = persistedBytes = null;
+      snapshots?.close();
+      snapshots = persistedBytes = null;
       db?.close();
       db = next;
       dbFileHandle = handle;
-      setDBName(name); persistDB();
+      sharedName = shared ? name : null;
+      sharedRevision = shared?.revision ?? null;
+      setDBName(name);
+      if (shared) {
+        localStorage.setItem(activeFileKey, name);
+        persistedBytes = databaseSnapshot();
+      } else {
+        localStorage.removeItem(activeFileKey);
+        persistDB();
+      }
       outEl.textContent = `Base importée : ${name}`;
+    }
+    document.getElementById('sharedDB').addEventListener('click', () => workshopDocuments.operation(async () => {
+      const names = WorkshopSQLite.names();
+      const label = workshopMessage('sqlSharedPrompt') + (names.length ? '\n' + names.join(', ') : '');
+      const input = await TecDialog.prompt(label, sharedName || 'clients.db');
+      if (!input?.trim()) return;
+      const name = input.trim();
+      await WorkshopSQLite.locked(name, () => {
+        let record = WorkshopSQLite.read(name);
+        if (!record) {
+          const data = WorkshopSQLite.encode(databaseSnapshot());
+          record = {data, revision:WorkshopSQLite.save(name, null, data)};
+        }
+        replaceDatabase(WorkshopSQLite.decode(record.data), name, null, record);
+      });
+    }));
+
+    function withCurrentDatabase(action) {
+      if (!sharedName) return action();
+      return WorkshopSQLite.locked(sharedName, () => {
+        const latest = WorkshopSQLite.read(sharedName);
+        if (latest.revision !== sharedRevision) {
+          // An open transaction must be explicitly discarded or exported by its owner.
+          try { db.run('BEGIN'); } catch {
+            outEl.textContent = workshopMessage('sqlSharedConflict');
+            return;
+          }
+          db.run('ROLLBACK');
+          replaceDatabase(WorkshopSQLite.decode(latest.data), sharedName, null, latest);
+        }
+        return action();
+      });
     }
     document.getElementById('importDB').addEventListener('click', event => {
       event.preventDefault();
@@ -508,6 +539,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 
     // Enregistrer .sqlite / Enregistrer sous...
     function defaultDBFilename(){
+      if (sharedName) return sharedName;
       const current = (dbFileHandle?.name || dbNameEl?.textContent || '').trim();
       if (/\.(sqlite|db)$/i.test(current)) return current;
       return `lab_sql_${sqlformatDateYYYYMMDD(new Date())}.sqlite`;
@@ -527,7 +559,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
       await writable.write(bin);
       await writable.close();
       dbFileHandle=handle;
-      setDBName(handle.name || defaultDBFilename());
+      setDBName(sharedName || handle.name || defaultDBFilename());
       outEl.innerHTML = `<div class="text-success">Base enregistrée : <strong>${escapeHtml(handle.name || defaultDBFilename())}</strong></div>`;
     }
 
@@ -589,7 +621,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 	}
 
     // Exécuter
-	document.getElementById('run').addEventListener('click', () => workshopDocuments.operation(() => {
+	document.getElementById('run').addEventListener('click', () => workshopDocuments.operation(() => withCurrentDatabase(() => {
 	  outEl.innerHTML = '';
 	  SQL_ERROR_LINE = null;
       window.TecEditor?.clear(codeEl);
@@ -646,7 +678,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 	  }catch(e){
 		outEl.innerHTML = `<div class="alert alert-danger">Échec d'exécution : ${escapeHtml(cleanSqlMessage(e.message || e))}</div>`;
       } finally { persistDB(); }
-    }));
+    })));
 
     // Resetting a script leaves the shared database intact. Database reset is explicit.
     document.getElementById('resetDB').addEventListener('click', () => workshopDocuments.operation(async () => {

@@ -14,10 +14,10 @@
 
   function loadTurtle() {
     if (!turtleReady) turtleReady = (async () => {
-      for (const file of ['brython_min.js', 'brython_stdlib.js']) {
+      for (const file of ['brython.js', 'brython_stdlib.js']) {
         await new Promise((resolve, reject) => {
           const script = document.createElement('script');
-          script.src = '../../assets/js/dist/brython@3.13.2/' + file;
+          script.src = '../../assets/js/dist/brython@3.15.1/' + file;
           script.onload = resolve;
           script.onerror = () => reject(new Error('Chargement de Turtle impossible.'));
           document.head.append(script);
@@ -108,6 +108,7 @@
     }
   });
   document.getElementById('clear').addEventListener('click',() => {
+    window.pythonPlots.clear();
     lastDiagnostic=null;
     TecEditor.clear(document.getElementById('code'));
   });
@@ -189,7 +190,7 @@
     if (engine) return engine;
     const shared = window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
       ? new SharedArrayBuffer(8 * 1024 * 1024 + 8) : null;
-    const worker = new Worker('worker.js?v=tec-python-diagnostics-3');
+    const worker = new Worker('worker.js?v=tec-python-315');
     const prepared = engine = {worker, shared, ready: false};
     function failed(text) {
       if (engine !== prepared) return;
@@ -213,7 +214,8 @@
       if (!current || current.engine !== prepared) return;
       if (data.type === 'diagnostic') {
         current.diagnostic = data;
-      } else if (data.type === 'output') append(data.text);
+      } else if (data.type === 'figure') window.pythonPlots.show(data.figure);
+      else if (data.type === 'output') append(data.text);
       else if (data.type === 'request') handleRequest(current, data);
       else if (data.type === 'done') {
         if (current.diagnostic) {
@@ -262,7 +264,17 @@
       let value;
       if (kind === 'file_read') value = window.pythonFiles.read(payload.name);
       else if (kind === 'file_write') window.pythonFiles.update(payload.name, payload.content);
-      else if (kind === 'input') {
+      else if (kind === 'sqlite_read') {
+        const record = WorkshopSQLite.read(payload.name);
+        if (record && !payload.revision) window.pythonScripts.usedDatabase(payload.name);
+        value = record && record.revision === payload.revision ? {unchanged:true} : record;
+      } else if (kind === 'sqlite_save') {
+        value = await WorkshopSQLite.locked(payload.name, () => {
+          if (active !== current) throw new Error(message('pyInterrupted'));
+          return WorkshopSQLite.save(payload.name, payload.revision, payload.data);
+        });
+        if (!payload.revision && active === current) window.pythonScripts.usedDatabase(payload.name);
+      } else if (kind === 'input') {
         current.input = new AbortController();
         value = await TecDialog.prompt(payload.message, '', current.input.signal);
         current.input = null;
@@ -283,6 +295,7 @@
     if (active || window.pythonScripts.busy()) return;
     output.textContent = '';
     lastDiagnostic = null;
+    window.pythonPlots.clear();
     window.highlight_error_line(0);
     window.TecEditor?.clear(document.getElementById('code'));
     window.pythonTurtleReset?.();

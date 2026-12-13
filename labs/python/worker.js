@@ -53,6 +53,7 @@ self.workshopRequest = (kind, json) => {
   // TextDecoder accepts ordinary buffers, not a view over shared memory.
   return decoder.decode(new Uint8Array(bytes.subarray(0, Atomics.load(control, 1))));
 };
+self.workshopFigure = json => self.postMessage({type:'figure', figure:JSON.parse(json)});
 self.workshopDiagnostic = (kind, detail, line, column, hint, suggestion, raw) => {
   self.postMessage({type:'diagnostic', kind, detail, line, column, hint, suggestion, raw});
 };
@@ -72,19 +73,30 @@ async function initialize(shared) {
     bytes = new Uint8Array(shared, 8);
   }
   try {
-    const runtime = new URL('../../assets/js/dist/brython@3.13.2/', self.location.href);
+    const runtime = new URL('../../assets/js/dist/brython@3.15.1/', self.location.href);
     self.__BRYTHON__ = {brython_path: runtime.href};
-    importScripts(new URL('brython_min.js', runtime).href, new URL('brython_stdlib.js', runtime).href);
+    importScripts(new URL('brython.js', runtime).href, new URL('brython_stdlib.js', runtime).href);
     __BRYTHON__.handle_error = error => {
       flushOutput(true);
       self.postMessage({type: 'error', text: String(error.message || error)});
     };
-    const modules = ['virtual_files', 'execution', 'worker_runtime'];
+    const sqlitePath = new URL('../../assets/js/dist/sql-js@1.13.0/', self.location.href);
+    importScripts('../../assets/js/workshop-sqlite.js', 'sqlite-worker.js', new URL('sql-wasm.js', sqlitePath).href);
+    const sqliteReady = initSqlJs({locateFile: file => new URL(file, sqlitePath).href});
+    const modules = ['sqlite3', 'virtual_files', 'execution', 'worker_runtime',
+      'matplotlib/__init__', 'matplotlib/lines', 'matplotlib/pyplot',
+      'dist/tabulate@0.10.0/tabulate/__init__',
+      ...['__init__', 'more', 'recipes'].map(file => 'dist/more-itertools@10.5.0/more_itertools/' + file)];
     const sources = await Promise.all(modules.map(async name => {
       const response = await fetch(`${name}.py${self.location.search}`);
       if (!response.ok) throw new Error(`Chargement impossible : ${name}.py`);
-      return [name, ['.py', await response.text(), []]];
+      const isPackage = name.endsWith('/__init__');
+      const module = name.replace(/^dist\/[^/]+\//, '').replace(/\/__init__$/, '').replaceAll('/', '.');
+      const entry = ['.py', await response.text(), []];
+      if (isPackage) entry.push(1);
+      return [module, entry];
     }));
+    sqliteEngine = await sqliteReady;
     __BRYTHON__.update_VFS(Object.fromEntries(sources));
     brython({debug: 1, indexedDB: false});
     __BRYTHON__.runPythonSource('import worker_runtime', {id: 'workshop_worker'});
@@ -110,6 +122,6 @@ self.onmessage = event => {
     } catch (error) {
       flushOutput(true);
       self.postMessage({type: 'error', text: String(error.message || error)});
-    }
+    } finally { closeSQLiteConnections(); }
   }
 };

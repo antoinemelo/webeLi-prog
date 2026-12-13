@@ -29,7 +29,7 @@
   }
 
   function create(code = template) {
-    return {id: nextId++, name: null, handle: null, code, savedCode: code,
+    return {id: nextId++, databases:[], name: null, handle: null, code, savedCode: code,
       start: code.length, end: code.length, scrollTop: 0, scrollLeft: 0, history: null};
   }
 
@@ -179,6 +179,7 @@
           if (!state || typeof state.code !== 'string' || !Number.isSafeInteger(state.id) || state.id < 1
               || scripts.some(script => script.id === state.id)) continue;
           scripts.push({id: state.id, code: state.code,
+            databases: Array.isArray(state.databases) ? state.databases.filter(name => typeof name === 'string') : [],
             name: typeof state.name === 'string' ? state.name : null,
             savedCode: typeof state.savedCode === 'string' ? state.savedCode : state.code,
             start: Number.isInteger(state.start) ? state.start : state.code.length,
@@ -207,11 +208,11 @@
       const existing = scripts.find(script => script.code === linked);
       if (existing) active = existing;
       else if (scripts.length === 1 && !active.name && active.code === template) {
-        Object.assign(active, {code: linked, savedCode: linked, start: linked.length, end: linked.length});
+        Object.assign(active, {code: linked, savedCode: linked, databases:[], start: linked.length, end: linked.length});
       }
       else if (scripts.length < 3) { active = create(linked); scripts.push(active); }
       else if (await TecDialog.confirm(message('pyReplaceSharedScript'))) {
-        Object.assign(active, {code: linked, savedCode: linked, name: null, handle: null, source:null, editedAt:null,
+        Object.assign(active, {code: linked, savedCode: linked, databases:[], name: null, handle: null, source:null, editedAt:null,
           start: linked.length, end: linked.length, scrollTop: 0, scrollLeft: 0, history: null});
       }
     }
@@ -219,7 +220,7 @@
   }
 
   function loaded(text, name = null, handle = null, source = null) {
-    Object.assign(active, {code: text, savedCode: text, name, handle, source, editedAt:null,
+    Object.assign(active, {code: text, savedCode: text, databases:[], name, handle, source, editedAt:null,
       start: text.length, end: text.length, scrollTop: 0, scrollLeft: 0, history: null});
     show();
   }
@@ -289,6 +290,10 @@
   window.pythonScripts = {
     restore, save, loaded, openFile,
     snapshot: () => { capture(); return scripts.map(({id, name, code}) => ({id, name, code})); },
+    databaseFiles: () => [...new Set(scripts.flatMap(script => script.databases))],
+    usedDatabase(name) {
+      if (!active.databases.includes(name)) { active.databases.push(name); save(); }
+    },
     current: () => { capture(); return active; },
     busy: busyNow,
     setExecuting(value) { executing = value; render(); },

@@ -134,6 +134,7 @@
             <i class="bi bi-hdd-stack me-1"></i><span class="d-none d-sm-inline">SQLite</span>
           </button>
           <ul class="dropdown-menu dropdown-menu-dark">
+            <li><button id="sharedDB" class="dropdown-item" data-i18n="sqlSharedDB"></button></li>
             <li><a id="openDB" class="dropdown-item" href="#"><i class="bi bi-database-fill-gear me-2"></i><span data-i18n="openDb"></span></a></li>
             <li><a id="importDB" class="dropdown-item" href="#"><i class="bi bi-file-earmark-arrow-up me-2"></i><span data-i18n="importDb"></span></a></li>
             <li><a id="saveDB" class="dropdown-item" href="#"><i class="bi bi-save me-2"></i><span data-i18n="saveDb"></span></a></li>
@@ -280,14 +281,15 @@
 	<script src="../../assets/js/dist/jszip@3.10.1/jszip_min.js"></script>
 	<script src="../../assets/js/workshop-project.js?v=20261111-projects"></script>
 	<script src="../../assets/js/workshop-documents.js?v=tec-dialog-1"></script>
-	<script src="../../assets/js/sql.js?v=tec-dialog-1"></script>
+	<script src="../../assets/js/workshop-sqlite.js"></script>
+	<script src="../../assets/js/sql.js?v=tec-python-315"></script>
 	
 	<!-- sql.js (SQLite en WebAssembly) -->
 	<script src="../../assets/js/dist/sql-js@1.13.0/sql-wasm.js"></script>
 	<!-- Bootstrap JS -->
 	<script src="../../assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js" defer></script>
 
-	<script src="../../assets/js/dico.js?v=tec-guides-2"></script>
+	<script src="../../assets/js/dico.js?v=tec-python-315"></script>
 	<script src="../../assets/js/theme.js"></script>
 	<script>
 		Theme.init({ canWrite:false });  // applique + suit, sans changer localStorage

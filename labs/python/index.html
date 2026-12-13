@@ -256,6 +256,7 @@
         </div>
         <div id="turtlediv"></div>
       </section>
+      <div id="pythonPlots"></div>
       <pre id="output"></pre>
 		<div class="hint">
 		  <span id="cursorPos"></span> <span data-i18n="hintPy"></span>
@@ -345,7 +346,12 @@ with open("fichier.txt") as f:
 					<li>Les modifications faites par le code Python et celles faites à la main restent synchronisées</li>
 				</ul>
 			</li>
-			<li><strong>Turtle</strong>
+			<li><strong>Bibliothèques du cours</strong>
+              <ul><li><code>tabulate</code> affiche des tableaux et <code>more_itertools</code> regroupe des éléments.</li>
+                <li><code>sqlite3.connect("clients.db")</code> ouvre la base du même nom dans le menu <em>Base partagée avec Python</em> de l’atelier SQL. Utilisez <code>commit()</code> pour enregistrer les modifications.</li>
+                <li><code>matplotlib.pyplot</code> et <code>matplotlib.lines.Line2D</code> prennent en charge les graphiques des pages 66–68. Appelez <code>plt.show()</code> pour afficher la figure.</li></ul>
+            </li>
+            <li><strong>Turtle</strong>
 			  <ul>
 				<li><code>import turtle</code> ouvre automatiquement un canevas dans la zone <em>Résultat</em>; expl. avec
 				<pre class="small"><code>import turtle
@@ -386,11 +392,14 @@ turtle.done()</code></pre>
 
 	<!-- Bootstrap JS (modal) -->
 	<script src="../../assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js" defer></script>
-	<script src="../../assets/js/dico.js?v=tec-guides-2"></script>
-	<script src="../../assets/js/python-scripts.js?v=tec-dialog-1"></script>
-	<script src="../../assets/js/python-files.js?v=tec-dialog-1"></script>
+	<script src="../../assets/js/dico.js?v=tec-python-315"></script>
+	<script src="../../assets/js/python-scripts.js?v=tec-python-315"></script>
+	<script src="../../assets/js/python-files.js?v=tec-python-315"></script>
+	<script src="../../assets/js/dist/chart@4.5.0/chart-umd_min.js"></script>
+	<script src="../../assets/js/workshop-sqlite.js"></script>
+	<script src="../../assets/js/python-plots.js"></script>
 	<script src="../../assets/js/python-turtle.js"></script>
-	<script src="../../assets/js/python-execution.js?v=tec-dialog-1"></script>
+	<script src="../../assets/js/python-execution.js?v=tec-python-315"></script>
 	<script src="../../assets/js/theme.js"></script>
 	<script>
 		Theme.init({ canWrite:false });  // applique + suit, sans changer localStorage
