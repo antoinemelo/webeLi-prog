@@ -4,6 +4,10 @@ Six ateliers accessibles depuis l’accueil pour travailler dans le navigateur a
 HTML/CSS, JavaScript, Markdown, Python, SQL et Dactylo. Le guide propose un
 premier exercice pour chacun et regroupe les ressources pour la classe.
 
+## TECw et TECd
+
+**TECw** est la version web. **TECd** ouvre les mêmes six ateliers hors ligne dans une fenêtre dédiée. Sur TECw, **Télécharger TECd** se trouve à gauche du pied de page. Les distributions pour Windows, Mac et Debian incluent Python et le moteur d’affichage. [Installation, portabilité des travaux et administration de TECd](docs/desktop.md)
+
 ## Demarrage rapide
 
 Prérequis : Python 3.11 ou plus récent. Le site principal n'a pas besoin de

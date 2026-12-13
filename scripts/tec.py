@@ -85,7 +85,8 @@ def publish(remote, additions):
         path = Path(name)
         if path.is_absolute() or ".." in path.parts or not path.is_file() or path.is_symlink():
             raise ValueError(f"Nouveau fichier invalide : {name}")
-        if not release.managed(path.as_posix()) and path.parts[0] not in {"scripts", "tools", "tests", "docs"}:
+        if (not release.managed(path.as_posix()) and path.parts[0] not in {"scripts", "tools", "tests", "docs", "desktop"}
+                and path.as_posix() != ".github/workflows/desktop.yml"):
             raise ValueError(f"Fichier hors du projet de diffusion : {name}")
     key = publisher_key()
     if additions:
@@ -99,9 +100,11 @@ def publish(remote, additions):
     with ZipFile(io.BytesIO(git("archive", "--format=zip", tree, binary=True))) as z:
         hashes = {n: release.sha(z.read(n)) for n in z.namelist() if release.managed(n)}
         old = release.manifest(z.read(release.MANIFEST)) if release.MANIFEST in z.namelist() else None
-    if old is None or old["files"] != hashes:
+    desktop_files = git("ls-tree", "-r", "-z", tree, "--", "desktop", ".github/workflows/desktop.yml", binary=True)
+    desktop_sources = release.sha(desktop_files)
+    if old is None or old["files"] != hashes or old.get("desktop_sources") != desktop_sources:
         version = next_version(old["version"] if old else None)
-        raw = (json.dumps(dict(format=1, application="webeLi-tec", version=version, files=hashes),
+        raw = (json.dumps(dict(format=1, application="webeLi-tec", version=version, files=hashes, desktop_sources=desktop_sources),
                           ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
         release.manifest(raw)
         release.write(ROOT / release.MANIFEST, raw)
