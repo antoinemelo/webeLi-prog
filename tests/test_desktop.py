@@ -37,6 +37,55 @@ class BuildTests(unittest.TestCase):
                     self.assertEqual(archive.read("atelier.py"), source)
 
 
+@unittest.skipUnless(updates.sys.platform.startswith("linux"), "Menu Debian")
+class DesktopMenuTests(unittest.TestCase):
+    def test_desktop_browser_wins_over_http_handler(self):
+        from desktop import system_browser
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"XDG_DATA_HOME": tmp, "XDG_DATA_DIRS": tmp}
+            with patch.object(subprocess, "check_output", return_value="chromium.desktop") as settings, \
+                 patch.object(shutil, "which", side_effect=lambda name: "/usr/bin/" + name), \
+                 patch.object(subprocess, "Popen") as start, patch.object(system_browser, "system_environment", return_value=env):
+                system_browser.open_linux("http://127.0.0.1:5010/", Path(tmp))
+            settings.assert_called_once()
+            self.assertEqual(settings.call_args.args[0], ["xdg-settings", "get", "default-web-browser"])
+            command = start.call_args.args[0]
+            self.assertEqual(command[0], "/usr/bin/chromium")
+            self.assertIn("--app=http://127.0.0.1:5010/", command)
+
+    def test_personal_uninstall_keeps_work_accounts_and_unrelated_files(self):
+        from desktop import linux_menu
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            program = base / "source/TECd"
+            site = program.parent / "_internal/site"
+            (site / "assets/images").mkdir(parents=True)
+            shutil.copyfile(ROOT / "RELEASE.json", site / "RELEASE.json")
+            (site / "assets/images/tec-192.png").write_bytes(b"icon")
+            program.write_bytes(b"program")
+            program.chmod(0o755)
+            version = release.installed(ROOT)["version"]
+            home = base / "data"
+            entry = linux_menu.install(program, version, home)
+            installed = home / "tecd-programmes" / version
+            keep = [installed / "TEC-Données/travaux.tec.json", installed / "TECd/mon-script.py",
+                    home / "TEC/TEC/comptes/poste.json"]
+            for path in keep:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("à garder")
+            trash = base / "trash"
+            trash.mkdir()
+            def move(cmd, **kwargs):
+                self.assertEqual(cmd[:3], ["gio", "trash", "--"])
+                for item in cmd[3:]:
+                    shutil.move(item, trash / Path(item).name)
+            with patch.object(subprocess, "run", side_effect=move):
+                linux_menu.uninstall(home)
+            self.assertFalse(entry.exists())
+            self.assertFalse((installed / "TECd/TECd").exists())
+            self.assertTrue(all(p.read_text() == "à garder" for p in keep))
+
+
 @unittest.skipUnless(importlib.util.find_spec("cryptography") and importlib.util.find_spec("websockets"), "Dépendances du paquet TECd")
 class DesktopStartTests(unittest.TestCase):
     def setUp(self):

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
 import threading
 from tkinter import TclError, Menu, StringVar, filedialog, messagebox, simpledialog, ttk
 
@@ -123,7 +124,13 @@ class SettingsWindow:
             return
         def launch():
             try:
-                system_browser.open_url(url)
+                if sys.platform.startswith("linux"):
+                    system_browser.open_url(url, self.runtime.local)
+                else:
+                    command = [sys.executable]
+                    if not getattr(sys, "frozen", False):
+                        command.extend(["-m", "desktop.app"])
+                    subprocess.Popen([*command, "--fenetre", url])
             except (OSError, subprocess.SubprocessError) as exc:
                 self.launch_error = str(exc)
         self.launch_error = ""

@@ -58,11 +58,11 @@ def existing_session(marker):
         pass
 
 
-def launch(url, receipt):
+def launch(url, receipt, local, result=None):
     if receipt:
         tec_release.write(receipt, url.encode(), 0o600)
     else:
-        system_browser.open_url(url)
+        system_browser.open_url(url, local, result)
 
 
 def main():
@@ -70,16 +70,28 @@ def main():
     parser.add_argument("--donnees", type=Path)
     parser.add_argument("--postes", type=Path)
     parser.add_argument("--installer-menu", action="store_true", help="Installer TECd pour l’utilisateur Debian")
+    parser.add_argument("--desinstaller-menu", action="store_true", help="Retirer la copie installée dans le menu Debian")
     parser.add_argument("--session-file", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--installation-origine", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--reglages", action="store_true", help="Ouvrir les réglages avancés du poste")
+    parser.add_argument("--verifier-fenetre", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--fenetre", help=argparse.SUPPRESS)
     args = parser.parse_args()
     frozen = getattr(sys, "frozen", False)
     bundle = Path(sys._MEIPASS) / "site" if frozen else ROOT
-    if args.installer_menu:
+    if args.installer_menu or args.desinstaller_menu:
         if not sys.platform.startswith("linux") or not frozen:
             parser.error("Cette option s’utilise depuis la distribution Debian.")
         home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+        if args.desinstaller_menu:
+            from tkinter import messagebox
+            if messagebox.askyesno("Désinstaller TECd", "Mettre la copie installée et son raccourci à la corbeille ? Vos travaux et votre compte Admin sont conservés."):
+                try:
+                    linux_menu.uninstall(home)
+                except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                    messagebox.showerror("Désinstaller TECd", str(exc))
+                    return 1
+            return 0
         print(linux_menu.install(Path(sys.executable).resolve(), tec_release.installed(bundle)["version"], home))
         return 0
     if frozen and not ssl.get_default_verify_paths().cafile:
@@ -87,6 +99,13 @@ def main():
         os.environ.setdefault("SSL_CERT_FILE", certifi.where())
     local = local_data()
     local.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if args.fenetre:
+        from urllib.parse import urlsplit
+        parsed = urlsplit(args.fenetre)
+        if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost"} or not parsed.path.startswith("/_tecd/open/"):
+            parser.error("Adresse de fenêtre TECd invalide.")
+        system_browser.open_url(args.fenetre, local)
+        return 0
     origin = args.installation_origine or distribution_folder()
     root = None
     try:
@@ -117,7 +136,7 @@ def main():
             for _ in range(30):
                 url = existing_session(marker)
                 if url:
-                    launch(url, args.session_file)
+                    launch(url, args.session_file, local)
                     return 0
                 time.sleep(.1)
             raise ValueError("La session TECd est en cours de fermeture. Rouvrez l’application.")
@@ -126,6 +145,7 @@ def main():
                         (shared if shared.is_dir() else local / "comptes"))
         runtime = Runtime(local, bundle, workspace, policies, updates)
         try:
+            runtime.window_check = args.verifier_fenetre
             tec_release.write(marker, json.dumps([runtime.port, runtime.reopen_key]).encode(), 0o600)
             if args.reglages:
                 runtime.set_policy_folder(policies)
@@ -135,14 +155,14 @@ def main():
                 SettingsWindow(root, runtime, origin, settings, args.session_file)
                 root.mainloop()
             else:
-                launch(runtime.invitation(), args.session_file)
+                launch(runtime.invitation(), args.session_file, local, args.verifier_fenetre)
                 while not runtime.finished():
                     time.sleep(1)
         finally:
             marker.unlink(missing_ok=True)
             runtime.close()
     except (OSError, ValueError, KeyError, subprocess.SubprocessError, tec_release.ReleaseError) as exc:
-        if args.session_file:
+        if args.session_file or args.verifier_fenetre:
             raise
         from tkinter import messagebox
         messagebox.showerror("TECd", str(exc), parent=root)

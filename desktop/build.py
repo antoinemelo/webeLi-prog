@@ -49,6 +49,13 @@ def build(output, preview):
             "--paths", str(ROOT), "--add-data", f"{site}:site", "--osx-bundle-identifier", "li.webe.tec",
             "--icon", str(site / "assets/images" / ("tec-favicon.ico" if sys.platform == "win32" else "tec-512.png")),
         ]
+        for module in ("PyQt5", "PyQt6", "PySide2", "PySide6", "qtpy", "cefpython3",
+                       "webview.platforms.qt", "webview.platforms.cef"):
+            options.extend(["--exclude-module", module])
+        if sys.platform == "win32":
+            options.extend(["--hidden-import", "webview.platforms.winforms", "--hidden-import", "webview.platforms.edgechromium"])
+        elif sys.platform == "darwin":
+            options.extend(["--hidden-import", "webview.platforms.cocoa"])
         licenses = work / "Licences"
         licenses.mkdir()
         python_license = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
@@ -60,7 +67,15 @@ def build(output, preview):
             if notice.is_file():
                 shutil.copyfile(notice, licenses / (component + ".txt"))
         import importlib.metadata
-        for package in ("cryptography", "cffi", "certifi", "websockets", "PyInstaller"):
+        packages = ["cryptography", "cffi", "certifi", "websockets", "PyInstaller"]
+        if sys.platform in {"win32", "darwin"}:
+            packages.extend(["pywebview", "bottle", "proxy_tools", "typing_extensions"])
+            if sys.platform == "win32":
+                packages.extend(["pythonnet", "clr-loader"])
+            else:
+                packages.extend(d.metadata["Name"] for d in importlib.metadata.distributions()
+                                if d.metadata["Name"].lower().startswith("pyobjc"))
+        for package in packages:
             dist = importlib.metadata.distribution(package)
             for path in dist.files or []:
                 if not any(word in path.name.lower() for word in ("license", "copying", "notice", "credits", "attribution")):
@@ -69,7 +84,10 @@ def build(output, preview):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(dist.locate_file(path), dest)
         shutil.copyfile(ROOT / "desktop/NOTICE.md", licenses / "TEC.md")
-        options.extend(["--add-data", f"{licenses}:Licences", "--add-data", f"{ROOT / 'desktop/browser.js'}:desktop", "--add-data", f"{ROOT / 'desktop/worker.js'}:desktop", str(ROOT / "desktop/app.py")])
+        options.extend(["--add-data", f"{licenses}:Licences"])
+        for script in ("browser.js", "worker.js", "window-check.js", "gtk-window.js"):
+            options.extend(["--add-data", f"{ROOT / 'desktop' / script}:desktop"])
+        options.append(str(ROOT / "desktop/app.py"))
         subprocess.run(options, cwd=ROOT, check=True)
         if sys.platform.startswith("linux"):
             shutil.copy2(ROOT / "desktop/Installer-TECd.sh", output / "TECd/Installer-TECd.sh")

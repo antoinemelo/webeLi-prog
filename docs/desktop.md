@@ -1,6 +1,6 @@
 # TECd en classe
 
-Double-cliquez sur TECd. Les six tuiles s’ouvrent dans le navigateur par défaut du poste, même hors ligne. Cliquez sur un atelier pour commencer. Le cadenas sert à administrer la copie.
+Double-cliquez sur TECd. Les six tuiles s’ouvrent dans la fenêtre de l’application, même hors ligne. Cliquez sur un atelier pour commencer. Le cadenas ouvre l’administration dans cette même fenêtre. Sous Debian, TECd utilise le navigateur défini dans les préférences du bureau. Chromium ouvre une fenêtre dédiée et Firefox utilise son mode kiosque (fermeture avec Alt+F4). Windows utilise WebView2 et macOS utilise WebKit.
 
 ## Télécharger et ouvrir
 
@@ -14,6 +14,10 @@ Sur l’accueil ou le guide de TECw, sélectionner l’icône de téléchargemen
 | Debian 12 ou 13 avec bureau, amd64 | `TECd-Debian-amd64.tar.gz` | `TECd/TECd` |
 
 Décompresser l’archive entière. Sous Debian, le fichier à double-cliquer est **TECd** dans le dossier extrait. Pour une entrée permanente au menu Applications, le script facultatif `Installer-TECd.sh` installe un raccourci dans le compte utilisateur. Sous Windows, conserver le dossier `_internal` à côté de l’exécutable. Sur Mac et Debian, décompresser sur un volume prenant en charge les liens symboliques et les permissions d’exécution. Une clé exFAT peut transporter l’archive et les travaux. Si le poste interdit l’exécution depuis la clé ou le partage, utiliser le dossier d’applications utilisateur autorisé par l’établissement. Les paquets Windows et Mac sont distribués sans certificat commercial ni notarisation Apple. Tester l’ouverture avec une session élève avant la première évaluation. [Compatibilité macOS 27](https://support.apple.com/en-us/127255)
+
+## Désinstaller
+
+Fermez TECd. Pour une copie portable, mettez le dossier extrait ou `TECd.app` à la corbeille. Si vous avez utilisé `Installer-TECd.sh` sur Debian, ouvrez le menu contextuel de TECd dans Applications et choisissez **Désinstaller TECd**. Sur un bureau qui ne propose pas les actions de raccourci, lancez `./TECd --desinstaller-menu` depuis le dossier extrait. Les travaux personnels et le compte Admin sont conservés. Les copies additionnelles téléchargées via Admin se trouvent dans `TEC-Versions` ou dans le dossier personnel des versions.
 
 ## Emporter ses travaux
 
