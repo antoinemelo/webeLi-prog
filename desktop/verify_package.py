@@ -14,6 +14,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from desktop.accounts import account_path, create_account
 
 
+def diagnose_mac(proc, base):
+    print(f"Processus TECd {proc.pid}, statut {proc.poll()}", flush=True)
+    if proc.poll() is None:
+        report = base / "sample.txt"
+        subprocess.run(["/usr/bin/sample", str(proc.pid), "1", "-file", str(report)], check=False, timeout=20)
+        if report.is_file():
+            lines = report.read_text(errors="replace").splitlines()
+            first = next((n for n, line in enumerate(lines) if "Call graph:" in line), 0)
+            print("\n".join(lines[first:first + 90]), flush=True)
+    reports = Path.home() / "Library/Logs/DiagnosticReports"
+    for pattern in ("TECd*.ips", "QtWebEngineProcess*.ips"):
+        paths = sorted(reports.glob(pattern), key=lambda p: p.stat().st_mtime)
+        if paths:
+            with paths[-1].open(errors="replace") as stream:
+                stream.readline()
+                record = json.load(stream)
+            print(paths[-1].name, record.get("exception"), record.get("termination"), flush=True)
+
+
 def verify(program):
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
@@ -39,6 +58,13 @@ def verify(program):
                 record = json.loads((data / "travaux.tec.json").read_bytes())
                 if record["storage"].get("tec-smoke") != "travail local de l’élève":
                     raise RuntimeError("Travaux absents du dossier personnel")
+            except (subprocess.SubprocessError, RuntimeError):
+                if sys.platform == "darwin":
+                    try:
+                        diagnose_mac(proc, base)
+                    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                        print(f"Diagnostic macOS indisponible : {exc}", flush=True)
+                raise
             finally:
                 if proc.poll() is None:
                     proc.terminate()

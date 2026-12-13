@@ -7,16 +7,20 @@ const address = process.env.TEC_TEST_CDP;
 async function findPage(matches) {
   const deadline = Date.now() + 100_000;
   let urls = [];
+  let failure = '';
   while (Date.now() < deadline) {
     try {
       const pages = await (await fetch(address + '/json/list', {signal:AbortSignal.timeout(3000)})).json();
       urls = pages.map(p => p.url);
       const page = pages.find(matches);
       if (page) return page;
-    } catch { /* The native application is still starting. */ }
+      failure = '';
+    } catch (error) {
+      failure = error.cause?.code || error.message;
+    }
     await sleep(200);
   }
-  throw Error('Onglet TECd introuvable. Pages ouvertes : ' + urls.join(', '));
+  throw Error('Onglet TECd introuvable sur ' + address + '. Pages : ' + JSON.stringify(urls) + '. ' + failure);
 }
 
 async function connect(page) {

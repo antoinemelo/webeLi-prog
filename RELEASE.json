@@ -1,6 +1,6 @@
 {
   "application": "webeLi-tec",
-  "desktop_sources": "0d55408e259ecfdc1a378cd12f9863b203c37948a99dd0479eea9da27577c57b",
+  "desktop_sources": "0b5b0c7435eef90a73dd6aa9aaf277aada531362254c70c2cf389ddd91de8213",
   "files": {
     "ServeurFTP_Fichiers.py": "14a8355b8658c69bae24aa2ea551f4c9bc9dd9a715efc9101e7084ce2265215c",
     "ServeurHTTP_Complet.py": "5085f2b37fdc9a5afeef82a173555fbe6060aebf39fed5a45ebd2cb0072fdd93",
@@ -249,5 +249,5 @@
     "tec_release.py": "d60a58bb413907033059321ac8cb442995284a4517496773d4ff8982935104b3"
   },
   "format": 1,
-  "version": "2026Q4.9"
+  "version": "2026Q4.10"
 }
