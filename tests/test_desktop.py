@@ -37,7 +37,7 @@ class BuildTests(unittest.TestCase):
                     self.assertEqual(archive.read("atelier.py"), source)
 
 
-@unittest.skipUnless(importlib.util.find_spec("cryptography"), "Dépendance du paquet TECd")
+@unittest.skipUnless(importlib.util.find_spec("cryptography") and importlib.util.find_spec("websockets"), "Dépendances du paquet TECd")
 class DesktopStartTests(unittest.TestCase):
     def setUp(self):
         from desktop.host import Runtime
@@ -61,6 +61,29 @@ class DesktopStartTests(unittest.TestCase):
         marker.write_text(json.dumps([self.runtime.port, "invalid"]))
         self.assertIsNone(existing_session(marker))
         self.assertFalse((self.base / "comptes").exists())
+
+    def test_saved_edits_channel_requires_the_workshop_session(self):
+        from websockets.exceptions import InvalidStatus
+        from websockets.sync.client import connect
+
+        url = f"ws://127.0.0.1:{self.runtime.writer_port}/travaux"
+        origin = f"http://127.0.0.1:{self.runtime.port}"
+        with self.assertRaises(InvalidStatus):
+            with connect(url, origin=origin, proxy=None):
+                pass
+        cookie = {"Cookie": f"{self.runtime.cookie}={self.runtime.tokens['127.0.0.1']}"}
+        with self.assertRaises(InvalidStatus):
+            with connect(url, origin="http://localhost", additional_headers=cookie, proxy=None):
+                pass
+        with connect(url, origin=origin, additional_headers=cookie, proxy=None) as writer:
+            writer.send(json.dumps({"script": [1, "bonjour"]}))
+        # The server may still be finishing its last disk write when close returns.
+        import time
+        for _ in range(100):
+            if self.runtime.workspace.path.exists():
+                break
+            time.sleep(.02)
+        self.assertEqual(unpack(self.runtime.workspace.path.read_bytes())[0]["script"], "bonjour")
 
     def test_admin_activation_requires_admin_origin_and_form_token(self):
         from urllib.parse import urlencode

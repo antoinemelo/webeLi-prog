@@ -27,6 +27,17 @@
     }).catch(error => { document.body.textContent = error.message; });
     return;
   }
+  // A connection opened while editing drains queued frames on normal tab closure.
+  // This also handles scripts and databases larger than the browser's beacon quota.
+  let writer;
+  function connectWriter() {
+    if (writer && writer.readyState < WebSocket.CLOSING) return;
+    writer = new WebSocket('ws://127.0.0.1:__WRITER_PORT__/travaux');
+    writer.onopen = () => { document.documentElement.dataset.tecWriter = 'ready'; };
+    writer.onclose = () => { delete document.documentElement.dataset.tecWriter; };
+  }
+  connectWriter();
+  window.addEventListener('pageshow', connectWriter);
   const changed = new Map();
   let stamp = 0, timer, busy = false, closing = false;
   window.addEventListener('pagehide', () => { closing = true; }, true);
@@ -72,9 +83,14 @@
     }
   }
   function sendFinal(body) {
+    if (writer?.readyState === WebSocket.OPEN) {
+      writer.send(body);
+      return;
+    }
+    if (navigator.sendBeacon('/_tecd/sync', body)) return;
     const worker = navigator.serviceWorker?.controller;
     if (worker) worker.postMessage(body);
-    else if (!navigator.sendBeacon('/_tecd/sync', body)) flush();
+    else flush();
   }
   function leaving() {
     window.TecEditor?.flush();
