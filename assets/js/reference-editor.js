@@ -7,7 +7,7 @@
   const $=id=>document.getElementById('ref-'+id);
   const icons={language:'translate',theme:'folder2',chapter:'journal',sub:'collection',term:'type',group:'folder2',error:'exclamation-circle'};
   const open=new Set();
-  let model, tree, selected, base, installedVersion, draft, dirty=false, editingLang='fr', dragging;
+  let model, tree, selected, base, installedVersion, dirty=false, editingLang='fr', dragging;
   function element(tag,text,cls){
     const node=document.createElement(tag);
     if(text!=null)node.textContent=text;
@@ -37,10 +37,15 @@
       try{await fn();}catch(e){status(e.message);}finally{root.inert=false;}
     };
   }
+  function setDirty(value){
+    dirty=value;
+    $('preview').disabled=!value;
+    $('publish').disabled=!value;
+    $('summary').hidden=true;
+  }
   function mark(){
-    dirty=true;draft=null;$('preview').disabled=false;
-    $('preview').hidden=false;$('publish').hidden=true;$('summary').hidden=true;
-    status('Modifications à publier');
+    setDirty(true);
+    status('Modifications non enregistrées');
   }
   function path(n){const names=[];for(;n;n=n.parent)names.unshift(n.title||labels[n.kind]);return names.join(' › ');}
   function reveal(n){for(let p=n?.parent;p;p=p.parent)open.add(p.key);}
@@ -63,10 +68,9 @@
   }
   async function current(){
     const data=await request('./?'+kind+'=data');
-    load(data,tree?.nodes.get(selected));base=data.base;installedVersion=data.version;dirty=false;draft=null;
+    load(data,tree?.nodes.get(selected));base=data.base;installedVersion=data.version;setDirty(false);
     $('version').textContent='Version installée '+data.version;
-    $('publish').hidden=true;$('preview').hidden=false;$('preview').disabled=true;
-    $('summary').hidden=true;$('download').hidden=true;
+    $('download').hidden=true;
     const count=lex?data.tables.TERMES.length:Object.keys(data.entries).length;
     status(count+(lex?' termes':' explications')+' dans la base installée');
   }
@@ -220,20 +224,33 @@
   const preview=data=>lex?post('lex_preview',{tables:JSON.stringify(data.tables),version:data.version,base})
     :post('diagnostics_preview',{contents:JSON.stringify(data),base});
   async function stage(data,source){
-    await preview(data); // Validate imports before replacing the in-memory working copy.
-    load(data);mark();status(source+' · vérifiez la structure avant publication.');
+    const result=await preview(data); // Validate before replacing the current draft.
+    load(data);
+    setDirty(Boolean(result.draft));
+    $('summary').textContent=result.summary.join('\n');$('summary').hidden=false;
+    status(source+(result.draft?' · modifications à enregistrer.':' · base active identique.'));
   }
   const replaceDraft=()=>!dirty || confirm('Remplacer les modifications du brouillon en cours ?');
   $('preview').onclick=action(async()=>{
     const result=await preview(model.data());
-    draft=result.draft;$('summary').textContent=result.summary.join('\n');$('summary').hidden=false;
-    $('publish').hidden=!draft;$('preview').hidden=Boolean(draft);status(draft?'Aperçu prêt.':'Aucun changement à publier.');
+    setDirty(Boolean(result.draft));
+    $('summary').textContent=result.summary.join('\n');$('summary').hidden=false;
+    status(result.draft?'Aperçu des modifications à enregistrer.':'La base active est déjà identique.');
   });
   $('publish').onclick=action(async()=>{
-    if(!draft)return;
-    await post(lex?'lex_publish':'diagnostics_publish',{draft,base});dirty=false;
+    if(!dirty)return;
+    status('Enregistrement en cours…');
+    const {draft}=await preview(model.data());
+    if(!draft){setDirty(false);status('La base active est déjà identique.');return;}
+    await post(lex?'lex_publish':'diagnostics_publish',{draft,base});
+    setDirty(false);
     try{localStorage.setItem('tec-references:'+new URL('../',location.href).pathname+':'+kind,String(Date.now()));}catch{}
-    await current();status('Base publiée · version '+installedVersion);
+    try{await current();}catch{
+      status('Base enregistrée. Rechargez la page pour reprendre l’édition.');
+      $('detail').inert=true;$('tree').inert=true;
+      return;
+    }
+    status('Base active enregistrée · version '+installedVersion);
   });
   $('import').onclick=()=>{if(model)$('file').click();};
   $('file').onchange=action(async()=>{

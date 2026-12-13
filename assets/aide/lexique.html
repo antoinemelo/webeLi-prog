@@ -23,123 +23,7 @@
   <!-- SQL.js -->
   <script src="../js/dist/sql-js@1.13.0/sql-wasm.js"></script>
 
-  <style>
-    html { scroll-behavior: smooth; }
-    body { position: relative; }
-
-    /* Sidebar */
-    .sidebar { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
-    .card-header, .list-group-item { background: var(--surface-1); color: var(--text-main); }
-
-    /* Typographie titres */
-    h1 { margin-bottom: 2rem; font-weight: 700; text-transform: uppercase; }
-    h2 { margin-top: 3rem; margin-bottom: 1rem; font-weight: 600; text-transform: uppercase;
-         border-bottom: 2px solid var(--border); padding-bottom: .4rem; }
-    h3 { margin-top: 2rem; margin-bottom: .75rem; font-weight: 600; color: var(--text-main); }
-    h4 { margin-top: 1.5rem; font-weight: 500; color: var(--text-muted); }
-	h2:first-of-type {
-	  margin-top: 0;
-	}
-
-	#toc .list-group-item {
-	  text-transform: uppercase;
-	}
-
-	/* Termes */
-	.term {
-	  display: flex;
-	  align-items: flex-start;
-	  justify-content: space-between;
-	  gap: .5rem;
-	  margin-bottom: .5rem;
-	  flex-wrap: nowrap;
-	}
-
-	.term .explication {
-	  flex: 1 1 25%;
-	  color: var(--text-main);
-	  white-space: pre-wrap;
-	  font-size: 1em;
-	  line-height: 1.4;
-	}
-
-	.term .exemple {
-	  flex: 1 1 70%;
-	  max-width: 70%;
-	  color: var(--text-muted);
-	  opacity: .9;
-	  font-family: ui-monospace, monospace;
-	  font-size: .85em;
-	  white-space: pre-wrap;
-	  line-height: 1.1;
-	}
-
-	.back-top-fixed {
-	  position: fixed;
-	  bottom: 1.5rem;
-	  right: 1.5rem;
-	  z-index: 1030;
-	  display: none; /* caché par défaut */
-	  width: 3rem;
-	  height: 3rem;
-	  border-radius: 50%;
-	  background: color-mix(in oklab, var(--text-main) 8%, transparent);
-	  color: var(--text-main);
-	  border: 1px solid var(--border);
-	  box-shadow: var(--shadow);
-	  align-items: center;
-	  justify-content: center;
-	  text-decoration: none;
-	}
-
-	.back-top-fixed.show {
-	  display: inline-flex; /* devient visible */
-	}
-
-	.back-top-fixed:hover {
-	  background: color-mix(in oklab, var(--text-main) 12%, transparent);
-	}
-
-	@media print {
-	  body {
-		font-size: 11pt;
-		line-height: 1.3;
-	  }
-
-	  /* Garder explication + exemple sur la même ligne */
-	  .term {
-		display: table;
-		width: 100%;
-	  }
-	  .term .explication,
-	  .term .exemple {
-		display: table-cell;
-		vertical-align: top;
-		padding-right: .5rem;
-		font-size: 10pt;
-	  }
-
-	  /* Optionnel : éviter que ça se coupe en plein milieu */
-	  .term { page-break-inside: avoid; }
-	}
-
-	/* Responsive : en-dessous de 768px → vertical */
-	@media (max-width: 768px) {
-	  .term {
-		flex-direction: column;
-		align-items: flex-start;
-	  }
-	  .term .explication,
-	  .term .exemple {
-		flex: 1 1 100%;
-		max-width: 100%;
-	  }
-	  .term .exemple {
-		margin-top: .25rem;
-	  }
-	}
-
-  </style>
+  <link rel="stylesheet" href="../css/references.css?v=2">
 </head>
 <body data-bs-spy="scroll" data-bs-target="#toc" data-bs-offset="100" tabindex="0">
 
@@ -151,14 +35,14 @@
         <span>TEC · Lexique</span>
       </a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#topnav" aria-controls="topnav" aria-expanded="false" aria-label="Navigation">
-        <span class="navbar-toggler-icon"></span>
+        <i class="bi bi-list" aria-hidden="true"></i>
       </button>
       <div id="topnav" class="collapse navbar-collapse">
         <ul class="navbar-nav ms-auto align-items-lg-center">
           <li class="nav-item"><a class="nav-link" href="../../labs/">Guide utilisateur</a></li>
           <li class="nav-item"><a class="nav-link" id="error-guide" href="erreurs.html">Erreurs courantes</a></li>
           <li class="nav-item ms-lg-3">
-            <a class="btn btn-outline-light btn-sm btn-print" href="#" onclick="window.print()">
+            <a class="btn btn-sm btn-print" href="#" onclick="window.print()">
               <i class="bi bi-printer"></i> Imprimer / PDF
             </a>
           </li>

@@ -1,25 +1,65 @@
-body{color:#162444;background:#fff}
-.guide-header,.reference-guide{max-width:62rem;margin:auto;padding:1.25rem clamp(1rem,4vw,3rem)}
-.guide-header{display:flex;align-items:center;gap:1.2rem;border-bottom:1px solid #d6e2f6}
-.guide-header a:first-child{margin-right:auto}
-.guide-header select{width:auto}
-.reference-guide h1{font-weight:750;letter-spacing:-.035em;margin:1rem 0 1.5rem}
-.filters{display:flex;flex-wrap:wrap;gap:1rem}
-.filters label{flex:1 1 12rem;font-weight:600}
-.filters label:last-child{flex-grow:2}
-.filters span{display:block;margin-bottom:.3rem}
-#count{margin:1rem 0;color:#465779}
-.reference-guide section{margin:2rem 0}
-.reference-guide h2{font-size:1.4rem}
-.reference-guide details{border-bottom:1px solid #d6e2f6;padding:.7rem 0}
-.reference-guide summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
-.reference-guide summary code{color:#224fa1}
-.reference-guide details p{margin:.65rem 0;white-space:pre-line}
-.reference-guide pre{color:#163568;background:#eff6ff;border-radius:.45rem;padding:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}
-
-html:not([data-theme=light]){color-scheme:dark}
-html:not([data-theme=light]) body{color:#e6efff;background:#101c30}
-html:not([data-theme=light]) .guide-header,html:not([data-theme=light]) details{border-color:#31486a}
-html:not([data-theme=light]) :is(summary code,a){color:#a7caff}
-html:not([data-theme=light]) #count{color:#b9c9e2}
-html:not([data-theme=light]) :is(.form-select,.form-control,pre){background-color:#1b2c47;color:#e6efff;border-color:#506888}
+/* Lexique complet et explications des erreurs. */
+html[data-theme="light"] { --bg:#fff; --surface-1:#f0f6ff; --surface-3:#eff6ff; --border:#d6e3f5; }
+body { position:relative; height:auto; min-height:100vh; }
+.navbar { border-bottom:1px solid var(--border); }
+.navbar-toggler,.btn-print { color:var(--text-main); border:1px solid var(--border); }
+.navbar .nav-link:hover,.btn-print:hover { color:var(--link); }
+.sidebar { position:sticky; top:4.5rem; max-height:calc(100vh - 5.5rem); overflow:auto; height:auto; }
+.card { box-shadow:none; }
+.card:hover { transform:none; }
+.card-header,.list-group-item { color:var(--text-main); border-color:var(--border); }
+.card-header { background:var(--surface-1); font-weight:600; }
+#toc .list-group-item { background:var(--card); text-transform:uppercase; font-size:.92rem; }
+#toc .list-group-item:is(:hover,:focus-visible,.active,[aria-current=true]) { color:var(--link); background:var(--surface-1); }
+#toc .list-group-item[aria-current=true] { box-shadow:inset .2rem 0 var(--link); font-weight:600; }
+h1 { margin:0 0 1.25rem; font-weight:700; text-transform:uppercase; }
+h2 { margin:2.5rem 0 .75rem; padding-bottom:.4rem; border-bottom:2px solid var(--border); font-weight:600; text-transform:uppercase; scroll-margin-top:5rem; }
+h2:first-child { margin-top:0; }
+h3 { margin:1.5rem 0 .75rem; font-weight:600; }
+h4 { margin:1.25rem 0 .5rem; color:var(--text-muted); }
+.term { padding:.85rem 0; border-bottom:1px solid var(--border); }
+.term:has(.exemple) { display:grid; gap:.75rem 1.5rem; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; }
+.explication,.exemple { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.explication { line-height:1.55; }
+.exemple { padding:.75rem 1rem; background:var(--surface-3); color:var(--text-main); border-radius:.5rem; font-size:.88rem; }
+.exemple code { font-size:inherit; }
+.term h3 { margin:0 0 .35rem; font-family:var(--bs-font-monospace); font-size:1rem; overflow-wrap:anywhere; }
+.reference-filters { display:flex; flex-wrap:wrap; gap:.65rem 1rem; align-items:end; }
+.reference-filters label { font-size:.92rem; font-weight:600; }
+.reference-filters label > :last-child { margin-top:.25rem; }
+.search-filter { flex:1 1 13rem; }
+.form-select,.form-control,.input-group-text { background-color:var(--card); color:var(--text-main); border-color:var(--border); }
+.form-control:focus,.form-select:focus { background-color:var(--card); color:var(--text-main); }
+#results section + section { margin-top:2.5rem; }
+.compact-link,.workshop-filter,.back-top-fixed { display:none; }
+.reference-compact .navbar,.reference-compact aside { display:none !important; }
+.reference-compact main { max-width:none; margin:1rem 0 !important; padding-inline:1rem; }
+.reference-compact main section { width:100%; }
+.reference-compact h1 { font-size:1.35rem; margin-bottom:.75rem; }
+.reference-compact h2 { font-size:1.15rem; }
+.reference-compact .compact-link { display:inline-block; margin-bottom:.6rem; }
+.reference-compact .workshop-filter { display:block; }
+.accordion { --bs-accordion-color:var(--text-main); --bs-accordion-bg:var(--card); --bs-accordion-border-color:var(--border);
+  --bs-accordion-btn-color:var(--text-main); --bs-accordion-active-color:var(--link); --bs-accordion-active-bg:var(--surface-1); }
+.accordion-header { margin:0; }
+.accordion-button { font-weight:600; overflow-wrap:anywhere; }
+.accordion-body .exemple { margin-top:.75rem; }
+html:not([data-theme=light]) { color-scheme:dark; }
+html:not([data-theme=light]) .accordion-button::after { filter:brightness(0) invert(1); }
+html:not([data-theme=light]) .form-select { --bs-form-select-bg-img:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23ccdafa' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3E%3C/svg%3E"); }
+@media (max-width:991.98px) {
+  .sidebar { position:static; max-height:none; }
+  .workshop-filter { display:block; }
+}
+@media (max-width:767.98px) {
+  .term:has(.exemple) { grid-template-columns:minmax(0,1fr); }
+  .search-filter { flex-basis:100%; }
+}
+@media print {
+  .navbar,aside,.reference-filters,.compact-link,#count,#lex-lang,label:has(#lex-lang),.back-top-fixed { display:none !important; }
+  body,.exemple { color:#111; background:#fff; }
+  main.container,main .row > section { width:100%; max-width:none; margin:0; }
+  h2,h3 { break-after:avoid; }
+  .term,.accordion-item { break-inside:avoid; }
+  .accordion-collapse.collapse { display:block; }
+}

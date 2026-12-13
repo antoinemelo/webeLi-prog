@@ -81,12 +81,31 @@ GitHub**, puis **Installer la version …**. Le serveur consulte la référence
 #### Transition depuis 2026Q4.5
 
 L’Admin 2026Q4.5 de webe.li interroge encore son ancien catalogue PHP de logiciels.
-Pousser la première version Git suivante ne change pas ce client déjà installé.
-Pour cette seule migration, l’exploitant de l’hébergement doit amorcer le nouveau
-client en reprenant `tec_release.py` et `site_admin.py` du **même commit de diffusion**
-dans la racine de l’instance. Sur une copie ServeurHTTP, relancer le processus.
-Se connecter ensuite à Admin, utiliser **Vérifier sur GitHub** et **Installer la version …** pour le reste de la version. Cette intervention initiale demande
-un accès à l’hébergement. Les versions suivantes se gèrent intégralement dans Admin.
+Lorsque ce catalogue manque, le bouton **Vérifier sur webe.li** renvoie une erreur,
+même après la publication Git. Pour permettre à ce bouton d’installer la version publiée :
+
+1. Depuis `dev`, lancer `python3 scripts/tec.py` et choisir **4 — Vérifier la version de webe.li/tec et réparer l’ancien catalogue si nécessaire**.
+   Le script compare les manifestes de l’instance et de GitHub. Sur une instance déjà passée
+   au canal Git, il indique si elle est à jour ou quelle version installer depuis Admin.
+2. Pour préparer le catalogue en 2026Q4.5, le script utilise la connexion Hostpoint ouverte
+   dans le gestionnaire de fichiers Linux (GVfs). À défaut, saisir les identifiants **FTPS Hostpoint**
+   dans le terminal. Le script lit la branche GitHub `main`,
+   vérifie la signature du manifeste et les empreintes des fichiers, puis prépare les deux fichiers
+   que l’ancien Admin attend dans le dossier privé `/.informaticli/tec-webe-li/distribution/`.
+   Le transfert de l’archive est vérifié avant la publication du catalogue. Le script vérifie ensuite
+   que le catalogue est lisible depuis webe.li. Une interruption permet de relancer le même choix.
+3. Ouvrir **Admin → Vérifier sur webe.li → Installer la version …**. Cette action dans l’Admin
+   applique la mise à jour du logiciel. L’écran suivant propose **Vérifier sur GitHub** pour les
+   prochaines versions.
+
+Le choix 4 utilise la version déjà publiée sur Git. Il fonctionne dès que la nouvelle version
+est sur `main`, y compris si le script de réparation a été ajouté ensuite au poste de publication.
+Le compte FTPS peut aussi être fourni via `TEC_FTPS_USER` et `TEC_FTPS_PASSWORD`.
+Le mot de passe du compte Admin du site sert à l’étape 3.
+
+Sur une copie **ServeurHTTP** restée en 2026Q4.5, l’amorçage local reste possible :
+reprendre `tec_release.py` et `site_admin.py` du même commit de diffusion signé
+dans la racine de la copie, relancer ServeurHTTP et installer la version depuis son Admin.
 
 **Première mise en ligne.** `python3 scripts/tec.py bootstrap` regroupe la
 publication GitHub et l’initialisation du serveur Hostpoint. Fournir le compte

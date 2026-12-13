@@ -18,6 +18,23 @@ Le lexique SQLite et les messages de diagnostic JSON dans `assets/aide/` ont
 des versions indépendantes. L’Admin local et la passerelle PHP de l’hébergement
 utilisent les mêmes validations et gardent la version antérieure de chaque base.
 
+### Exécution locale et futur lanceur desktop
+
+Les deux commandes HTTP utilisent le même serveur. `ServeurHTTP_Web.py` écoute
+sur la boucle locale par défaut. `ServeurHTTP_Complet.py` conserve le mode
+réseau pour la classe et son option PHP. L’option `--racine` sélectionne le
+dossier de l’instance indépendamment du répertoire de lancement. Sous Windows,
+`ServeurHTTP_Complet.bat` lance le script Python voisin, y compris depuis
+un dossier contenant des espaces. Le raccourci historique `ServeurHTTP_PHP.py`
+accepte les mêmes options que `ServeurHTTP_Complet.py`.
+
+Un lanceur graphique peut importer `create_server` depuis `ServeurHTTP_Web`,
+servir l’instance avec `serve_forever()` sur un thread, puis appeler
+`shutdown()` depuis son propre thread et `server_close()` avant de quitter.
+Le port 8000 par défaut conserve l’origine utilisée par le stockage du navigateur.
+Le port 0 permet de demander un port libre pour une session de test.
+Les contrôles CI du serveur et du relais Python ciblent Windows, macOS et Linux.
+
 ### Édition et aide pédagogique
 
 Squamata regroupe les extensions CodeMirror dans un fichier distribué avec le

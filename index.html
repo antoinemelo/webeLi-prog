@@ -11,11 +11,11 @@
   <link rel="apple-touch-icon" href="assets/images/tec-touch.png?v=2026Q4.4">
   <link rel="manifest" href="assets/manifest.json?v=2026Q4.4">
   <link rel="stylesheet" href="assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
-  <link rel="stylesheet" href="assets/css/portal.css?v=2026Q4.4">
+  <link rel="stylesheet" href="assets/css/portal.css?v=tec-footer-1">
   <script defer src="assets/js/dico.js?v=2026Q4.4"></script>
   <script defer src="assets/js/theme.js?v=2026Q4.4"></script>
   <script defer src="assets/js/visits.js"></script>
-  <script defer src="assets/js/portal.js?v=2026Q4.4"></script>
+  <script defer src="assets/js/portal.js?v=tec-footer-1"></script>
 </head>
 <body data-app="index">
   <a class="skip" href="#ateliers" data-i18n="portalSkip">Aller aux ateliers</a>
@@ -64,8 +64,12 @@
     </section>
   </main>
   <footer class="site-footer"><div class="wrap footer-inner">
-    <nav aria-label="Liens utiles"><a href="labs/#ressources" data-i18n="portalResources">Ressources</a><a href="contact.html" data-i18n="portalContact">Contact</a></nav>
-    <a class="login-link" href="admin/"><i class="bi bi-lock" aria-hidden="true"></i><span class="sr-only" data-i18n="portalAdmin">Administration</span></a>
+    <span class="release-number" data-release="RELEASE.json" hidden><span class="sr-only">Version </span><span></span></span>
+    <nav aria-label="TEC">
+      <a href="labs/#ressources" title="Ressources"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span class="sr-only" data-i18n="portalResources">Ressources</span></a>
+      <a href="contact.html" title="Contact"><i class="bi bi-envelope" aria-hidden="true"></i><span class="sr-only" data-i18n="portalContact">Contact</span></a>
+      <a href="admin/" title="Administration"><i class="bi bi-lock" aria-hidden="true"></i><span class="sr-only" data-i18n="portalAdmin">Administration</span></a>
+    </nav>
   </div></footer>
 </body>
 </html>

@@ -208,36 +208,42 @@ function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
 	  return html;
 	};
 
-	/* Split SQL en statements (respecte '...' , "..." , -- ... , /* ... *\/ ) + map ligne */
-	function splitSQLWithMap(text){
-	  const parts = [];
-	  let buf = '', line = 1, startLine = 1, startColumn = 1;
-	  let mode = 'code'; // 'code' | 'sq' | 'dq' | 'dash' | 'block'
-	  for (let i=0;i<text.length;i++){
-		const c = text[i], n = text[i+1];
-		if (mode==='code'){
-		  if (c==="'" ){ mode='sq'; buf+=c; }
-		  else if (c===`"`){ mode='dq'; buf+=c; }
-		  else if (c==='-' && n==='-'){ mode='dash'; buf+=c; i++; buf+='-'; }
-		  else if (c==='/' && n==='*'){ mode='block'; buf+=c; i++; buf+='*'; }
-		  else if (c===';'){ parts.push({sql:buf, startLine, startColumn}); buf=''; startLine=line; startColumn=i-text.lastIndexOf('\n',i)+1; }
-		  else { buf+=c; if (c==='\n') line++; }
-		} else if (mode==='sq'){
-		  buf+=c; if (c==='\n') line++;
-		  if (c==="'" && text[i-1]!=='\\') mode='code';
-		} else if (mode==='dq'){
-		  buf+=c; if (c==='\n') line++;
-		  if (c===`"` && text[i-1]!=='\\') mode='code';
-		} else if (mode==='dash'){
-		  buf+=c; if (c==='\n'){ line++; mode='code'; }
-		} else if (mode==='block'){
-		  buf+=c; if (c==='\n') line++;
-		  if (c==='*' && n=== '/') { buf+='/' ; i++; mode='code'; }
-		}
-	  }
-	  if (buf.trim()) parts.push({sql:buf, startLine, startColumn});
-	  return parts;
-	}
+    // Un point-virgule dans un littéral, un identifiant ou le corps d’un
+    // trigger ne termine pas l’instruction extérieure.
+    function splitSQLWithMap(text) {
+      const tokens = /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:[^']|'')*(?:'|$)|"(?:[^"]|"")*(?:"|$)|`(?:[^`]|``)*(?:`|$)|\[[^\]]*(?:\]|$)|[a-z_][\w$]*|[^\s]/gi;
+      const parts = [];
+      let start = 0, line = 1, column = 1;
+      let header = [], trigger = false, previous = '', triggerEnd = false;
+      function finish(end) {
+        const sql = text.slice(start, end);
+        parts.push({sql, startLine: line, startColumn: column});
+        const lines = sql.split('\n');
+        line += lines.length - 1;
+        column = lines.length === 1 ? column + sql.length : lines.at(-1).length + 1;
+        start = end;
+        header = [];
+        trigger = false;
+        previous = '';
+        triggerEnd = false;
+      }
+      for (const token of text.matchAll(tokens)) {
+        const word = token[0].toUpperCase();
+        if (word.startsWith('--') || word.startsWith('/*')) continue;
+        if (word === ';' && (!trigger || triggerEnd)) {
+          finish(token.index + 1);
+          continue;
+        }
+        if (header.length < 3) {
+          header.push(word);
+          trigger ||= /^CREATE (?:TEMP(?:ORARY)? )?TRIGGER$/.test(header.join(' '));
+        }
+        triggerEnd = previous === ';' && word === 'END';
+        previous = word;
+      }
+      if (start < text.length) finish(text.length);
+      return parts;
+    }
 
 	/* Nettoyage du message pour enlever "Error:", "SQLITE_ERROR:" etc. */
 	function cleanSqlMessage(msg){
@@ -338,7 +344,7 @@ function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
         accept: '.sql,.txt,text/sql,text/plain', mime: 'text/sql;charset=utf-8',
         types: [{description: 'SQL', accept: {'text/sql': ['.sql'], 'text/plain': ['.txt']}}],
         show() { SQL_ERROR_LINE = null; },
-        projectFiles: () => [{name: defaultDBFilename(), data: db.export()}]
+        projectFiles: () => [{name: defaultDBFilename(), data: databaseSnapshot()}]
       });
     }
 
@@ -386,7 +392,8 @@ function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
     });
 
     // ========================= Base SQLite: seed Th_Ex, import/export, exécution =========================
-    let SQL, db; let dbFileHandle=null; const dbBadge=document.getElementById('dbBadge'); const dbNameEl=document.getElementById('dbName');
+    let SQL, db, observer, snapshotVersion, snapshotBytes;
+    let dbFileHandle=null; const dbBadge=document.getElementById('dbBadge'); const dbNameEl=document.getElementById('dbName');
     function setDBName(name){ if(name){ dbBadge.classList.remove('d-none'); dbNameEl.textContent=name; } else { dbBadge.classList.add('d-none'); dbNameEl.textContent='—'; } }
 
     function u8ToB64(u8){ let s=''; for(let i=0;i<u8.length;i++) s+=String.fromCharCode(u8[i]); return btoa(s); }
@@ -414,7 +421,7 @@ INSERT INTO EVALUATIONS(cours_id,date_eval,type,coefficient) VALUES (1,'2024-09-
 INSERT INTO NOTES(evaluation_id,eleve_id,note) VALUES (1,1,5.5),(1,2,4.0),(1,3,5.0),(2,1,6.0),(2,2,4.5),(2,3,5.0),(3,1,5.0),(3,2,4.0),(3,3,5.5),(4,4,4.5),(4,5,5.0),(5,4,5.5),(5,5,5.0);
 INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'2024-09-19','Retard');`;
 
-	function loadSchoolDB(){ try{ db.run(SCHOOL_SEED_SQL); setDBName('Base scolaire (Th_Ex)'); persistDB(); outEl.innerHTML = `<div class="text-success">> La base scolaire Th_Ex est maintenant chargée.</div>`; }catch(e){ outEl.innerHTML = `<div class="text-danger">Erreur lors du chargement de la base scolaire : ${e.message||e}</div>`; } }
+	function loadSchoolDB(){ try{ db.run(SCHOOL_SEED_SQL); setDBName('Base scolaire (Th_Ex)'); persistDB(); outEl.innerHTML = `<div class="text-success">> La base scolaire Th_Ex est maintenant chargée.</div>`; }catch(e){ outEl.innerHTML = `<div class="text-danger">Erreur lors du chargement de la base scolaire : ${escapeHtml(e.message || e)}</div>`; } }
 
 	async function initDB(){
 	  SQL = await initSqlJs({ locateFile: file => `../../assets/js/dist/sql-js@1.13.0/${file}` });
@@ -431,13 +438,55 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 	  try{ db.run('PRAGMA foreign_keys = ON;'); }catch(_){}
 	}
 
-    function persistDB(){ try{ const bin=db.export(); localStorage.setItem(LS_DB, u8ToB64(bin)); }catch(_){} }
+    // sql.js export() closes its connection. Snapshot committed data through a
+    // separate connection so open transactions, TEMP tables and PRAGMAs survive.
+    function mainFile(connection) {
+      return connection.exec('PRAGMA database_list')[0].values.find(row => row[1] === 'main')[2];
+    }
+
+    function databaseSnapshot() {
+      if (!observer) {
+        observer = new SQL.Database();
+        observer.run('ATTACH DATABASE ? AS workshop', [mainFile(db)]);
+      }
+      const version = observer.exec('PRAGMA workshop.data_version')[0].values[0][0];
+      if (snapshotBytes && version === snapshotVersion) return snapshotBytes;
+      const copy = new SQL.Database();
+      try {
+        observer.run('VACUUM workshop INTO ?', [mainFile(copy)]);
+        snapshotBytes = copy.export();
+        snapshotVersion = version;
+        return snapshotBytes;
+      } finally {
+        copy.close();
+      }
+    }
+
+    let persistedBytes;
+    function persistDB() {
+      try {
+        const bytes = databaseSnapshot();
+        if (bytes !== persistedBytes) {
+          localStorage.setItem(LS_DB, u8ToB64(bytes));
+          persistedBytes = bytes;
+        }
+      } catch (error) {
+        const notice = document.createElement('p');
+        notice.className = 'text-warning';
+        notice.textContent = 'Sauvegarde locale impossible : ' + error.message;
+        outEl.append(notice);
+      }
+    }
 
     function replaceDatabase(bytes, name, handle = null) {
       const next = new SQL.Database(bytes);
       try { next.exec('PRAGMA schema_version;'); next.run('PRAGMA foreign_keys = ON;'); }
       catch (error) { next.close(); throw error; }
-      db?.close(); db = next; dbFileHandle = handle;
+      observer?.close();
+      observer = snapshotBytes = persistedBytes = null;
+      db?.close();
+      db = next;
+      dbFileHandle = handle;
       setDBName(name); persistDB();
       outEl.textContent = `Base importée : ${name}`;
     }
@@ -473,13 +522,13 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
     }
 
     async function writeDBToHandle(handle){
-      const bin=db.export();
+      const bin=databaseSnapshot();
       const writable=await handle.createWritable();
       await writable.write(bin);
       await writable.close();
       dbFileHandle=handle;
       setDBName(handle.name || defaultDBFilename());
-      outEl.innerHTML = `<div class="text-success">Base enregistrée : <strong>${handle.name||defaultDBFilename()}</strong></div>`;
+      outEl.innerHTML = `<div class="text-success">Base enregistrée : <strong>${escapeHtml(handle.name || defaultDBFilename())}</strong></div>`;
     }
 
     async function saveDB(){
@@ -510,7 +559,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
     document.getElementById('saveDBAs')?.addEventListener('click', event => { event.preventDefault(); workshopDocuments.operation(saveDBAs); });
 
     // Export .sqlite (téléchargement)
-    function exportDB(){ const bin=db.export(); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([bin], {type:'application/octet-stream'})); a.download=defaultDBFilename(); document.body.appendChild(a); a.click(); URL.revokeObjectURL(a.href); a.remove(); }
+    function exportDB(){ const bin=databaseSnapshot(); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([bin], {type:'application/octet-stream'})); a.download=defaultDBFilename(); document.body.appendChild(a); a.click(); URL.revokeObjectURL(a.href); a.remove(); }
     document.getElementById('exportDB').addEventListener('click', exportDB);
 
     // Bouton Charger base scolaire (remplace la base courante)
@@ -518,9 +567,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 	  if(!confirm('Remplacer la base actuelle par la base scolaire Th_Ex ? (les données non enregistrées seront perdues)'))
 		return;
 
-	  try{ db && db.close?.(); }catch(_){}
-	  db = new SQL.Database();
-      dbFileHandle = null;
+	  replaceDatabase(undefined, 'Base scolaire (Th_Ex)');
 	  loadSchoolDB();
 
 		// Injecter le commentaire dans l’éditeur
@@ -597,7 +644,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 		  outEl.innerHTML = `<div class="text-info">OK (aucun résultat à afficher).</div>`;
 		}
 	  }catch(e){
-		outEl.innerHTML = `<div class="alert alert-danger">Échec d'exécution : ${cleanSqlMessage(String(e?.message||e))}</div>`;
+		outEl.innerHTML = `<div class="alert alert-danger">Échec d'exécution : ${escapeHtml(cleanSqlMessage(e.message || e))}</div>`;
       } finally { persistDB(); }
     }));
 
@@ -785,7 +832,7 @@ function loadDB(dbKey, dbLabel, exampleSQL){
   outEl.innerHTML = `<div class="text-secondary">>&nbsp;Téléchargement de ${dbLabel} en cours...</div>`;
 
     try{
-      const url = dbKey === "glossary" && !tecOnline ? "../../assets/aide/aide.db"
+      const url = dbKey === "glossary" ? "../../assets/aide/aide.db"
         : `https://parapente.world/lab/api/dump.php?db=${encodeURIComponent(dbKey)}`;
       const res = await fetch(url, { mode: 'cors' });
       if(!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -804,7 +851,7 @@ function loadDB(dbKey, dbLabel, exampleSQL){
         <br><span class="text-secondary">>&nbsp;Copie en local uniquement, la base originale n’est pas modifiée.</span>
       </div>`;
     }catch(err){
-      outEl.innerHTML = `<div class="text-danger">Échec du chargement : ${err?.message||err}</div>`;
+      outEl.innerHTML = `<div class="text-danger">Échec du chargement : ${escapeHtml(err?.message || err)}</div>`;
     }
   });
 }
@@ -863,25 +910,3 @@ document.getElementById('loadVisits').addEventListener('click', e=>{
 		  }
 		}
 	  });
-
-		// --- Affichage ligne/colonne dans #cursorPos ---
-		(function() {
-		  const ta = document.getElementById('code');
-		  const posEl = document.getElementById('cursorPos');
-		  if (!ta || !posEl) return;
-
-		  function updateCursorPos() {
-			const pos = ta.selectionStart;
-			const textUptoPos = ta.value.substring(0, pos);
-			const lines = textUptoPos.split("\n");
-			const line = lines.length;                           // ligne courante (1-based)
-			const col = (lines[lines.length - 1] || "").length + 1; // colonne courante (1-based)
-			posEl.textContent = `[${line},${col}]`;
-		  }
-
-		  // init + mise à jour
-		  updateCursorPos();
-		  ["click","keyup","input","scroll"].forEach(evt =>
-			ta.addEventListener(evt, updateCursorPos)
-		  );
-		})();

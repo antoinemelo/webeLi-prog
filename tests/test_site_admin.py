@@ -173,6 +173,9 @@ class AdminTests(unittest.TestCase):
         glossary = get_json("lexicon=data")
         errors = get_json("diagnostics=data")
         tables = glossary["tables"]
+        with patch("site_admin.atomic_write", side_effect=AssertionError("écriture inutile")):
+            unchanged = post("lex_preview", tables=json.dumps(tables), base=glossary["base"])
+        self.assertIsNone(unchanged["draft"])
         old_text = tables["TERMES"][0]["explication"]
         tables["TERMES"][0]["explication"] = "Texte portable"
         preview = post("lex_preview", tables=json.dumps(tables), base=glossary["base"], version=45)

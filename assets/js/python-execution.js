@@ -16,18 +16,76 @@
     MissingClosingQuote:()=>TecEditor.tr("Le texte commence par un guillemet. Ajoutez le guillemet fermant avant la parenthèse.", "Das schließende Anführungszeichen fehlt vor der Klammer.", "Close the quoted text before the closing parenthesis."),
     UnclosedParenthesis:()=>TecEditor.tr("Une parenthèse ouvrante reste ouverte. Ajoutez la parenthèse fermante à la fin de cet appel.", "Eine öffnende Klammer ist noch offen. Schließen Sie den Aufruf mit einer Klammer.", "An opening parenthesis is still open. Add the closing parenthesis at the end of this call."),
   };
-  function pythonDiagnostic(kind,detail,line){
+  function pythonDiagnostic(kind,detail){
     if(kind==='SyntaxError'){
       if(/unterminated string|EOL while scanning|triple-quoted string/i.test(detail))return 'UnterminatedString';
-      if(/does not match opening|unmatched/i.test(detail))return 'MismatchedDelimiter';
+      if(/does not match opening/i.test(detail))return 'MismatchedDelimiter';
+      if(/unmatched ['"]/i.test(detail))return 'UnexpectedCloser';
       if(/was never closed/i.test(detail))return detail.includes("'('")?'UnclosedParenthesis':'UnclosedBracket';
-      if(/expected.*:|colon/i.test(detail) || /^\s*(?:if|elif|else|for|while|def|class|try|except|finally|with)\b[^:#]*$/.test(line))return 'MissingColon';
+      if (/(?:expected ':'|':' expected) after dictionary key/i.test(detail)) return 'DictionaryColon';
+      if (/^expected ':'(?:$| \()/i.test(detail)) return 'MissingColon';
+      if (/forgot a comma/i.test(detail)) return 'MissingComma';
     }
+    if(kind==='IndentationError'){
+      if(/expected an indented block/i.test(detail))return 'ExpectedIndent';
+      if(/unexpected indent/i.test(detail))return 'UnexpectedIndent';
+    }
+    if(kind==='EOFError' && detail==='Saisie annulée')return 'CancelledInput';
+    if(kind==='TypeError' && /can only concatenate str.*"(?:int|float)"|unsupported operand type.*\+.*(?:'str'.*'(?:int|float)'|'(?:int|float)'.*'str')/i.test(detail))return 'TextAndNumber';
     if(kind==='TypeError' && /not callable/i.test(detail))return 'NotCallable';
     if(kind==='TypeError' && /missing .*argument/i.test(detail))return 'MissingArgument';
     if(kind==='ValueError' && /invalid literal for int/i.test(detail))return 'InvalidInteger';
     return kind;
   }
+
+  let lastDiagnostic;
+  function showDiagnostic(current,locate) {
+    const {line,column,detail,hint,suggestion,raw}=current.diagnostic;
+    const kind=({VirtualFileNotFoundError:'FileNotFoundError',VirtualFileExistsError:'FileExistsError'})[current.diagnostic.kind] || current.diagnostic.kind;
+    const tr=TecEditor.tr;
+    const key = hint || pythonDiagnostic(kind,detail);
+    const tip=TecEditor.explain('python',key,syntaxHints[key]?.(),false);
+    const box=document.createElement('section');box.className='py-diagnostic';
+    const title=document.createElement('strong');
+    title.textContent=kind==='SyntaxError'?tr('Erreur de syntaxe','Syntaxfehler','Syntax error'):kind;
+    const message=document.createElement('p');message.textContent=tip;
+    box.append(title,message);
+    if(detail && !/^(SyntaxError|IndentationError|TabError)$/.test(kind)){
+      const reason=document.createElement('pre');reason.textContent=detail;box.append(reason);
+    }
+    const sample=suggestion || TecEditor.example('python',key);
+    if(sample){
+      const label=document.createElement('strong');label.textContent=suggestion ? tr('Ligne corrigée','Korrigierte Zeile','Corrected line') : tr('Exemple','Beispiel','Example');
+      const pre=document.createElement('pre');pre.textContent=sample;box.append(label,pre);
+    }
+    if(line){
+      const field=document.getElementById('code'),button=document.createElement('button');
+      button.className='btn btn-sm btn-outline-danger';button.type='button';
+      button.textContent=tr('Voir la ligne','Zur Zeile','Go to line')+' '+line;
+      button.onclick=()=>{
+        if(field.value===current.code) TecEditor.locate(field,line,column,tip);
+        else button.textContent=tr('Le script a changé. Relancez-le pour retrouver la ligne.','Das Skript wurde geändert. Starten Sie es erneut.','The script has changed. Run it again to locate the line.');
+      };
+      box.append(button);
+      if(locate)button.onclick();
+    }
+    const details=document.createElement('details'),summary=document.createElement('summary'),trace=document.createElement('pre');
+    summary.textContent=tr('Message original de Python','Originalmeldung von Python','Original Python message');
+    trace.textContent=raw || detail;details.append(summary,trace);box.append(details);output.append(box);
+  }
+  document.addEventListener('tec-language-change',() => {
+    const box=output.querySelector('.py-diagnostic');
+    if (lastDiagnostic && box) {
+      const expanded=box.querySelector('details').open;
+      box.remove();
+      showDiagnostic(lastDiagnostic,false);
+      output.querySelector('details').open=expanded;
+    }
+  });
+  document.getElementById('clear').addEventListener('click',() => {
+    lastDiagnostic=null;
+    TecEditor.clear(document.getElementById('code'));
+  });
 
   function message(key) {
     const lang = document.documentElement.lang || 'fr';
@@ -105,7 +163,7 @@
     if (engine) return engine;
     const shared = window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
       ? new SharedArrayBuffer(8 * 1024 * 1024 + 8) : null;
-    const worker = new Worker('worker.js?v=tec-python-diagnostics-2');
+    const worker = new Worker('worker.js?v=tec-python-diagnostics-3');
     const prepared = engine = {worker, shared, ready: false};
     function failed(text) {
       if (engine !== prepared) return;
@@ -133,33 +191,8 @@
       else if (data.type === 'request') handleRequest(current, data);
       else if (data.type === 'done') {
         if (current.diagnostic) {
-          const {line,column,detail,hint,suggestion,raw}=current.diagnostic;
-          const kind=({VirtualFileNotFoundError:'FileNotFoundError',VirtualFileExistsError:'FileExistsError'})[current.diagnostic.kind] || current.diagnostic.kind;
-          const tr=TecEditor.tr;
-          const key = hint || pythonDiagnostic(kind,detail,current.code.split('\n')[line-1] || '');
-          const tip=TecEditor.explain('python',key,syntaxHints[key]?.(),!suggestion);
-          const box=document.createElement('section');box.className='py-diagnostic';
-          const title=document.createElement('strong');
-          title.textContent=kind==='SyntaxError'?tr('Erreur de syntaxe','Syntaxfehler','Syntax error'):kind;
-          const message=document.createElement('p');message.textContent=tip;
-          box.append(title,message);
-          if(detail && !/^(SyntaxError|IndentationError|TabError)$/.test(kind)){
-            const reason=document.createElement('pre');reason.textContent=detail;box.append(reason);
-          }
-          if(suggestion){
-            const label=document.createElement('strong');label.textContent=tr('Correction proposée','Korrekturvorschlag','Suggested correction');
-            const pre=document.createElement('pre');pre.textContent=suggestion;box.append(label,pre);
-          }
-          if(line){
-            const field=document.getElementById('code'),button=document.createElement('button');
-            button.className='btn btn-sm btn-outline-danger';button.type='button';
-            button.textContent=tr('Voir la ligne','Zur Zeile','Go to line')+' '+line;
-            button.onclick=()=>{if(field.value===current.code)TecEditor.locate(field,line,column,tip);};
-            box.append(button);button.onclick();
-          }
-          const details=document.createElement('details'),summary=document.createElement('summary'),trace=document.createElement('pre');
-          summary.textContent=tr('Message original de Python','Originalmeldung von Python','Original Python message');
-          trace.textContent=raw || detail;details.append(summary,trace);box.append(details);output.append(box);
+          lastDiagnostic = current;
+          showDiagnostic(current,true);
         } else if (data.line) window.highlight_error_line(data.line);
         finish(current);
       }
@@ -217,6 +250,7 @@
   run.addEventListener('click', () => {
     if (active || window.pythonScripts.busy()) return;
     output.textContent = '';
+    lastDiagnostic = null;
     window.highlight_error_line(0);
     window.TecEditor?.clear(document.getElementById('code'));
     window.pythonTurtleReset();

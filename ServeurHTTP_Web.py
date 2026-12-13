@@ -1,203 +1,149 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+"""Serveur local des six ateliers TEC, utilisable depuis un lanceur graphique."""
 
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlparse
-from pathlib import Path
 import argparse
-import mimetypes
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
-import sys
-import time
+from pathlib import Path
 import socket
-import threading
-from site_admin import AdminHandler, open_admin
+import sys
+from urllib.parse import unquote, urlsplit, urlunsplit
+
 from python_bridge import BRIDGE_PATH, PythonBridge, PythonBridgeHandler
+from site_admin import AdminHandler, open_admin
 
 
-# =========================
-# CONFIG
-# =========================
 HOST = "127.0.0.1"
 PORT = 8000
 ROOT_DIR = Path(__file__).resolve().parent
-DEFAULT_INDEX = "index.html"
 CACHE_SECONDS = 60
+PHP_SUFFIXES = {".php", ".phtml", ".php3", ".php4", ".php5", ".phps"}
 
 
-# =========================
-# MIME TYPES
-# =========================
-EXTRA_MIME = {
-    ".js": "application/javascript; charset=utf-8",
-    ".css": "text/css; charset=utf-8",
-    ".html": "text/html; charset=utf-8",
-    ".svg": "image/svg+xml",
-    ".json": "application/json; charset=utf-8",
-    ".woff": "font/woff",
-    ".woff2": "font/woff2",
-}
-for ext, ctype in EXTRA_MIME.items():
-    mimetypes.add_type(ctype, ext, strict=False)
-
-
-# =========================
-# IP AUTO-DETECTION
-# =========================
 def get_local_ip():
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
-    except Exception:
-        return "127.0.0.1"
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("8.8.8.8", 80))
+            return sock.getsockname()[0]
+    except OSError:
+        return HOST
 
 
-# =========================
-# CONNECTION COUNTER
-# =========================
-active_connections = 0
-counter_lock = threading.Lock()
-
-def inc_connections():
-    global active_connections
-    with counter_lock:
-        active_connections += 1
-        return active_connections
-
-def dec_connections():
-    global active_connections
-    with counter_lock:
-        active_connections -= 1
-        return active_connections
-
-
-# =========================
-# HANDLER
-# =========================
 class StaticHandler(AdminHandler, PythonBridgeHandler, SimpleHTTPRequestHandler):
-    server_version = "StaticSchoolHTTP/1.2"
-    cache_seconds = CACHE_SECONDS
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".js": "application/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".html": "text/html; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".wasm": "application/wasm",
+        ".svg": "image/svg+xml",
+        ".woff": "font/woff",
+        ".woff2": "font/woff2",
+    }
 
-    def setup(self):
-        super().setup()
-        current = inc_connections()
-        print(f"🔵 +1 connexion | {current} sont actuellement actives")
-
-    def finish(self):
-        try:
-            super().finish()
-        finally:
-            current = dec_connections()
-            print(f"⚪ Connexion -1  | Actives : {current}")
+    def __init__(self, *args, directory=ROOT_DIR, **kwargs):
+        super().__init__(*args, directory=directory, **kwargs)
 
     def translate_path(self, path):
-        parsed = urlparse(path)
-        clean = unquote(parsed.path).lstrip("/")
-        candidate = (ROOT_DIR / clean).resolve()
-
-        if any(part.startswith(".") for part in Path(clean).parts) or candidate.suffix.lower() == ".php":
-            return str(ROOT_DIR / "__forbidden__")
-        root = str(ROOT_DIR)
-        cand = str(candidate)
-        if cand != root and not cand.startswith(root + os.sep):
-            return str(ROOT_DIR / "__forbidden__")
-
+        root = Path(self.directory)
+        requested = Path(unquote(urlsplit(path).path).lstrip("/"))
+        candidate = (root / requested).resolve()
+        if not candidate.is_relative_to(root):
+            raise PermissionError
+        for name in (requested, candidate.relative_to(root)):
+            if name.suffix.lower() in PHP_SUFFIXES or any(part.startswith(".") for part in name.parts):
+                raise PermissionError
         return str(candidate)
+
+    def send_head(self):
+        parsed = urlsplit(self.path)
+        if parsed.path.endswith("/"):
+            self.path = urlunsplit(parsed._replace(path=parsed.path + "index.html"))
+        try:
+            return super().send_head()
+        except (ValueError, PermissionError, RuntimeError):
+            self.send_error(403)
+            return None
+
+    def list_directory(self, path):
+        self.send_error(404)
+        return None
 
     def do_GET(self):
         if self.is_admin_path():
             return self.serve_admin()
-        parsed = urlparse(self.path)
-        url_path = unquote(parsed.path)
-
-        if url_path.endswith("/"):
-            self.path = url_path + DEFAULT_INDEX
-        else:
-            fs_path = Path(self.translate_path(self.path))
-            if fs_path.exists() and fs_path.is_dir():
-                self.send_response(301)
-                self.send_header("Location", url_path + "/")
-                self.end_headers()
-                return
-
-        super().do_GET()
+        return super().do_GET()
 
     def end_headers(self):
-        # Shared memory lets the Python Worker read live files and request input
-        # without blocking the page. The glossary iframe needs the same policy.
-        path = urlparse(self.path).path
+        path = urlsplit(self.path).path
         if path.startswith(("/labs/python/", "/assets/aide/")):
             self.send_header("Cross-Origin-Opener-Policy", "same-origin")
             self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        if self.is_admin_path() or path.startswith(BRIDGE_PATH) or self.cache_seconds <= 0:
+        cache = getattr(getattr(self, "server", None), "cache_seconds", CACHE_SECONDS)
+        if self.is_admin_path() or path.startswith(BRIDGE_PATH) or cache <= 0:
             self.send_header("Cache-Control", "no-store, max-age=0")
         else:
-            self.send_header("Cache-Control", f"public, max-age={self.cache_seconds}")
-
+            self.send_header("Cache-Control", f"public, max-age={cache}")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin" if self.is_admin_path() else "no-referrer")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         super().end_headers()
 
-    def log_message(self, fmt, *args):
-        ts = time.strftime("%H:%M:%S")
-        sys.stderr.write(f"[{ts}] {self.client_address[0]} {fmt % args}\n")
+
+def create_server(host=HOST, port=PORT, *, root=ROOT_DIR, admin=None, cache_seconds=CACHE_SECONDS):
+    """Construit une instance indépendante. Le lanceur contrôle son cycle de vie."""
+    root = Path(root).resolve(strict=True)
+    if not root.is_dir():
+        raise NotADirectoryError(root)
+    server = ThreadingHTTPServer((host, port), partial(StaticHandler, directory=root))
+    server.site_root = root
+    server.site_admin = admin
+    server.python_bridge = PythonBridge()
+    server.cache_seconds = max(0, cache_seconds)
+    return server
 
 
-# =========================
-# MAIN
-# =========================
-def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="Serveur statique InformaticLi")
-    parser.add_argument("--host", default=HOST, help="Adresse d'ecoute")
+def argument_parser(default_host=HOST):
+    parser = argparse.ArgumentParser(description="Serveur local TEC")
+    parser.add_argument("--host", default=default_host, help="Adresse d’écoute")
     parser.add_argument("--port", type=int, default=PORT, help="Port HTTP")
-    parser.add_argument(
-        "--cache-secondes",
-        type=int,
-        default=CACHE_SECONDS,
-        help="Duree du cache navigateur (0 pour desactiver)",
-    )
-    parser.add_argument("--admin", action="store_true", help="Activer le compte admin pour les mises à jour de cette instance")
-    return parser.parse_args(argv)
+    parser.add_argument("--racine", type=Path, default=ROOT_DIR, help="Dossier du site TEC")
+    parser.add_argument("--cache-secondes", type=int, default=CACHE_SECONDS, help="Durée du cache (0 pour désactiver)")
+    parser.add_argument("--admin", action="store_true", help="Activer le compte administrateur de cette instance")
+    return parser
+
+
+def parse_args(argv=None):
+    return argument_parser().parse_args(argv)
+
+
+def serve(args):
+    try:
+        root = args.racine.resolve(strict=True)
+        admin = open_admin(root, args.host) if args.admin else None
+        server = create_server(args.host, args.port, root=root, admin=admin, cache_seconds=args.cache_secondes)
+    except (ValueError, OSError, KeyError) as exc:
+        print(f"Démarrage de TEC impossible : {exc}", file=sys.stderr)
+        return 1
+    with server:
+        server.can_restart = True
+        address = get_local_ip() if args.host == "0.0.0.0" else args.host
+        print(f"TEC · {root}\nhttp://{address}:{server.server_port}/\nArrêt avec Ctrl+C", flush=True)
+        if admin:
+            print("Administration activée pour cette instance.", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    if getattr(server, "restart_requested", False):
+        os.execv(sys.executable, [sys.executable, *sys.argv])
+    return 0
 
 
 def main(argv=None):
-    args = parse_args(argv)
-    os.chdir(ROOT_DIR)
-    ip = get_local_ip() if args.host == "0.0.0.0" else args.host
-
-    try:
-        admin = open_admin(ROOT_DIR, args.host) if args.admin else None
-    except (ValueError, OSError, KeyError) as exc:
-        print(f"Configuration de l’administration : {exc}", file=sys.stderr)
-        return 1
-    StaticHandler.cache_seconds = max(0, args.cache_secondes)
-    httpd = ThreadingHTTPServer((args.host, args.port), StaticHandler)
-    httpd.python_bridge = PythonBridge()
-    httpd.site_admin = admin
-    httpd.can_restart = True
-    if admin:
-        admin_address = admin.origin or f"http://127.0.0.1:{args.port}"
-        print(f"Administration activée pour {admin_address} (rubrique Administration).", flush=True)
-
-    print("\n========= Serveur WEB ============")
-    print(f"Racine  : {ROOT_DIR}")
-    print(f"URL     : http://{ip}:{args.port}/")
-    print("Arrêt   : CTRL+C")
-    print("===================================\n")
-
-    try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        httpd.server_close()
-        print("\nServeur arrêté.")
-    if getattr(httpd, "restart_requested", False):
-        os.execv(sys.executable, [sys.executable, *sys.argv])
+    return serve(parse_args(argv))
 
 
 if __name__ == "__main__":

@@ -23,14 +23,28 @@
     const entry=explanations[id] || {};
     const lang=entry[language()] ? language() : entry.fr ? 'fr' : Object.keys(entry)[0];
     const message=entry[lang] || tr('Vérifiez cette ligne.', 'Diese Zeile prüfen.', 'Check this line.');
-    const example=examples[id]?.[lang];
-    return includeExample && example ? message+'\n'+tr('Exemple','Beispiel','Example')+'\n'+example : message;
+    const sample=includeExample && example(workshop,key);
+    return sample ? message+'\n'+tr('Exemple','Beispiel','Example')+'\n'+sample : message;
+  }
+  function example(workshop,key) {
+    const id=workshop+'.'+key, texts=explanations[id];
+    if (!texts) return '';
+    const lang=texts[language()] ? language() : texts.fr ? 'fr' : Object.keys(texts)[0];
+    return examples[id]?.[lang] || '';
   }
   const htmlLintUrl=new URL('./dist/codemirror/html-lint.js?v=1',document.currentScript.src);
   const pending = new Set();
   function mount(field, mode, name) {
     if (field.tecView) return field.tecView;
     const primary = field.id === 'code';
+    const position = primary && document.getElementById('cursorPos');
+    function showPosition(state) {
+      if (!position) return;
+      const offset = state.selection.main.head;
+      const line = state.doc.lineAt(offset);
+      const label = `[${line.number},${offset - line.from + 1}]`;
+      if (position.textContent !== label) position.textContent = label;
+    }
     const initial = field.value;
     const host = document.createElement('div');
     host.className = primary ? 'tec-editor' : 'tec-editor tec-file-editor';
@@ -104,7 +118,10 @@
       cm.EditorView.updateListener.of(update => {
         if (update.docChanged) dirty = true;
         if (update.selectionSet) moved = true;
-        if (update.docChanged || update.selectionSet) schedule();
+        if (update.docChanged || update.selectionSet) {
+          showPosition(update.state);
+          schedule();
+        }
         if (update.transactions.some(t=>t.isUserEvent('undo') || t.isUserEvent('redo'))) queueMicrotask(flush);
       })];
     extensions.push(cm.EditorView.lineWrapping);
@@ -113,6 +130,7 @@
       languageMode.of(doc.length>128*1024 || doc.split('\n',1501).length>1500 ? largeLanguage : normalLanguage)]});
     const view = new cm.EditorView({parent:host,state:state(initial)});
     field.tecView = view;
+    showPosition(view.state);
     view.scrollDOM.addEventListener('scroll', () => { moved=true; schedule(); }, {passive:true});
     const selection = () => view.state.selection.main;
     const pos = n => Math.min(view.state.doc.length, Math.max(0,Number(n)||0));
@@ -137,6 +155,7 @@
     field.editorHistory={capture:()=>view.state,restore:saved=>{
       clearTimeout(timer);pending.delete(flush);dirty=moved=false;
       view.setState(saved instanceof cm.EditorState && saved.doc.toString()===field.value ? saved : state(field.value));
+      showPosition(view.state);
     }};
     field.disposeEditor=()=>{
       clearTimeout(timer);
@@ -152,7 +171,7 @@
     const row=view.state.doc.line(line);
     const from=Math.min(row.to,row.from+Math.max(0,column-1));
     view.dispatch(cm.setDiagnostics(view.state,[{from,to:Math.min(row.to,from+1),message,severity:'error'}]));
-    view.dispatch({selection:{anchor:from}, effects:cm.EditorView.scrollIntoView(from,{y:'center'})});
+    view.dispatch({selection:{anchor:from}, effects:[cm.markErrorLine.of(row.from),cm.EditorView.scrollIntoView(from,{y:'center'})]});
     view.focus();
   }
   const flushAll = () => [...pending].forEach(flush=>flush());
@@ -161,9 +180,9 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden) flushAll();});
   function clear(field) {
     const view=field?.tecView;
-    if (view) view.dispatch(cm.setDiagnostics(view.state,[]));
+    if (view) view.dispatch(cm.setDiagnostics(view.state,[]),{effects:cm.markErrorLine.of(null)});
   }
-  window.TecEditor={mount,locate,clear,flush:flushAll,tr,explain};
+  window.TecEditor={mount,locate,clear,flush:flushAll,tr,explain,example};
   document.addEventListener('DOMContentLoaded',()=>{
     const field=document.getElementById('code'), lab=document.body.dataset.app;
     if (field && modes[lab]) mount(field,lab==='javascript'?'html':lab);

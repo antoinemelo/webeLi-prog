@@ -14,3 +14,23 @@ if (toolGrid) {
   sortTools();
 }
 Theme.init({canWrite: true});
+
+const releaseNumber = document.querySelector('[data-release]');
+if (releaseNumber) {
+  fetch(releaseNumber.dataset.release, {cache:'no-cache'})
+    .then(response => response.ok ? response.json() : null)
+    .then(manifest => {
+      if (manifest?.application !== 'webeLi-tec' || typeof manifest.version !== 'string') return;
+      releaseNumber.lastElementChild.textContent = manifest.version;
+      releaseNumber.hidden = false;
+    })
+    .catch(() => {}); // An incomplete local copy still provides navigation.
+
+  function updateIconTitles() {
+    for (const link of document.querySelectorAll('.site-footer nav a')) {
+      link.title = link.querySelector('.sr-only').textContent;
+    }
+  }
+  updateIconTitles();
+  document.addEventListener('tec-language-change', updateIconTitles);
+}

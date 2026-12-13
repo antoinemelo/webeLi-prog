@@ -13,12 +13,12 @@
 	<!-- Bootstrap & Icons -->
 	<link rel="stylesheet" href="../../assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
 	<link rel="stylesheet" href="../../assets/css/dist/bootstrap@5.3.8/bootstrap_min.css">
-	<link rel="stylesheet" href="../../assets/css/app.css?v=tec-colors-2">
+	<link rel="stylesheet" href="../../assets/css/app.css?v=tec-diagnostics-3">
 
 	<script src="../../assets/js/visits.js" defer></script>
-  <script src="../../assets/js/dist/codemirror/editor.js?v=tec-colors-2"></script>
-  <script src="../../assets/js/tec-editor.js?v=tec-colors-2"></script>
-  <script src="../../assets/js/app.js?v=tec-ide-1"></script>
+  <script src="../../assets/js/dist/codemirror/editor.js?v=tec-diagnostics-3"></script>
+  <script src="../../assets/js/tec-editor.js?v=tec-workspace-2"></script>
+  <script src="../../assets/js/app.js?v=tec-workspace-2"></script>
 	<script src="../../assets/js/dist/jszip@3.10.1/jszip_min.js"></script>
 		<script src="../../assets/js/dist/brython@3.13.2/brython_min.js"></script>
 		<script src="../../assets/js/dist/brython@3.13.2/brython_stdlib.js"></script>
@@ -369,6 +369,7 @@ turtle.done()</code></pre>
 		  </ul>
 		</div>
         <div class="modal-footer border-secondary">
+          <a class="btn btn-sm btn-outline-light" href="../index.html#python" target="_blank" rel="noopener" data-i18n="guideWorkshopLink">Guide de cet atelier</a>
           <button type="button" class="btn btn-sm btn-outline-light" data-bs-dismiss="modal">Fermer</button>
         </div>
       </div>
@@ -384,11 +385,11 @@ turtle.done()</code></pre>
 
 	<!-- Bootstrap JS (modal) -->
 	<script src="../../assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js" defer></script>
-	<script src="../../assets/js/dico.js?v=20261111-projects"></script>
+	<script src="../../assets/js/dico.js?v=tec-guides-2"></script>
 	<script src="../../assets/js/python-scripts.js?v=tec-ide-1"></script>
 	<script src="../../assets/js/python-files.js?v=20261111-projects"></script>
 	<script src="../../assets/js/python-turtle.js"></script>
-	<script src="../../assets/js/python-execution.js?v=tec-python-diagnostics-2"></script>
+	<script src="../../assets/js/python-execution.js?v=tec-python-diagnostics-3"></script>
 	<script src="../../assets/js/theme.js"></script>
 	<script>
 		Theme.init({ canWrite:false });  // applique + suit, sans changer localStorage
@@ -412,108 +413,10 @@ turtle.done()</code></pre>
 			}
 		});
 
-		document.addEventListener("DOMContentLoaded", () => {
-		  // Détection langue depuis <html lang="">
-		  const lang = document.documentElement.lang || "inconnue";
-		  const elLang = document.getElementById("currentLang");
-		  if (elLang) elLang.textContent = lang;
 
-		  // Détection atelier depuis <body data-app="">
-		  const app = document.body.dataset.app || document.title || "atelier";
-		  const elApp = document.getElementById("currentApp");
-		  if (elApp) elApp.textContent = app;
-		});
 
-		(function () {
-		  const $langSpan = document.getElementById("currentLang");
-		  const $appSpan  = document.getElementById("currentApp");
-		  const $frame    = document.getElementById("helpFrame");
-		  const app = (document.body.dataset.app || ($appSpan?.textContent || "atelier")).toLowerCase();
-
-		  function short2(str) {
-			return (str || "").toString().trim().slice(0,2).toLowerCase();
-		  }
-
-		  function getCurrentLang() {
-			// 1) URL courante ?lang=xx
-			const p = new URLSearchParams(window.location.search);
-			if (p.get("lang")) return short2(p.get("lang"));
-
-			// 2) <html lang="xx"> ou <html data-lang="xx">
-			const html = document.documentElement;
-			if (html.hasAttribute("lang") && html.getAttribute("lang")) return short2(html.getAttribute("lang"));
-			if (html.dataset && html.dataset.lang) return short2(html.dataset.lang);
-
-			// 3) localStorage (si présent, mais non requis)
-			const keys = ["lang","i18n_lang","locale","language"];
-			for (const k of keys) {
-			  const v = localStorage.getItem(k);
-			  if (v) return short2(v);
-			}
-
-			// 4) navigateur
-			if (navigator.language) return short2(navigator.language);
-
-			// 5) défaut
-			return "fr";
-		  }
-
-		function updateHelp() {
-		  const lang = getCurrentLang();
-		  if ($langSpan) $langSpan.textContent = lang;
-		  if ($appSpan)  $appSpan.textContent  = app;
-
-		  const url = `../../assets/aide/?atelier=${encodeURIComponent(app)}&lang=${encodeURIComponent(lang)}`;
-
-		  // Desktop
-		  const frameDesktop = document.getElementById("helpFrame");
-		  if (frameDesktop && frameDesktop.src !== url) {
-			frameDesktop.src = url;
-		  }
-
-		  // Mobile
-		  const frameMobile = document.getElementById("helpFrameMobile");
-		  if (frameMobile && frameMobile.src !== url) {
-			frameMobile.src = url;
-		  }
-		}
-
-		// Mise à jour initiale
-		updateHelp();
-
-		// Recalcul quand on ouvre le volet desktop
-		const panelDesktop = document.getElementById("sidePanel");
-		if (panelDesktop) {
-		  panelDesktop.addEventListener("show.bs.offcanvas", updateHelp);
-		}
-
-		// Recalcul quand on ouvre le volet mobile
-		const panelMobile = document.getElementById("menuMobile");
-		if (panelMobile) {
-		  panelMobile.addEventListener("show.bs.offcanvas", updateHelp);
-		}
-
-		// Recalcul si <html lang=""> change (ex: switch langue)
-		const obs = new MutationObserver(updateHelp);
-		obs.observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "data-lang"] });
-		})();
-
-		// --- Affichage ligne/colonne dans #cursorPos ---
 		(function() {
 		  const ta = document.getElementById('code');
-		  const posEl = document.getElementById('cursorPos');
-		  if (!ta || !posEl) return;
-
-		  function updateCursorPos() {
-			const pos = ta.selectionStart;
-			const textUptoPos = ta.value.substring(0, pos);
-			const lines = textUptoPos.split("\n");
-			const line = lines.length;                              // ligne courante (1-based)
-			const col = (lines[lines.length - 1] || "").length + 1; // colonne courante (1-based)
-			posEl.textContent = `[${line},${col}]`;
-		  }
-
-		  // Éviter que le navigateur ouvre le fichier directement
 		  ta.addEventListener('dragover', e => {
 			e.preventDefault();
 			ta.classList.add('dragover');
@@ -542,63 +445,8 @@ turtle.done()</code></pre>
 			  workspace.endFileOperation();
 			}
 		  });
-  
-		  // init + mise à jour
-		  updateCursorPos();
-		  ["click","keyup","input","scroll"].forEach(evt =>
-			ta.addEventListener(evt, updateCursorPos)
-		  );
 		})();
 
-		// Ajout focus auto dans la barre de recherche
-		function focusHelpSearch() {
-		  const frame = document.getElementById("helpFrame");
-		  if (!frame) return;
-
-		  try {
-			// Cas same-origin : accès direct
-			const input = frame.contentDocument?.getElementById("search");
-			if (input) {
-			  input.focus();
-			  return;
-			}
-		  } catch (err) {
-			// Cas cross-origin : on bascule sur postMessage
-			frame.contentWindow?.postMessage({ action: "focusSearch" }, "*");
-		  }
-		}
-
-		// Quand le volet aide s’ouvre
-		document.getElementById("sidePanel")
-		  ?.addEventListener("shown.bs.offcanvas", focusHelpSearch);
-
-		document.getElementById("menuMobile")
-		  ?.addEventListener("shown.bs.offcanvas", focusHelpSearch);
-
-		(function() {
-		  const leftPane = document.querySelector(".pane.left");
-		  if (!leftPane) return;
-
-		  // largeur minimale avant bascule en mode compact
-		  const MIN_WIDTH = 540;  // Ajustable
-
-		  function updateCompactMode() {
-			const w = leftPane.getBoundingClientRect().width;
-
-			if (w < MIN_WIDTH) {
-			  document.body.classList.add("compact-toolbar");
-			} else {
-			  document.body.classList.remove("compact-toolbar");
-			}
-		  }
-
-		  // Observateur de redimensionnement
-		  const ro = new ResizeObserver(updateCompactMode);
-		  ro.observe(leftPane);
-
-		  // Appel initial
-		  updateCompactMode();
-		})();
 	</script>
 </body>
 </html>

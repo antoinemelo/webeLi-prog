@@ -241,6 +241,41 @@ const fs = require('node:fs/promises');
     await click(sql, 'run'); await idle(sql);
     assert.equal(await sql.locator('#output tbody tr').count(), 2);
     console.log('OK SQL: migration, three scripts, independent undo/caret, shared database/results, reset/reload/errors, script and SQLite import/export, valid project ZIP.');
+    const typing = await browser.newPage({locale: 'fr-CH'});
+    typing.on('pageerror', error => errors.push(error.message));
+    await typing.goto(new URL('labs/dactylo/', base).href);
+    await typing.waitForFunction(() => !document.getElementById('btnStart').disabled);
+    await typing.locator('label[for="dispCards"]').click();
+    await typing.evaluate(() => loadCustomText('a\n"b'));
+    await typing.locator('#btnStart').click();
+    const area = typing.locator('#typingArea');
+    await area.pressSequentially('a');
+    assert.equal(await typing.locator('.enter.current').count(), 1);
+    await area.press('Enter');
+    assert.match(await typing.locator('#lineCounter').innerText(), /2ème ligne/);
+    await area.pressSequentially('"');
+    assert(await area.isEnabled());
+    await area.pressSequentially('b');
+    assert(await area.isDisabled());
+    await typing.locator('#modalBravo.show').waitFor();
+    const progress = await typing.evaluate(async () => {
+      await databaseReady();
+      const scores = () => JSON.parse(localStorage.getItem('typing_scores'));
+      const before = scores();
+      const file = new File([progressBytes()], 'progression.db');
+      let rejected = false;
+      try { await importProgressFile(new File(['abc'], 'invalide.db')); }
+      catch { rejected = true; }
+      const retained = scores();
+      localStorage.setItem('typing_scores', '{}');
+      await importProgressFile(file);
+      return {before, retained, restored:scores(), rejected};
+    });
+    assert(progress.rejected && progress.before.custom);
+    assert.deepEqual(progress.retained, progress.before);
+    assert.deepEqual(progress.restored, progress.before);
+    console.log('OK Dactylo : fin de ligne, dernière frappe, import invalide et aller-retour des scores.');
+
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

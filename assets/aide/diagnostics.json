@@ -1,9 +1,9 @@
 {
   "entries": {
     "css.SyntaxError": {
-      "de": "Syntax hier oder unmittelbar davor prüfen.",
-      "en": "Check syntax here or immediately before this point.",
-      "fr": "Syntaxe à vérifier ici ou juste avant."
+      "de": "Suchen Sie die markierte Regel. Zwischen Eigenschaft und Wert steht ein Doppelpunkt, zwischen zwei Deklarationen ein Semikolon. Prüfen Sie auch die schliessende Klammer der vorherigen Regel.",
+      "en": "Find the marked rule. Inside its braces, put a colon between property and value and a semicolon between declarations. Check that the previous rule is closed.",
+      "fr": "Repérez la règle signalée. Dans ses accolades, séparez la propriété de sa valeur par : et deux déclarations par un point-virgule. Vérifiez aussi la fermeture de la règle précédente."
     },
     "html.DuplicateAttribute": {
       "de": "Das Attribut kommt zweimal vor. Eine Angabe behalten, mehrere Klassen durch Leerzeichen trennen.",
@@ -66,19 +66,19 @@
       "fr": "Cet élément HTML est vide par définition. Il se termine à la fin de sa balise ouvrante. Retirez la balise fermante."
     },
     "javascript.ReferenceError": {
-      "de": "Variablennamen und Ladereihenfolge der Skripte prüfen.",
-      "en": "Check the variable name and script load order.",
-      "fr": "Vérifiez le nom de la variable et l’ordre de chargement des scripts."
+      "de": "Der Name aus der Konsole ist unbekannt oder wird vor der Initialisierung verwendet. Prüfen Sie die Schreibweise und ob die Deklaration an dieser Stelle erreichbar ist.",
+      "en": "The name in the console is unknown or used before initialization. Check its spelling and case, and that its declaration is in scope.",
+      "fr": "Le nom indiqué dans la console est inconnu ou utilisé avant son initialisation. Comparez les majuscules avec sa déclaration et vérifiez que celle-ci est accessible à cet endroit."
     },
     "javascript.SyntaxError": {
-      "de": "Syntax hier oder unmittelbar davor prüfen.",
-      "en": "Check syntax here or immediately before this point.",
-      "fr": "Syntaxe à vérifier ici ou juste avant."
+      "de": "JavaScript kann die Anweisung nicht lesen. Prüfen Sie am markierten Zeichen und am Ende der vorherigen Zeile Anführungszeichen und die Klammerpaare (), [] und {}.",
+      "en": "JavaScript cannot parse this statement. At the console marker and the end of the line above, check quotes and matching (), [] and {}.",
+      "fr": "JavaScript ne peut pas lire cette instruction. Suivez le repère de la console, puis vérifiez les guillemets et les paires (), [] et {} autour de lui et à la fin de la ligne précédente."
     },
     "javascript.TypeError": {
-      "de": "Wert und Eigenschaften des Objekts prüfen.",
-      "en": "Check the value and properties of this object.",
-      "fr": "Vérifiez la valeur et les propriétés de cet objet."
+      "de": "Die Operation passt nicht zum Wert. Prüfen Sie bei «is not a function» den Ausdruck vor (). Bei «Cannot read properties of null» prüfen Sie, ob das gesuchte Element zu diesem Zeitpunkt schon existiert.",
+      "en": "The operation does not fit the value. For “is not a function”, inspect the expression before (). For “Cannot read properties of null”, check that the element exists when it is looked up.",
+      "fr": "Une opération ne convient pas à la valeur reçue. Pour « is not a function », vérifiez ce qui précède (). Pour « Cannot read properties of null », vérifiez que l’élément recherché existe au moment de la recherche."
     },
     "javascript.default": {
       "de": "Konsolenmeldung an der angegebenen Zeile prüfen.",
@@ -86,29 +86,44 @@
       "fr": "Consultez le message de la console à la ligne indiquée."
     },
     "markdown.UnclosedFence": {
-      "de": "Codeblock bis zum Dokumentende geöffnet.",
-      "en": "Code block extends to the end of the document.",
-      "fr": "Bloc de code ouvert jusqu’à la fin du document."
+      "de": "Der Codeblock reicht bis zum Dokumentende. Für normalen Text setzen Sie die Begrenzung auf eine eigene Zeile. Verwenden Sie dasselbe Zeichen (Backtick oder Tilde) mindestens so oft wie am Anfang.",
+      "en": "The code block runs to the end of the document. To resume normal text, put the closing fence on its own line. Use the same character (backtick or tilde) at least as many times as in the opening fence.",
+      "fr": "Le bloc de code continue jusqu’à la fin du document. Pour reprendre le texte normal, ajoutez une ligne contenant uniquement la clôture : au moins autant de caractères identiques (accents graves ou tildes) qu’à l’ouverture."
     },
     "python.AttributeError": {
       "de": "Das Objekt besitzt dieses Attribut nicht. Typ und Schreibweise nach dem Punkt prüfen.",
       "en": "This object has no such attribute or method. Check its type and the spelling after the dot.",
       "fr": "Cet objet ne possède pas l’attribut ou la méthode demandée. Vérifiez son type et l’orthographe après le point."
     },
+    "python.CancelledInput": {
+      "de": "Die Eingabe für input() wurde abgebrochen. Starten Sie das Skript erneut, geben Sie eine Antwort ein und bestätigen Sie mit Enter.",
+      "en": "The input() prompt was cancelled. Run the script again, enter your answer and press Enter.",
+      "fr": "La fenêtre de saisie a été annulée pendant input(). Relancez le script, entrez votre réponse, puis validez avec Entrée."
+    },
+    "python.DictionaryColon": {
+      "de": "Im Wörterbuch folgt auf jeden Schlüssel ein Doppelpunkt und dann der Wert. Ein Komma trennt zwei vollständige Paare.",
+      "en": "In a dictionary, put : between each key and its value. Use a comma between complete pairs.",
+      "fr": "Dans un dictionnaire, chaque clé est suivie de : puis de sa valeur. La virgule suivante sépare deux paires complètes."
+    },
+    "python.ExpectedIndent": {
+      "de": "Nach dem Doppelpunkt fehlt die erste eingerückte Anweisung. Rücken Sie diese gegenüber dem Blockkopf um vier Leerzeichen ein. Für einen vorerst leeren Block schreiben Sie dort pass.",
+      "en": "Python needs a first statement inside the block. Indent it four spaces past the header. To leave the block empty for now, indent pass there.",
+      "fr": "Python attend la première instruction du bloc après le deux-points. Décalez cette instruction de quatre espaces par rapport à la ligne qui ouvre le bloc. Si le bloc doit rester vide, écrivez pass avec ce retrait."
+    },
     "python.FileNotFoundError": {
-      "de": "Die Datei fehlt. Namen, Erweiterung und Dateien im Workshopprojekt prüfen.",
-      "en": "The requested file is missing. Check the name, extension and files in this workshop project.",
-      "fr": "Le fichier demandé est absent. Vérifiez le nom, l’extension et les fichiers présents dans le projet de l’atelier."
+      "de": "Python kann die Datei im Projekt nicht finden. Vergleichen Sie Name, Endung und Grossschreibung mit dem Argument von open(). Laden Sie eine vorhandene Datei zuerst ins Projekt.",
+      "en": "Python cannot find the file in the project. Compare the full name, extension and letter case with the argument to open(). Add an existing file to the project before reading it.",
+      "fr": "Python essaie d’ouvrir un fichier qui manque dans le projet. Comparez son nom complet, son extension et ses majuscules avec le nom passé à open(). Pour lire un fichier existant, ouvrez-le d’abord dans le projet."
     },
     "python.ImportError": {
-      "de": "Der Import ist fehlgeschlagen. Bei from … import … den exportierten Namen überprüfen.",
-      "en": "The import failed. For from … import … check that the requested name is exported by the module.",
-      "fr": "Le module a été trouvé mais l’importation a échoué. Pour from … import …, vérifiez que le nom demandé appartient au module."
+      "de": "Der Import konnte nicht abgeschlossen werden. Prüfen Sie bei from … import … den Namen im Modul. Bei «partially initialized» prüfen Sie, ob zwei Module einander importieren.",
+      "en": "The import could not finish. With from … import …, check that the requested name exists in the module. For “partially initialized”, check whether two modules import each other.",
+      "fr": "Python n’a pas pu terminer cette importation. Avec from … import …, vérifiez le nom demandé dans le module. Si le message indique « partially initialized », vérifiez si deux modules s’importent mutuellement."
     },
     "python.IndentationError": {
-      "de": "Einrückung passt nicht zum Block. Nach dem Doppelpunkt einrücken und Anweisungen im selben Block ausrichten.",
-      "en": "Indentation does not match the block. Indent after the colon and align statements at the same level.",
-      "fr": "Le retrait de cette ligne ne correspond pas au bloc. Indentez après les deux-points et alignez les instructions d’un même bloc."
+      "de": "Der Zeilenanfang liegt zwischen zwei Einrückungsebenen. Entscheiden Sie, zu welchem Block die Anweisung gehört, und richten Sie sie an einer anderen Anweisung dieses Blocks aus.",
+      "en": "The start of this line falls between two indentation levels. Decide which block it belongs to, then line it up with another statement in that block.",
+      "fr": "Le premier caractère de cette ligne tombe entre deux niveaux de retrait. Décidez à quel bloc elle appartient, puis alignez-la sur une autre instruction de ce bloc."
     },
     "python.IndexError": {
       "de": "Der Index liegt außerhalb der Sequenz. Bei 0 beginnen und die Länge einer eventuell leeren Sequenz prüfen.",
@@ -141,9 +156,14 @@
       "fr": "Le texte commence par un guillemet. Ajoutez le guillemet fermant avant la parenthèse."
     },
     "python.MissingColon": {
-      "de": "Am Blockanfang fehlt wahrscheinlich der Doppelpunkt. Den Block darunter einrücken.",
-      "en": "The block header probably needs a colon. Indent the block on the next line.",
-      "fr": "Il manque probablement les deux-points à la fin de l’en-tête du bloc. Placez ensuite le corps sur une ligne indentée."
+      "de": "Setzen Sie am Ende des Blockkopfs einen Doppelpunkt, vor einem allfälligen Kommentar. Er kennzeichnet den Beginn des Blocks.",
+      "en": "Add : at the end of the block header, before any comment. The colon marks the start of the block.",
+      "fr": "Ajoutez le signe « : » à la fin de la ligne qui ouvre le bloc, avant un éventuel commentaire. Il indique à Python que les instructions du bloc vont suivre."
+    },
+    "python.MissingComma": {
+      "de": "Zwei Ausdrücke stehen nebeneinander. Zwei Listenelemente oder Argumente brauchen ein Komma. Für eine Rechnung setzen Sie den passenden Operator ein.",
+      "en": "Two expressions appear side by side. Separate list items or arguments with a comma. If you intended a calculation, supply the operator.",
+      "fr": "Python a rencontré deux expressions successives. Si ce sont deux éléments d’une liste ou deux arguments, séparez-les par une virgule. Si vous vouliez calculer un résultat, indiquez l’opérateur."
     },
     "python.MissingOpeningQuote": {
       "de": "Vor dem Text fehlt das öffnende Anführungszeichen. Verwenden Sie dasselbe Zeichen vor und nach dem Text.",
@@ -176,9 +196,14 @@
       "fr": "Python ne peut pas lire cette instruction. Vérifiez les séparateurs, les délimiteurs et la fin de la ligne précédente. Ouvrez le message original pour voir le repère de Python."
     },
     "python.TabError": {
-      "de": "Tabulatoren und Leerzeichen ergeben widersprüchliche Einrückungen. Im Block einheitlich einrücken.",
-      "en": "Tabs and spaces produce inconsistent indentation. Use one indentation style throughout the block.",
-      "fr": "Des tabulations et des espaces donnent des retraits incompatibles. Utilisez la même indentation dans tout le bloc."
+      "de": "Tabulatoren und Leerzeichen ergeben unterschiedliche Einrückungsebenen. Ersetzen Sie die Tabulatoren im Block durch Leerzeichen und richten Sie gleichrangige Anweisungen aus. Manche Kombinationen laufen im Browser und lösen in Python auf dem Computer einen TabError aus.",
+      "en": "Tabs and spaces give inconsistent indentation levels. Replace the tabs in this block with spaces and line up statements at the same level. Some mixtures work in the browser but raise TabError in desktop Python.",
+      "fr": "Des tabulations et des espaces donnent des niveaux de retrait incompatibles. Remplacez les tabulations du bloc par des espaces et alignez les instructions de même niveau. Certaines combinaisons passent dans le navigateur mais provoquent TabError avec Python sur ordinateur."
+    },
+    "python.TextAndNumber": {
+      "de": "Mit + wird hier Text mit einem anderen Typ kombiniert. Zum Anzeigen verwenden Sie in print ein Komma. Für eine Addition wandeln Sie die Eingabe zuerst mit int oder float in eine Zahl um.",
+      "en": "Here + combines text with a value of a different type. To display both, separate them with a comma in print. For arithmetic, convert the input to a number with int or float first.",
+      "fr": "L’opérateur + essaie ici d’assembler du texte avec une valeur d’un autre type. Pour afficher les deux, utilisez print avec une virgule. Pour additionner des nombres, convertissez d’abord la saisie avec int ou float."
     },
     "python.TypeError": {
       "de": "Eine Operation erhält einen unerwarteten Typ. Typen in der Meldung prüfen und den Wert bei Bedarf umwandeln.",
@@ -196,9 +221,19 @@
       "fr": "Un crochet ou une accolade reste ouvert. Fermez la liste, l’index ou le dictionnaire avant de commencer une autre instruction."
     },
     "python.UnclosedParenthesis": {
-      "de": "Eine öffnende Klammer ist noch offen. Schließen Sie den Aufruf mit einer Klammer.",
-      "en": "An opening parenthesis is still open. Add the closing parenthesis at the end of this call.",
-      "fr": "Une parenthèse ouvrante reste ouverte. Ajoutez la parenthèse fermante à la fin de cet appel."
+      "de": "Zu einer öffnenden Klammer fehlt das Gegenstück. Setzen Sie ) dort, wo ihr Inhalt endet. Bei verschachtelten Aufrufen schliessen Sie zuerst den inneren.",
+      "en": "An opening parenthesis has no matching closer. Insert ) where its contents should end. In nested calls, close the inner call first.",
+      "fr": "Une parenthèse ouvrante reste sans fermeture. Repérez où son contenu doit finir et insérez ) à cet endroit. Pour des appels imbriqués, fermez d’abord l’appel intérieur."
+    },
+    "python.UnexpectedCloser": {
+      "de": "Eine schliessende Klammer hat keine passende öffnende Klammer. Prüfen Sie die Paare bis zur markierten Stelle und entfernen Sie eine überzählige Klammer.",
+      "en": "A closing delimiter has no matching opener. Check the pairs up to the marked character and remove an extra closer if needed.",
+      "fr": "Python rencontre une parenthèse, un crochet ou une accolade de fermeture sans ouverture correspondante. Repérez le signe indiqué par le curseur et vérifiez ses paires avant de le retirer."
+    },
+    "python.UnexpectedIndent": {
+      "de": "Diese Zeile ist eingerückt, obwohl hier kein neuer Block beginnt. Richten Sie das erste Zeichen an der vorherigen Anweisung desselben Blocks aus.",
+      "en": "This line starts farther to the right although no block begins here. Align its first character with the previous statement in the same block.",
+      "fr": "Cette ligne commence trop à droite alors qu’aucun nouveau bloc ne s’ouvre ici. Alignez son premier caractère sur celui de l’instruction précédente du même bloc."
     },
     "python.UnterminatedString": {
       "de": "Eine Zeichenkette wurde nicht passend geschlossen. Anführungszeichen und Escapezeichen prüfen.",
@@ -216,9 +251,9 @@
       "fr": "Le diviseur vaut zéro lors de cette opération. Avant une division ou un modulo, traitez le cas où le diviseur vaut 0."
     },
     "python.default": {
-      "de": "Diese und die vorherige Zeile prüfen.",
-      "en": "Check this line and the previous line.",
-      "fr": "Vérifiez cette ligne et la ligne précédente."
+      "de": "Lesen Sie den Ausnahmetyp und die letzte Zeile der Python-Meldung. Suchen Sie den genannten Wert oder Namen in der Anweisung. Geben Sie die Werte unmittelbar davor aus und starten Sie das Skript erneut.",
+      "en": "Read the exception type and the last line of the Python message. Find the named value or variable in your statement. Print its value just before that statement and run again.",
+      "fr": "Lisez le type d’exception et la dernière ligne du message de Python. Repérez dans votre instruction la valeur ou le nom cité. Affichez les valeurs juste avant cette instruction, puis relancez le script."
     },
     "sql.AggregateMisuse": {
       "de": "Aggregatfunktion an unzulässiger Stelle. WHERE für Zeilen und HAVING für Gruppen verwenden.",
@@ -251,9 +286,9 @@
       "fr": "Deux colonnes de la définition portent le même nom. Attribuez un nom distinct à chacune."
     },
     "sql.ForeignKeyConstraint": {
-      "de": "Der Fremdschlüssel würde ungültig. Referenzierte Zeile und abhängige Zeilen prüfen.",
-      "en": "The relationship would be broken. Check the referenced row when inserting and dependent rows when deleting.",
-      "fr": "La relation entre les lignes serait rompue. À l’insertion, vérifiez que la clé référencée existe. À la suppression, vérifiez les lignes qui en dépendent."
+      "de": "Ein Fremdschlüssel verbindet zwei Tabellen. Beim Einfügen muss der zugehörige Elterneintrag bereits existieren. Prüfen Sie vor dem Löschen eines Elterneintrags, welche Einträge noch auf ihn verweisen.",
+      "en": "A foreign key links two tables. Insert the parent row before a child that refers to it. Before deleting a parent, check which child rows still refer to it.",
+      "fr": "Une clé étrangère relie deux tables. Pour ajouter une ligne enfant, créez d’abord la ligne parent référencée. Pour supprimer un parent, cherchez quels enfants pointent encore vers lui."
     },
     "sql.IncompleteInput": {
       "de": "Die Anweisung endet zu früh. Offene Klammern und unvollständige Klauseln prüfen.",
@@ -276,9 +311,9 @@
       "fr": "SQLite ne trouve pas cette table dans la base ouverte. Vérifiez son nom dans le schéma et exécutez CREATE TABLE avant la requête si nécessaire."
     },
     "sql.NotNullConstraint": {
-      "de": "Die Spalte verlangt einen Wert. Bei INSERT oder UPDATE angeben oder einen vorgesehenen Standardwert nutzen.",
-      "en": "This column requires a value. Supply it in INSERT or UPDATE or use a defined default.",
-      "fr": "Cette colonne exige une valeur. Indiquez-la dans INSERT ou UPDATE, ou utilisez une valeur par défaut prévue par le schéma."
+      "de": "Die nach «NOT NULL constraint failed» genannte Spalte braucht einen Wert. Geben Sie ihn in INSERT an oder lassen Sie die Spalte weg, wenn ein Standardwert definiert ist. Weisen Sie ihr in UPDATE einen Wert ungleich NULL zu.",
+      "en": "The column named after “NOT NULL constraint failed” needs a value. Supply it in INSERT, or omit the column if it has a default. In UPDATE, assign a value other than NULL.",
+      "fr": "La colonne citée après « NOT NULL constraint failed » exige une valeur. Dans INSERT, donnez-lui une valeur ou omettez-la si le schéma prévoit une valeur par défaut. Dans UPDATE, attribuez-lui une valeur différente de NULL."
     },
     "sql.SyntaxError": {
       "de": "Bei « near » konnte SQLite nicht weiterlesen. Auch das vorherige Wort oder Komma prüfen.",
@@ -311,12 +346,17 @@
       "fr": "Le nombre d’arguments de la fonction est incorrect. Vérifiez sa signature et les virgules entre arguments."
     },
     "sql.default": {
-      "de": "Anweisung und Satzzeichen prüfen.",
-      "en": "Check this statement and its punctuation.",
-      "fr": "Vérifiez cette instruction et sa ponctuation."
+      "de": "Lesen Sie die SQLite-Meldung unter der Erklärung. Führen Sie die betroffene Abfrage einzeln aus und vergleichen Sie ihre Tabellen und Spalten mit dem Schema der offenen Datenbank.",
+      "en": "Read the SQLite message below the explanation. Run the affected statement on its own and compare its table and column names with the schema of the open database.",
+      "fr": "Lisez le message de SQLite sous l’explication. Exécutez la requête concernée seule, puis vérifiez les tables et colonnes qu’elle utilise dans le schéma de la base ouverte."
     }
   },
   "examples": {
+    "css.SyntaxError": {
+      "de": "h1 { color: teal; font-size: 2rem; }",
+      "en": "h1 { color: teal; font-size: 2rem; }",
+      "fr": "h1 { color: teal; font-size: 2rem; }"
+    },
     "html.DuplicateAttribute": {
       "de": "<p class=\"intro important\">Bonjour</p>",
       "en": "<p class=\"intro important\">Bonjour</p>",
@@ -377,15 +417,50 @@
       "en": "<img src=\"photo.jpg\" alt=\"Vue du lac\">",
       "fr": "<img src=\"photo.jpg\" alt=\"Vue du lac\">"
     },
+    "javascript.ReferenceError": {
+      "de": "const score = 7;\nconsole.log(score);",
+      "en": "const score = 7;\nconsole.log(score);",
+      "fr": "const score = 7;\nconsole.log(score);"
+    },
+    "javascript.SyntaxError": {
+      "de": "const valeurs = [2, 3];\nconsole.log(valeurs[0]);",
+      "en": "const valeurs = [2, 3];\nconsole.log(valeurs[0]);",
+      "fr": "const valeurs = [2, 3];\nconsole.log(valeurs[0]);"
+    },
+    "javascript.TypeError": {
+      "de": "const titre = document.querySelector(\"h1\");\nif (titre) console.log(titre.textContent);",
+      "en": "const titre = document.querySelector(\"h1\");\nif (titre) console.log(titre.textContent);",
+      "fr": "const titre = document.querySelector(\"h1\");\nif (titre) console.log(titre.textContent);"
+    },
+    "markdown.UnclosedFence": {
+      "de": "~~~python\nprint(42)\n~~~",
+      "en": "~~~python\nprint(42)\n~~~",
+      "fr": "~~~python\nprint(42)\n~~~"
+    },
     "python.AttributeError": {
       "de": "texte = \"bonjour\"\nprint(texte.upper())",
       "en": "texte = \"bonjour\"\nprint(texte.upper())",
       "fr": "texte = \"bonjour\"\nprint(texte.upper())"
     },
+    "python.CancelledInput": {
+      "de": "nom = input(\"Nom ? \")\nprint(nom)",
+      "en": "nom = input(\"Nom ? \")\nprint(nom)",
+      "fr": "nom = input(\"Nom ? \")\nprint(nom)"
+    },
+    "python.DictionaryColon": {
+      "de": "scores = {\"Ada\": 3, \"Lin\": 5}",
+      "en": "scores = {\"Ada\": 3, \"Lin\": 5}",
+      "fr": "scores = {\"Ada\": 3, \"Lin\": 5}"
+    },
+    "python.ExpectedIndent": {
+      "de": "for n in range(3):\n    print(n)",
+      "en": "for n in range(3):\n    print(n)",
+      "fr": "for n in range(3):\n    print(n)"
+    },
     "python.FileNotFoundError": {
-      "de": "with open(\"notes.txt\", \"w\") as f:\n    f.write(\"Bonjour\")\nwith open(\"notes.txt\") as f:\n    print(f.read())",
-      "en": "with open(\"notes.txt\", \"w\") as f:\n    f.write(\"Bonjour\")\nwith open(\"notes.txt\") as f:\n    print(f.read())",
-      "fr": "with open(\"notes.txt\", \"w\") as f:\n    f.write(\"Bonjour\")\nwith open(\"notes.txt\") as f:\n    print(f.read())"
+      "de": "with open(\"notes.txt\") as fichier:\n    print(fichier.read())",
+      "en": "with open(\"notes.txt\") as fichier:\n    print(fichier.read())",
+      "fr": "with open(\"notes.txt\") as fichier:\n    print(fichier.read())"
     },
     "python.ImportError": {
       "de": "from math import sqrt\nprint(sqrt(9))",
@@ -428,9 +503,14 @@
       "fr": "print(\"Bonjour\")"
     },
     "python.MissingColon": {
-      "de": "if 2 > 1:\n    print(\"Oui\")",
-      "en": "if 2 > 1:\n    print(\"Oui\")",
-      "fr": "if 2 > 1:\n    print(\"Oui\")"
+      "de": "for n in range(3):\n    print(n)",
+      "en": "for n in range(3):\n    print(n)",
+      "fr": "for n in range(3):\n    print(n)"
+    },
+    "python.MissingComma": {
+      "de": "points = [3, 5]\nprint(points)",
+      "en": "points = [3, 5]\nprint(points)",
+      "fr": "points = [3, 5]\nprint(points)"
     },
     "python.MissingOpeningQuote": {
       "de": "print(\"Hello world\")",
@@ -457,15 +537,15 @@
       "en": "def compte(n):\n    if n <= 0:\n        return\n    compte(n - 1)",
       "fr": "def compte(n):\n    if n <= 0:\n        return\n    compte(n - 1)"
     },
-    "python.SyntaxError": {
-      "de": "coordonnees = (3, 4)\nprint(coordonnees)",
-      "en": "coordonnees = (3, 4)\nprint(coordonnees)",
-      "fr": "coordonnees = (3, 4)\nprint(coordonnees)"
-    },
     "python.TabError": {
       "de": "for n in range(2):\n    print(n)",
       "en": "for n in range(2):\n    print(n)",
       "fr": "for n in range(2):\n    print(n)"
+    },
+    "python.TextAndNumber": {
+      "de": "age = 14\nprint(\"Âge :\", age)\nprint(int(\"14\") + 1)",
+      "en": "age = 14\nprint(\"Âge :\", age)\nprint(int(\"14\") + 1)",
+      "fr": "age = 14\nprint(\"Âge :\", age)\nprint(int(\"14\") + 1)"
     },
     "python.TypeError": {
       "de": "age = int(input(\"Âge ? \"))\nprint(age + 1)",
@@ -487,6 +567,16 @@
       "en": "print(len(\"Bonjour\"))",
       "fr": "print(len(\"Bonjour\"))"
     },
+    "python.UnexpectedCloser": {
+      "de": "print(len([2, 4]))",
+      "en": "print(len([2, 4]))",
+      "fr": "print(len([2, 4]))"
+    },
+    "python.UnexpectedIndent": {
+      "de": "x = 2\nprint(x)",
+      "en": "x = 2\nprint(x)",
+      "fr": "x = 2\nprint(x)"
+    },
     "python.UnterminatedString": {
       "de": "message = \"Bonjour\"\nprint(message)",
       "en": "message = \"Bonjour\"\nprint(message)",
@@ -501,11 +591,6 @@
       "de": "effectif = 0\nif effectif != 0:\n    print(12 / effectif)",
       "en": "effectif = 0\nif effectif != 0:\n    print(12 / effectif)",
       "fr": "effectif = 0\nif effectif != 0:\n    print(12 / effectif)"
-    },
-    "python.default": {
-      "de": "print(type(42))",
-      "en": "print(type(42))",
-      "fr": "print(type(42))"
     },
     "sql.AggregateMisuse": {
       "de": "WITH t(n) AS (VALUES(1),(1)) SELECT n FROM t GROUP BY n HAVING COUNT(*) > 1;",
@@ -538,9 +623,9 @@
       "fr": "CREATE TABLE mesure (debut INTEGER, fin INTEGER);"
     },
     "sql.ForeignKeyConstraint": {
-      "de": "PRAGMA foreign_key_check;",
-      "en": "PRAGMA foreign_key_check;",
-      "fr": "PRAGMA foreign_key_check;"
+      "de": "CREATE TABLE classe (id INTEGER PRIMARY KEY);\nCREATE TABLE eleve (classe_id INTEGER REFERENCES classe(id));\nINSERT INTO classe VALUES (1);\nINSERT INTO eleve VALUES (1);",
+      "en": "CREATE TABLE classe (id INTEGER PRIMARY KEY);\nCREATE TABLE eleve (classe_id INTEGER REFERENCES classe(id));\nINSERT INTO classe VALUES (1);\nINSERT INTO eleve VALUES (1);",
+      "fr": "CREATE TABLE classe (id INTEGER PRIMARY KEY);\nCREATE TABLE eleve (classe_id INTEGER REFERENCES classe(id));\nINSERT INTO classe VALUES (1);\nINSERT INTO eleve VALUES (1);"
     },
     "sql.IncompleteInput": {
       "de": "SELECT (2 + 3);",
@@ -596,13 +681,8 @@
       "de": "SELECT LENGTH('bonjour');",
       "en": "SELECT LENGTH('bonjour');",
       "fr": "SELECT LENGTH('bonjour');"
-    },
-    "sql.default": {
-      "de": "SELECT 1;",
-      "en": "SELECT 1;",
-      "fr": "SELECT 1;"
     }
   },
   "format": "tec-diagnostics-1",
-  "version": 2
+  "version": 3
 }

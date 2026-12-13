@@ -6,6 +6,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class TypingExerciseTests(unittest.TestCase):
+    def test_each_exercise_has_its_own_bundled_text(self):
+        script = (ROOT / "assets/js/dactylo.js").read_text(encoding="utf-8")
+        exercises = re.findall(r'id: "([^"]+)", name: "([^"]+)",\s+file: "([^"]+)"', script)
+        self.assertGreater(len(exercises), 100)
+        self.assertEqual(len({exercise[0] for exercise in exercises}), len(exercises))
+        for identifier, label, filename in exercises:
+            with self.subTest(exercise=identifier):
+                prefix = "vi_" if identifier.startswith("v") else "ex_"
+                self.assertEqual(filename, f"{prefix}{label}.txt")
+                self.assertTrue((ROOT / "assets/js/exercices" / filename).is_file())
+
+
 class LongDocumentEditorTests(unittest.TestCase):
     def test_editor_owns_a_stable_scrollable_viewport(self):
         css = (ROOT / "assets/css/app.css").read_text(encoding="utf-8")
