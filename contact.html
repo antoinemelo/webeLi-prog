@@ -5,21 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'">
-  <title data-i18n="contactTab">Contact · TEC</title>
+  <title data-i18n="contactTab">Contact · TECw</title>
   <link rel="icon" href="assets/images/tec-favicon.ico?v=2026Q4.4" sizes="16x16 32x32 48x48 64x64">
   <link rel="icon" href="assets/images/tec-domino.svg?v=2026Q4.4" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="assets/images/tec-touch.png?v=2026Q4.4">
-  <link rel="manifest" href="assets/manifest.json?v=2026Q4.4">
+  <link rel="manifest" href="assets/manifest.json?v=editions-1">
   <link rel="stylesheet" href="assets/css/portal.css?v=2026Q4.4">
   <link rel="stylesheet" href="assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
-  <script defer src="assets/js/dico.js?v=2026Q4.4"></script>
+  <script defer src="assets/js/dico.js?v=tec-downloads-1"></script>
   <script defer src="assets/js/theme.js?v=2026Q4.4"></script>
   <script defer src="assets/js/portal.js?v=2026Q4.4"></script>
   <script defer src="assets/js/contact.js?v=2026Q4.4"></script>
 </head>
 <body>
   <header class="mast"><div class="wrap mast-inner">
-    <a class="wordmark" href="./"><img src="assets/images/tec-logo.svg?v=2026Q4.4" alt="TEC" width="112" height="32"></a>
+    <a class="wordmark" href="./"><img src="assets/images/tec-logo.svg?v=editions-1" alt="TECw" width="112" height="32"></a>
     <nav class="main-nav" aria-label="Navigation"><a href="./#ateliers" data-i18n="portalTools">Ateliers</a><a href="labs/" data-i18n="portalGuide">Guide</a></nav>
     <div class="preferences" hidden>
       <fieldset id="language" class="language">
@@ -32,7 +32,7 @@
     </div>
   </div></header>
   <main class="admin wrap">
-    <h1 data-i18n="contactHeading">Contacter l’équipe TEC</h1>
+    <h1 data-i18n="contactHeading">Contacter l’équipe TECw</h1>
     <noscript><p>Activez JavaScript pour envoyer un message depuis ce formulaire.</p></noscript>
     <p id="local-contact" hidden><span data-i18n="contactInternet">Ce formulaire nécessite une connexion Internet.</span> <a href="https://webe.li/tec/contact.html" data-i18n="contactOnline">Ouvrir le formulaire en ligne</a></p>
     <p id="feedback" role="status" aria-live="polite"></p>
@@ -45,5 +45,22 @@
       <div class="actions"><button type="submit" class="primary" data-i18n="contactSubmit">Envoyer le message</button></div>
     </form>
   </main>
+  <footer class="site-footer"><div class="wrap footer-inner">
+    <div class="footer-products">
+      <span class="release-number" data-release="RELEASE.json" hidden><span class="sr-only">Version </span><span></span></span>
+      <details class="desktop-downloads" hidden>
+        <summary><i class="bi bi-download" aria-hidden="true"></i> <span data-i18n="portalDownloads">Télécharger TECd</span></summary>
+        <div class="download-list">
+          <span role="status" data-i18n="portalLooking">Recherche des versions…</span>
+          <a class="release-source" href="https://github.com/antoinemelo/webeLi-prog/releases" data-i18n="portalReleases">Versions sur GitHub</a>
+        </div>
+      </details>
+    </div>
+    <nav aria-label="TECw">
+      <a href="labs/#ressources" title="Ressources"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span class="sr-only" data-i18n="portalResources">Ressources</span></a>
+      <a href="contact.html" title="Contact"><i class="bi bi-envelope" aria-hidden="true"></i><span class="sr-only" data-i18n="portalContact">Contact</span></a>
+      <a href="admin/" title="Administration"><i class="bi bi-lock" aria-hidden="true"></i><span class="sr-only" data-i18n="portalAdmin">Administration</span></a>
+    </nav>
+  </div></footer>
 </body>
 </html>

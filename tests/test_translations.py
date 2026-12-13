@@ -49,7 +49,7 @@ class TranslationTests(unittest.TestCase):
 
     def test_home_tab_title_and_tile_order_before_javascript(self):
         page = (ROOT / "index.html").read_text(encoding="utf-8")
-        self.assertIn("<title>tec</title>", page)
+        self.assertIn("<title>TECw</title>", page)
         labels = re.findall(r"<h2[^>]*>([^<]+)</h2>", page)
         self.assertEqual(labels, ["Dactylo", "HTML / CSS", "JavaScript", "Markdown", "Python", "SQL"])
 

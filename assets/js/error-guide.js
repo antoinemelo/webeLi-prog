@@ -52,7 +52,7 @@
   function labels() {
     const lang = $('locale').value, t = translations[lang];
     document.documentElement.lang = lang;
-    document.title = t.title+' · TEC';
+    document.title = t.title + ' · ' + document.title.split(' · ').pop();
     document.querySelector('h1').textContent = $('brand-title').textContent = t.title;
     $('glossary-link').textContent = $('workshop-glossary').querySelector('span').textContent = t.glossary;
     const glossaryQuery = new URLSearchParams({lang});

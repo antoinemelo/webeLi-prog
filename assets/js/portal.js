@@ -34,3 +34,42 @@ if (releaseNumber) {
   updateIconTitles();
   document.addEventListener('tec-language-change', updateIconTitles);
 }
+
+const downloads = document.querySelector('.desktop-downloads');
+if (downloads && !navigator.userAgent.endsWith(' TEC-Desktop')) {
+  downloads.hidden = false;
+  const packages = [
+    ['TECd-Windows-x64.zip', 'Windows 11 · x64'],
+    ['TECd-macOS-arm64.zip', 'macOS · Apple Silicon'],
+    ['TECd-macOS-x64.zip', 'macOS · Intel'],
+    ['TECd-Debian-amd64.tar.gz', 'Debian 12 / 13 · amd64'],
+  ];
+  const repository = 'https://github.com/antoinemelo/webeLi-prog/releases';
+  const status = downloads.querySelector('[role=status]');
+  let loading = false;
+  downloads.addEventListener('toggle', async () => {
+    if (!downloads.open || loading || downloads.querySelector('[data-package]')) return;
+    loading = true;
+    status.dataset.i18n = 'portalLooking';
+    status.textContent = translations[document.documentElement.lang].portalLooking;
+    try {
+      const response = await fetch('https://api.github.com/repos/antoinemelo/webeLi-prog/releases/latest',
+        {credentials:'omit', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(8000)});
+      if (response.ok) {
+        const release = await response.json();
+        for (const [name, label] of packages) {
+          if (!release.assets?.some(asset => asset.name === name && asset.state === 'uploaded')) continue;
+          const link = document.createElement('a');
+          link.href = repository + '/download/' + encodeURIComponent(release.tag_name) + '/' + name;
+          link.textContent = label;
+          link.dataset.package = name;
+          status.before(link);
+        }
+      }
+    } catch { /* The release index remains available as a regular link. */ }
+    loading = false;
+    status.hidden = !!downloads.querySelector('[data-package]');
+    status.dataset.i18n = 'portalNoDownloads';
+    status.textContent = translations[document.documentElement.lang].portalNoDownloads;
+  });
+}

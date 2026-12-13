@@ -463,7 +463,7 @@ def versions_panel(admin, csrf, candidate=None):
     if candidate:
         commit, release = candidate
         version = escape(release["version"])
-        if info == release:
+        if info == release or (hasattr(admin, "updates") and info and info["version"] == release["version"]):
             panel += "<p>Cette instance est à jour.</p>"
         elif info and tec_release.version_key(release["version"]) <= tec_release.version_key(info["version"]):
             panel += "<p>La branche Git ne propose aucune version plus récente.</p>"
@@ -481,8 +481,11 @@ class AdminHandler:
     def is_admin_path(self):
         return urlsplit(self.path).path in ADMIN_PATHS
 
+    def admin_template(self):
+        return (getattr(self.server, "site_root", ROOT) / "admin/index.html").read_text(encoding="utf-8")
+
     def admin_page(self, status, panel, message="", *, error=False):
-        template = (getattr(self.server, "site_root", ROOT) / "admin/index.html").read_text(encoding="utf-8")
+        template = self.admin_template()
         if 'class="reference"' in panel:
             template = template.replace("<!-- reference-styles -->",
                 '<link rel="stylesheet" href="../assets/css/dist/bootstrap@5.3.8/bootstrap_min.css">'
@@ -576,11 +579,16 @@ class AdminHandler:
                     publish_reference(admin, csrf, "glossary", data["base"], data["draft"])
                     return self.admin_json({"published": True})
                 if action == "check_release":
-                    return self.admin_page(200, versions_panel(admin, csrf, tec_release.latest()))
+                    candidate = admin.updates.check() if hasattr(admin, "updates") else tec_release.latest()
+                    return self.admin_page(200, versions_panel(admin, csrf, candidate))
                 if action == "install_release":
                     with admin.lock:
                         if not admin.session(token):
                             raise AdminError(403, "Session expirée. Reconnectez-vous.")
+                        if hasattr(admin, "updates"):
+                            admin.updates.install(data.get("commit", ""))
+                            return self.admin_page(200, versions_panel(admin, csrf),
+                                                   "Version prête. Fermez puis rouvrez TEC pour l’utiliser.")
                         restart = tec_release.apply_latest(admin.root, admin.state, data.get("commit", ""))
                     self.admin_redirect("./?versions=1&installed=1")
                     if restart and getattr(self.server, "can_restart", False):

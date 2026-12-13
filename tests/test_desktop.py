@@ -1,0 +1,162 @@
+import hashlib
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import tec_release as release
+from desktop import updates
+from desktop.workspace import REFERENCES, Workspace, unpack
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PortableWorkTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.site = self.base / "site"
+        for name in REFERENCES:
+            dest = self.site / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, dest)
+        self.manifest = {"files": {n: release.sha((self.site / n).read_bytes()) for n in REFERENCES}}
+
+    def opened(self, folder="élève", session="session A"):
+        workspace = Workspace(self.base / folder, self.base / session)
+        self.addCleanup(workspace.lock.close)
+        return workspace
+
+    def test_work_moves_with_personal_folder(self):
+        one = self.opened()
+        one.save({"lang": "de", "code": "prénom"}, self.site, self.manifest)
+        old = one.path.stat().st_mtime_ns
+        one.save({"lang": "de", "code": "prénom"}, self.site, self.manifest)
+        self.assertEqual(one.path.stat().st_mtime_ns, old)
+        shutil.copytree(one.folder, self.base / "clé")
+        other = self.opened("clé", "session B")
+        self.assertEqual(other.storage["code"], "prénom")
+        self.assertFalse(other.references)
+
+    def test_concurrent_edit_preserves_both_and_local_journal_is_portable(self):
+        one = self.opened()
+        with self.assertRaisesRegex(ValueError, "déjà ouvert"):
+            self.opened()
+        other = self.opened(session="session B")
+        one.save({"answer": "A"}, self.site, self.manifest)
+        with self.assertRaisesRegex(ValueError, "autre poste"):
+            other.save({"answer": "B"}, self.site, self.manifest)
+        self.assertEqual(unpack(other.pending.read_bytes())[0]["answer"], "B")
+        self.assertEqual(unpack(one.path.read_bytes())[0]["answer"], "A")
+
+    def test_disconnected_write_replays_on_next_launch(self):
+        one = self.opened()
+        one.save({"answer": "1"}, self.site, self.manifest)
+        one.folder.rename(self.base / "débranché")
+        with self.assertRaises(OSError):
+            one.save({"answer": "2"}, self.site, self.manifest)
+        one.lock.close()
+        (self.base / "débranché").rename(one.folder)
+        restarted = self.opened()
+        self.assertEqual(restarted.storage, {"answer": "2"})
+        restarted.save(restarted.storage, self.site, self.manifest)
+        self.assertFalse(restarted.pending.exists())
+
+    def test_custom_reference_survives_moving(self):
+        one = self.opened()
+        path = self.site / release.DIAGNOSTICS
+        changed = json.dumps(json.loads(path.read_bytes()), ensure_ascii=True).encode()
+        path.write_bytes(changed)
+        one.save({}, self.site, self.manifest)
+        one.lock.close()
+        shutil.copyfile(ROOT / release.DIAGNOSTICS, path)
+        self.opened().restore_references(self.site)
+        self.assertEqual(path.read_bytes(), changed)
+
+
+@unittest.skipUnless(importlib.util.find_spec("cryptography"), "Module de récupération facultatif")
+class DesktopAccountTests(unittest.TestCase):
+    def test_station_identity_and_offline_recovery(self):
+        from desktop import accounts
+        from site_admin import AdminError
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key = root / "école.pem"
+            public = accounts.make_recovery_key(key, "phrase secrète de test")
+            with patch.object(accounts, "machine", return_value="école-01"):
+                policy = accounts.account_path(root)
+                with self.assertRaises(ValueError):
+                    accounts.create_account(policy, "court")
+                accounts.create_account(policy, "premier-secret", public)
+                admin = accounts.DesktopAdmin(ROOT, root, policy)
+                token = admin.login("admin", "premier-secret")
+                challenge = admin.begin_recovery()
+                answer = accounts.sign_challenge(key, "phrase secrète de test", challenge)
+                with patch("desktop.accounts.time.monotonic", return_value=float("inf")):
+                    with self.assertRaises(ValueError):
+                        admin.finish_recovery(challenge, answer, "autre-secret")
+                admin.finish_recovery(challenge, answer, "autre-secret")
+                with self.assertRaises(ValueError):
+                    admin.finish_recovery(challenge, answer, "encore-un-secret")
+                self.assertFalse(admin.session(token))
+                with self.assertRaises(AdminError):
+                    admin.login("admin", "premier-secret")
+                self.assertTrue(admin.login("admin", "autre-secret"))
+            with patch.object(accounts, "machine", return_value="école-02"):
+                self.assertNotEqual(policy, accounts.account_path(root))
+                with self.assertRaises(ValueError):
+                    accounts.DesktopAdmin(ROOT, root, policy)
+
+
+class UpdateTests(unittest.TestCase):
+    def test_asset_names_match_web_downloads_and_builds(self):
+        portal = (ROOT / "assets/js/portal.js").read_text()
+        pipeline = (ROOT / ".github/workflows/desktop.yml").read_text()
+        for system, arch in (("linux", "x86_64"), ("win32", "AMD64"), ("darwin", "arm64"), ("darwin", "x86_64")):
+            with patch("sys.platform", system), patch("platform.machine", return_value=arch):
+                self.assertIn(updates.package_name(), portal)
+                self.assertIn(updates.package_name(), pipeline)
+
+    def test_rejects_invalid_zip_paths(self):
+        for name in ("TECd/../external", "TECd/C:file", "/TECd/x"):
+            with ZipFile(io.BytesIO(), "w") as archive:
+                archive.writestr(name, b"")
+                with self.assertRaises(ValueError):
+                    updates.validate_zip(archive)
+
+    @unittest.skipUnless(os.name == "posix" and updates.sys.platform != "darwin", "Distribution Debian")
+    def test_verified_archive_is_selected_only_after_complete_install(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            service = updates.Updates(ROOT, base / "shared", base / "local", ROOT / release.PUBLIC_KEY)
+            service.current = "2000Q1.1"
+            version = release.installed(ROOT)["version"]
+            buffer = io.BytesIO()
+            with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+                for source, name in ((ROOT / "RELEASE.json", "TECd/_internal/site/RELEASE.json"),
+                                     (ROOT / "RELEASE.sig", "TECd/_internal/site/RELEASE.sig"),
+                                     (ROOT / "index.html", "TECd/TECd")):
+                    archive.add(source, arcname=name)
+            raw = buffer.getvalue()
+            digest = hashlib.sha256(raw).hexdigest()
+            asset = {"size": len(raw), "browser_download_url":
+                f"https://github.com/{release.REPO}/releases/download/v{version}/{updates.package_name()}"}
+            with patch.object(updates, "latest", return_value=(version, digest, asset)):
+                with patch.object(updates, "urlopen", return_value=io.BytesIO(raw[:-5])):
+                    with self.assertRaises(release.ReleaseError):
+                        service.install(digest)
+                self.assertIsNone(service.installed_launcher())
+                with patch.object(updates, "urlopen", return_value=io.BytesIO(raw)):
+                    service.install(digest)
+            chosen = service.installed_launcher()
+            self.assertEqual(chosen, updates.executable(service.shared / version))
+            (chosen.parent / "_internal/site/RELEASE.sig").write_bytes(b"invalid")
+            self.assertIsNone(service.installed_launcher())

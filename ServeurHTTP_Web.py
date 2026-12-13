@@ -92,12 +92,12 @@ class StaticHandler(AdminHandler, PythonBridgeHandler, SimpleHTTPRequestHandler)
         super().end_headers()
 
 
-def create_server(host=HOST, port=PORT, *, root=ROOT_DIR, admin=None, cache_seconds=CACHE_SECONDS):
+def create_server(host=HOST, port=PORT, *, root=ROOT_DIR, admin=None, cache_seconds=CACHE_SECONDS, handler=StaticHandler):
     """Construit une instance indépendante. Le lanceur contrôle son cycle de vie."""
     root = Path(root).resolve(strict=True)
     if not root.is_dir():
         raise NotADirectoryError(root)
-    server = ThreadingHTTPServer((host, port), partial(StaticHandler, directory=root))
+    server = ThreadingHTTPServer((host, port), partial(handler, directory=root))
     server.site_root = root
     server.site_admin = admin
     server.python_bridge = PythonBridge()
