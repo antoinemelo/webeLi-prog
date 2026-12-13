@@ -82,11 +82,34 @@ def publisher_key():
     return key
 
 
-def publish(remote, additions):
+def check_before_publish():
+    print("Vérification des fichiers du projet…", flush=True)
     subprocess.run([sys.executable, "tools/check_project.py"], cwd=ROOT, check=True)
-    subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=ROOT, check=True)
+    print("Exécution des tests automatiques…", flush=True)
+    tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "--buffer", "--quiet"],
+                           cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    if tests.returncode:
+        raise ValueError(f"Échec des tests automatiques.\n{tests.stdout.rstrip()}")
+    # Keep an unfamiliar unittest summary intact rather than guessing its counts.
+    summary = re.search(r"^Ran (\d+) tests? in [^\n]+\n\s*OK(?: \(skipped=(\d+)\))?\s*\Z", tests.stdout, re.M)
+    if not summary:
+        print(tests.stdout.strip() or "Tests réussis.")
+        return
+    total = int(summary[1])
+    skipped = int(summary[2] or 0)
+    passed = total - skipped
+    message = f"{passed} {'test réussi' if passed == 1 else 'tests réussis'}"
+    if skipped:
+        message += f", {skipped} {'test ignoré' if skipped == 1 else 'tests ignorés'} sur ce poste"
+    print(message + ".", flush=True)
+
+
+def publish(remote, additions):
+    check_before_publish()
+    print("Préparation de la publication…", flush=True)
     git("fetch", "--no-tags", remote, "refs/heads/" + release.BRANCH)
-    git("merge-base", "--is-ancestor", "FETCH_HEAD", "HEAD")
+    remote_head = git("rev-parse", "FETCH_HEAD")
+    git("merge-base", "--is-ancestor", remote_head, "HEAD")
     # Tracked project changes and explicit new files only. Local accounts stay outside Git.
     for name in additions:
         path = Path(name)
@@ -128,10 +151,18 @@ def publish(remote, additions):
         git("-c", "user.name=WebeLi TEC", "-c", "user.email=noreply@webe.li",
             "commit", "-m", f"Publier TEC {version}")
     commit = git("rev-parse", "HEAD")
+    new_release = bool(git("diff", "--name-only", remote_head, commit, "--", release.MANIFEST))
+    print(f"Synchronisation de la branche {release.BRANCH} avec GitHub…", flush=True)
     git("push", remote, "HEAD:refs/heads/" + release.BRANCH)
-    print(f"GitHub · {release.BRANCH} · {version} · {commit}", flush=True)
-    print(f"Suivre les constructions TECd : https://github.com/{release.REPO}/actions/workflows/desktop.yml")
-    print(f"Archives publiques après validation des quatre plateformes : https://github.com/{release.REPO}/releases")
+    if new_release:
+        print(f"TEC {version} a été envoyé sur GitHub (commit {commit[:12]}).")
+        print(f"Suivre la construction des archives TECd sur https://github.com/{release.REPO}/actions/workflows/desktop.yml")
+        print(f"Les archives seront disponibles après validation sur https://github.com/{release.REPO}/releases")
+        print("Pour mettre à jour TECw, ouvrez Admin → Vérifier sur GitHub.")
+    elif commit == remote_head:
+        print(f"GitHub est déjà à jour (TEC {version}, commit {commit[:12]}).")
+    else:
+        print(f"Modifications envoyées sur GitHub (commit {commit[:12]}). La version de TEC reste {version}.")
     return commit
 
 
@@ -463,8 +494,6 @@ def run_command(args):
     with chdir(ROOT):
         if args.command == "publish":
             publish(args.remote, args.add)
-            print("Sur chaque instance, ouvrez Admin → Vérifier sur GitHub. "
-                  "Si une version est proposée, choisissez « Installer ».")
         elif args.command == "bootstrap":
             bootstrap(args)
         elif args.command == "repair":

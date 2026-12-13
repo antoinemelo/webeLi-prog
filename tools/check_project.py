@@ -82,7 +82,7 @@ def check_python(errors: list[str]):
 def check_javascript(errors: list[str]):
     node = shutil.which("node")
     if not node:
-        print("INFO: Node.js absent, controle JavaScript ignore.")
+        print("Le contrôle JavaScript a été ignoré car Node.js est absent.")
         return
     for path in (p for ext in ("*.js", "*.cjs", "*.mjs") for p in project_files(ext)):
         result = subprocess.run(
@@ -196,12 +196,12 @@ def main() -> int:
     check_databases(errors)
 
     if errors:
-        print("ECHEC DE VALIDATION")
+        print("Échec de la validation statique.")
         for error in errors:
             print(f"- {error}")
         return 1
 
-    print("Validation statique reussie.")
+    print("Validation statique réussie.")
     return 0
 
 
