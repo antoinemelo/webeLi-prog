@@ -1,8 +1,21 @@
 import { minimalSetup } from "codemirror";
-import { lineNumbers, highlightActiveLine, keymap } from "@codemirror/view";
+import { Decoration, EditorView, lineNumbers, highlightActiveLine, keymap } from "@codemirror/view";
+import { StateEffect, StateField } from "@codemirror/state";
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { searchKeymap } from "@codemirror/search";
-export const setup = [minimalSetup, lineNumbers(), highlightActiveLine(), closeBrackets(),
+export const markErrorLine = StateEffect.define();
+const errorLine = StateField.define({
+  create: () => Decoration.none,
+  update(mark, transaction) {
+    for (const effect of transaction.effects) {
+      if (effect.is(markErrorLine)) return effect.value == null ? Decoration.none :
+        Decoration.set([Decoration.line({class:"tec-error-line"}).range(effect.value)]);
+    }
+    return transaction.docChanged ? Decoration.none : mark;
+  },
+  provide: field => EditorView.decorations.from(field)
+});
+export const setup = [minimalSetup, lineNumbers(), highlightActiveLine(), errorLine, closeBrackets(),
   autocompletion(), keymap.of([...closeBracketsKeymap, ...completionKeymap, ...searchKeymap])];
 export { EditorState } from "@codemirror/state";
 export { EditorView, keymap } from "@codemirror/view";

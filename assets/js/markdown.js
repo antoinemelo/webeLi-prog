@@ -819,22 +819,9 @@ return `#### Prénom / Thème-ObjetTPxx
 
 
 
-		// --- Affichage ligne/colonne dans #cursorPos ---
 		(function() {
 		  const ta = document.getElementById('code');
-		  const posEl = document.getElementById('cursorPos');
-		  if (!ta || !posEl) return;
-
-		  function updateCursorPos() {
-			const pos = ta.selectionStart;
-			const textUptoPos = ta.value.substring(0, pos);
-			const lines = textUptoPos.split("\n");
-			const line = lines.length;                           // ligne courante (1-based)
-			const col = (lines[lines.length - 1] || "").length + 1; // colonne courante (1-based)
-			posEl.textContent = `[${line},${col}]`;
-		  }
-
-		ta.addEventListener('dragover', e => {
+		  ta.addEventListener('dragover', e => {
 			e.preventDefault();
 			ta.classList.add('dragover');
 		  });
@@ -842,11 +829,4 @@ return `#### Prénom / Thème-ObjetTPxx
 		  ta.addEventListener('dragleave', () => {
 			ta.classList.remove('dragover');
 		  });
-
-  
-		  // init + mise à jour
-		  updateCursorPos();
-		  ["click","keyup","input","scroll"].forEach(evt =>
-			ta.addEventListener(evt, updateCursorPos)
-		  );
 		})();

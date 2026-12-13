@@ -1,4 +1,4 @@
-// Application dactylo pour informatic.li (atelier "typing")
+// Atelier Dactylo de TEC.
 
 // --- Données d'exemple ---
 const technicalExercises = [
@@ -65,7 +65,7 @@ const speedExercises = [
   { id: "v0033", name: "0033",  file: "vi_0033.txt", text: null },
   { id: "v0623", name: "0623",  file: "vi_0623.txt", text: null },
   { id: "v0711", name: "0711",  file: "vi_0711.txt", text: null },
-  { id: "v0744", name: "0744",  file: "vi_0737.txt", text: null },
+  { id: "v0744", name: "0744",  file: "vi_0744.txt", text: null },
   { id: "v0809", name: "0809",  file: "vi_0809.txt", text: null },
   { id: "v0932", name: "0932",  file: "vi_0932.txt", text: null },
   { id: "v0963", name: "0963",  file: "vi_0963.txt", text: null },
@@ -110,7 +110,8 @@ const speedExercises = [
   { id: "v1743", name: "1743",  file: "vi_1743.txt", text: null },
   { id: "v1764", name: "1764",  file: "vi_1764.txt", text: null },
   { id: "v1838", name: "1838",  file: "vi_1838.txt", text: null },
-  { id: "v1910", name: "1910",  file: "vi_1910.txt", text: null },
+  // L’identifiant historique conserve les scores déjà exportés.
+  { id: "v1910", name: "1912",  file: "vi_1912.txt", text: null },
   { id: "v2017", name: "2017",  file: "vi_2017.txt", text: null },
   { id: "v2279", name: "2279",  file: "vi_2279.txt", text: null },
   { id: "v2281", name: "2281",  file: "vi_2281.txt", text: null },
@@ -129,8 +130,11 @@ let currentExercise = null;
 let referenceText = "";
 let displayMode = "text"; // "text" ou "cards"
 
-let wordFromChar = [];
-let words = [];
+let characters = [];
+let activeCharacter = null;
+let activeWord = null;
+let exerciseLines = [];
+let displayedLine = null;
 
 let isRunning = false;
 let startTime = null;
@@ -139,8 +143,6 @@ let errorCount = 0;
 let typedStrokes = 0;
 let timerInterval = null;
 let referenceFontSize = 14;
-
-const STORAGE_DONE = "typing_done_exercises";
 
 // --- Initialisation ---
 document.addEventListener("DOMContentLoaded", () => {
@@ -166,15 +168,7 @@ document.addEventListener("DOMContentLoaded", () => {
   chkSpeed.addEventListener("change", () => selectMode("speed"));
 
 	btnStart.addEventListener("click", startExercise);
-	btnReset.addEventListener("click", () => {
-		resetAll();
-		setTimeout(() => {
-		  chkTech.checked = true;
-		  selectMode("tech");
-		  const firstTech = document.querySelector("#exerciseGrid .exo-card:nth-child(2)");
-		  if (firstTech) firstTech.click();
-		}, 50);
-	});
+  btnReset.addEventListener("click", resetAll);
 
 	document.getElementById("btnContinue").addEventListener("click", selectNextExercise);
 
@@ -240,15 +234,6 @@ document.addEventListener("DOMContentLoaded", () => {
 		}
 	});
 
-	setTimeout(() => {
-	  // 1) activer "Technique"
-	  chkTech.checked = true;
-	  selectMode("tech");
-
-	  const firstTech = document.querySelector("#exerciseGrid .exo-card:nth-child(2)");
-	  if (firstTech) firstTech.click();
-	}, 50);
-
   resetAll();
 });
 
@@ -286,7 +271,8 @@ function selectMode(mode) {
   // Reset partiel
   currentExercise = null;
   referenceText = "";
-  exerciseDisplay.innerHTML = "";
+  prepareExerciseLines(referenceText);
+  renderExerciseText();
   typingArea.value = "";
   typingArea.disabled = true;
   btnStart.disabled = true;
@@ -313,6 +299,8 @@ function renderExerciseGrid(list) {
   exerciseGrid.innerHTML = "";
   exerciseGrid.style.display = "grid";
 
+  const scores = JSON.parse(localStorage.getItem("typing_scores") || "{}");
+
   // --- carte pour charger un fichier ---
   const customCard = document.createElement("div");
   customCard.className = "exo-card";
@@ -334,7 +322,7 @@ function renderExerciseGrid(list) {
 		const card = document.createElement("div");
 		card.className = "exo-card";
 
-		const stored = getExerciseScore(ex.id);
+		const stored = getExerciseScore(ex.id, scores);
 		const score  = stored?.rate ?? null;
 		const cpm    = stored?.cpm ?? null;
 
@@ -381,14 +369,10 @@ function renderExerciseGrid(list) {
 	  `;
 
 		card.onclick = () => onExerciseCardClick(ex);
-		card.ondblclick = () => {
-			onExerciseCardClick(ex);   // charge l’exercice
-			setTimeout(() => {
-				if (!btnStart.disabled) {
-					startExercise();   // démarre si prêt
-				}
-			}, 50);
-		};
+    card.ondblclick = async () => {
+      await onExerciseCardClick(ex);
+      if (currentExercise === ex && !btnStart.disabled) startExercise();
+    };
 
 		exerciseGrid.appendChild(card);
 	});
@@ -406,14 +390,23 @@ async function onExerciseCardClick(ex) {
 
 	if (activeCard) activeCard.classList.add("active-exo");
 
-  // Charger texte
-  if (!currentExercise.text) {
-    const res = await fetch("../../assets/js/exercices/" + currentExercise.file);
-    currentExercise.text = await res.text();
+  btnStart.disabled = true;
+  try {
+    if (ex.text == null) {
+      const response = await fetch("../../assets/js/exercices/" + ex.file);
+      if (!response.ok) throw new Error(String(response.status));
+      ex.text = await response.text();
+    }
+  } catch {
+    if (currentExercise === ex) {
+      referenceText = "";
+      exerciseDisplay.textContent = "Le texte de cet exercice est indisponible. Sélectionnez-le pour réessayer.";
+    }
+    return;
   }
-
-  referenceText = removeTrailingEmptyLine(normalizeLineEndings(currentExercise.text));
-  prepareWordMap(referenceText);
+  if (currentExercise !== ex || isRunning) return;
+  referenceText = removeTrailingEmptyLine(normalizeLineEndings(ex.text));
+  prepareExerciseLines(referenceText);
   renderExerciseText();
 
   typingArea.value = "";
@@ -432,22 +425,9 @@ function selectNextExercise() {
   const mode = currentMode;
   const list = mode === "tech" ? technicalExercises : speedExercises;
 
-  // Score du dernier exercice
   const score = getExerciseScore(currentExercise.id);
-
-  // Index exercice actuel
-  const idx = list.findIndex(ex => ex.id === currentExercise.id);
-  if (idx === -1) return;
-
-  // Choix exercice cible
-  let targetExercise;
-  if (score >= 0.05) {
-    targetExercise = currentExercise;        // refaire le même
-  } else {
-    targetExercise = list[idx + 1] || null;  // exercice suivant
-  }
-
-  if (!targetExercise) return;
+  const idx = list.indexOf(currentExercise);
+  const targetExercise = idx < 0 ? null : score?.rate >= 0.05 ? currentExercise : list[idx + 1];
 
   // Réactiver les éléments désactivés
   document.getElementById("dispText").disabled = false;
@@ -469,27 +449,16 @@ function selectNextExercise() {
 
   exerciseGrid.style.display = "grid";
 
-  // Trouver la carte correspondant à l'exercice cible
-  const nextCard = Array.from(document.querySelectorAll(".exo-card"))
-    .find(card => {
-      const lbl = card.querySelector(".exo-label");
-      return lbl && lbl.textContent.trim() === targetExercise.name;
-    });
-
-  if (!nextCard) return;
-
-  // Simuler le clic sur la carte pour charger l'exercice
-  nextCard.click();
-
-  // --- IMPORTANT ---
-  // Appliquer visuellement l'état actif
-  document.querySelectorAll(".exo-card").forEach(c => c.classList.remove("active-exo"));
-  nextCard.classList.add("active-exo");
+  if (targetExercise) {
+    onExerciseCardClick(targetExercise);
+  } else {
+    selectMode(mode);
+  }
 }
 
 // --- Normalisation des retours ligne ---
 function normalizeLineEndings(text) {
-  return text.replace(/\r\n/g, "\n");
+  return text.replace(/\r\n?/g, "\n").normalize("NFC");
 }
 
 // --- Supprime la dernière ligne si elle est vide ---
@@ -504,147 +473,85 @@ function removeTrailingEmptyLine(text) {
   return lines.join("\n");
 }
 
-// --- Préparation de la carte des mots ---
-function prepareWordMap(text) {
-  words = [];
-  wordFromChar = new Array(text.length).fill(null);
-
-  let inWord = false, wordStart = 0;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    const isWhite = /\s/.test(ch);
-
-    if (!isWhite && !inWord) {
-      inWord = true;
-      wordStart = i;
-    }
-
-    if ((isWhite || i === text.length - 1) && inWord) {
-      const wordEnd = isWhite ? i - 1 : i;
-      const wordIndex = words.length;
-      words.push({ start: wordStart, end: wordEnd });
-
-      for (let j = wordStart; j <= wordEnd; j++) {
-        wordFromChar[j] = wordIndex;
-      }
-      inWord = false;
-    }
-  }
+// Les limites et le numéro visible de chaque ligne sont calculés une fois par exercice.
+function prepareExerciseLines(text) {
+  let start = 0;
+  let number = 0;
+  exerciseLines = text.split("\n").map((line, index) => {
+    if (line.trim()) number++;
+    const row = {index, start, end: start + line.length, number};
+    start = row.end + 1;
+    return row;
+  });
 }
 
-// --- Affichage du texte ---
 function renderExerciseText() {
-  exerciseDisplay.innerHTML = "";
-
-  if (displayMode === "cards") {
-    renderCardsDisplay();
-  } else {
-    renderSpanDisplay();
-  }
-
-  small_updateHighlight(0);
+  exerciseDisplay.replaceChildren();
+  characters = [];
+  activeCharacter = activeWord = displayedLine = null;
+  if (displayMode === "text") renderSpanDisplay();
+  const counter = document.getElementById("lineCounter");
+  counter.style.display = "none";
+  if (referenceText) updateHighlight(isRunning ? lastLength : 0, isRunning);
 }
 
 function renderSpanDisplay() {
-  exerciseDisplay.innerHTML = "";
-
-  let wordWrapper = null;
-
+  const fragment = document.createDocumentFragment();
+  let word = null;
   for (let i = 0; i < referenceText.length; i++) {
     const ch = referenceText[i];
-
-    // Retour à la ligne
+    if (/\s/.test(ch)) word = null;
+    else if (!word) {
+      word = document.createElement("span");
+      word.className = "word";
+      word.style.whiteSpace = "nowrap";
+      fragment.append(word);
+    }
     if (ch === "\n") {
-      wordWrapper = null;
-      exerciseDisplay.appendChild(document.createElement("br"));
+      fragment.append(document.createElement("br"));
       continue;
     }
-
-    // ESPACE → span normal, avec index et classe .char
-    if (ch === " ") {
-
-      // l’espace ne doit pas être dans un wrapper
-      wordWrapper = null;
-
-      const span = document.createElement("span");
-      span.textContent = " ";
-      span.dataset.index = String(i);
-      span.classList.add("char");    // ⬅ important
-      // pas de nowrap ici !
-      exerciseDisplay.appendChild(span);
-
-      continue;
-    }
-
-    // Nouveau mot → créer un wrapper
-    if (!wordWrapper) {
-      wordWrapper = document.createElement("span");
-      wordWrapper.className = "word";
-      wordWrapper.style.whiteSpace = "nowrap"; 
-      exerciseDisplay.appendChild(wordWrapper);
-    }
-
-    // Lettre individuelle (avec index)
     const span = document.createElement("span");
+    span.className = isSpecialChar(ch) ? "char special-char" : "char";
+    span.dataset.index = i;
     span.textContent = ch;
-    span.dataset.index = String(i);
-    span.classList.add("char");
-
-    if (isSpecialChar(ch)) {
-      span.classList.add("special-char");
-    }
-
-    wordWrapper.appendChild(span);
+    (word || fragment).append(span);
+    characters[i] = span;
   }
+  exerciseDisplay.append(fragment);
 }
 
-function renderCardsDisplay(position = 0) {
-  exerciseDisplay.innerHTML = "";
-
-  // Trouver la ligne courante
-  const before = referenceText.slice(0, position);
-  const currentLineIndex = before.split("\n").length - 1;
-
-  const lines = referenceText.split("\n");
-  const line = lines[currentLineIndex] || "";
-
-  const lineDiv = document.createElement("div");
-  lineDiv.className = "char-line";
-
-  // Index global = début de la ligne
-  let lineStartIndex = before.lastIndexOf("\n") + 1;
-  if (lineStartIndex < 0) lineStartIndex = 0;
-
-  // Affichage des caractères classiques
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
+function renderCardLine(position) {
+  if (displayedLine && position >= displayedLine.start && position <= displayedLine.end) return;
+  let index = displayedLine?.index ?? 0;
+  while (index < exerciseLines.length - 1 && position > exerciseLines[index].end) index++;
+  while (index > 0 && position < exerciseLines[index].start) index--;
+  const line = exerciseLines[index];
+  if (!line) return;
+  displayedLine = line;
+  const cards = document.createElement("div");
+  cards.className = "char-line";
+  for (let i = line.start; i <= line.end && i < referenceText.length; i++) {
+    const ch = referenceText[i];
     const card = document.createElement("div");
     card.className = "char-card";
-    card.dataset.index = lineStartIndex + i;
-
-    if (ch === " ") {
+    card.dataset.index = i;
+    if (ch === "\n") {
+      card.classList.add("enter");
+      card.innerHTML = '<i class="bi bi-arrow-return-left"></i>';
+    } else if (ch === " ") {
       card.classList.add("space");
       card.textContent = "␣";
     } else {
       card.textContent = ch;
     }
-    lineDiv.appendChild(card);
+    cards.append(card);
   }
-
-	const globalNextIndex = lineStartIndex + line.length;
-	if (referenceText[globalNextIndex] === "\n") {
-		const enterCard = document.createElement("div");
-		enterCard.className = "char-card enter";
-		enterCard.dataset.index = globalNextIndex;
-
-		enterCard.innerHTML = '<i class="bi bi-arrow-return-left"></i>';
-
-		lineDiv.appendChild(enterCard);
-	}
-
-	updateLineCounter(position);
-	exerciseDisplay.appendChild(lineDiv);
+  exerciseDisplay.replaceChildren(cards);
+  const counter = document.getElementById("lineCounter");
+  const number = line.number || 1;
+  counter.textContent = `${number}${number === 1 ? "ère ligne" : "ème ligne"} / ${exerciseLines.at(-1).number}`;
+  counter.style.display = "block";
 }
 
 function isSpecialChar(ch) {
@@ -695,15 +602,6 @@ function resetAll() {
 	document.getElementById("chkSpeed").disabled = false;
 	enableFileMenu();
 
-	setTimeout(() => {
-	  // 1) activer "Technique"
-	  chkTech.checked = true;
-	  selectMode("tech");
-
-	  const firstTech = document.querySelector("#exerciseGrid .exo-card:nth-child(2)");
-	  if (firstTech) firstTech.click();
-	}, 50);
-
   const counter = document.getElementById("lineCounter");
   if (counter) {
     counter.style.display = "none";
@@ -714,8 +612,7 @@ function resetAll() {
   currentMode = null;
   currentExercise = null;
   referenceText = "";
-  words = [];
-  wordFromChar = [];
+
 
   clearExerciseGrid();
 
@@ -738,7 +635,10 @@ function resetAll() {
   if (header) header.textContent = "";
 
 	document.getElementById("keyboardWrapper").style.display = "none";
-	clearKeyboardHighlight();
+  clearKeyboardHighlight();
+  chkTech.checked = true;
+  selectMode("tech");
+  onExerciseCardClick(technicalExercises[0]);
 }
 
 // --- Reset stats ---
@@ -766,164 +666,62 @@ function isDeadKey(typedChar, refChar) {
 }
 
 // --- Saisie utilisateur ---
-function onTypingInput() {
-  if (!isRunning || !referenceText) return;
+function onTypingInput(event) {
+  if (!isRunning || !referenceText || event?.isComposing) return;
+  const ref = referenceText;
+  const value = typingArea.value.normalize("NFC");
+  if (value && startTime === null) startTime = performance.now();
 
-  const raw = typingArea.value;
-  const val = raw.normalize("NFC"); // toujours normaliser
-  if (val !== raw) typingArea.value = val;
-
-  const len = val.length;
-  const ref = referenceText.normalize("NFC");
-
-  // démarrage chrono
-  if (len > 0 && !startTime) {
-    startTime = performance.now();
-  }
-
-  // nouvelle frappe
-  if (len > lastLength) {
-    const typedChar = val[len - 1];
-    const refChar   = ref[len - 1];
-    typedStrokes++;
-
-    // mauvaise frappe ?
-    if (typedChar !== refChar) {
-      // --- 1 : Touche morte valide (ne pas compter d’erreur, ne pas avancer)
-      if (isDeadKey(typedChar, refChar)) {
-        return; // on attend la lettre finale (par ex e → ê)
-      }
-      // --- 2 : vraie erreur → annuler
+  if (!ref.startsWith(value)) {
+    let mismatch = 0;
+    while (mismatch < value.length && value[mismatch] === ref[mismatch]) mismatch++;
+    typingArea.value = ref.slice(0, lastLength);
+    if (!isDeadKey(value[mismatch], ref[mismatch])) {
+      typedStrokes++;
       errorCount++;
-      typingArea.value = val.slice(0, -1);
-      markErrorChar(len - 1);
+      markErrorChar(mismatch);
       updateStats();
-      return;
     }
+    return;
   }
 
-  // frappe correcte → avancer
-  lastLength = typingArea.value.length;
-
+  typedStrokes += Math.max(0, value.length - lastLength);
+  if (typingArea.value !== value) typingArea.value = value;
+  lastLength = value.length;
   updateHighlight(lastLength);
   updateStats();
 
-  const finishedByLength = lastLength >= ref.length;
-  const finishedByCards  = (displayMode === "cards") && isLastCardCompleted(lastLength);
-
-  if (finishedByLength || finishedByCards) {
-    finishExercise();
-    return;
-  }
+  if (lastLength >= ref.length) finishExercise();
 }
 
-function isLastCardCompleted(position) {
-    const before = referenceText.slice(0, position);
-    const currentLineIndex = before.split("\n").length - 1;
-    const lines = referenceText.split("\n");
-    const totalLines = lines.length;
-
-    if (currentLineIndex !== totalLines - 1) {
-        return false;
-    }
-
-    const lastLine = lines[totalLines - 1];
-    const localIndex = position - before.lastIndexOf("\n") - 1;
-
-    return localIndex + 1 >= lastLine.length;
-}
-
-// Marque une erreur
 function markErrorChar(index) {
-  const span = exerciseDisplay.querySelector(`span[data-index="${index}"]`);
-  if (span) span.classList.add("char-error");
+  characters[index]?.classList.add("char-error");
 }
 
-// --- Highlight ---
-function updateHighlight(position) {
-	if (displayMode === "cards") {
-		renderCardsDisplay(position);
-		highlightCard(position);
-		updateLineCounter(position);
-		return;
-	}
-
-  if (!referenceText.length) return;
-
-  const spans = exerciseDisplay.querySelectorAll(".char");
-  spans.forEach(s => s.classList.remove("current-char", "current-word", "tech"));
-
-  const maxPos = Math.min(position, referenceText.length - 1);
-  const refChar = referenceText[maxPos];
-
-  if (refChar === "\n") {
-    highlightKey("Enter");
-    return; // pas d'affichage texte car c'est un <br>
+function updateHighlight(position, showKeyboard = true) {
+  const cards = displayMode === "cards";
+  if (cards) renderCardLine(position);
+  const character = cards
+    ? exerciseDisplay.firstElementChild?.children[position - (displayedLine?.start ?? 0)]
+    : characters[position];
+  const word = character?.parentElement?.closest(".word");
+  if (activeWord !== word) {
+    activeWord?.classList.remove("current-word");
+    word?.classList.add("current-word");
+    activeWord = word;
   }
-
-  // (comportement normal pour les autres caractères)
-  const spanCurrent = exerciseDisplay.querySelector(`span[data-index="${maxPos}"]`);
-  if (!spanCurrent) return;
-
-  spanCurrent.classList.add("current-char");
-
-  if (currentMode === "tech") {
-    spanCurrent.classList.add("tech");
-    highlightKey(refChar);
-  }
-
-  const wordIndex = wordFromChar[maxPos];
-  if (wordIndex != null && wordIndex >= 0 && wordIndex < words.length) {
-    const w = words[wordIndex];
-    for (let i = w.start; i <= w.end; i++) {
-      const s = exerciseDisplay.querySelector(`span[data-index="${i}"]`);
-      if (s) s.classList.add("current-word");
+  if (activeCharacter !== character) {
+    activeCharacter?.classList.remove("current", "current-char", "tech");
+    if (character) {
+      character.classList.add(cards ? "current" : "current-char");
+      if (!cards && currentMode === "tech") character.classList.add("tech");
     }
+    activeCharacter = character;
   }
-}
-
-function small_updateHighlight(position) {
-	if (displayMode === "cards") {
-		renderCardsDisplay(position);
-		highlightCard(position);
-		updateLineCounter(position);
-		return;
-	}
-
-  if (!referenceText.length) return;
-
-  const spans = exerciseDisplay.querySelectorAll(".char");
-  spans.forEach(s => s.classList.remove("current-char", "current-word", "tech"));
-
-  const maxPos = Math.min(position, referenceText.length - 1);
-  const spanCurrent = exerciseDisplay.querySelector(`span[data-index="${maxPos}"]`);
-  if (!spanCurrent) return;
-
-	spanCurrent.classList.add("current-char");
-	if (currentMode === "tech") {
-		spanCurrent.classList.add("tech");
-	}
-
-  const wordIndex = wordFromChar[maxPos];
-  if (wordIndex != null && wordIndex >= 0 && wordIndex < words.length) {
-    const w = words[wordIndex];
-    for (let i = w.start; i <= w.end; i++) {
-      const s = exerciseDisplay.querySelector(`span[data-index="${i}"]`);
-      if (s) s.classList.add("current-word");
-    }
+  if (currentMode === "tech" && (showKeyboard || cards)) {
+    const ch = referenceText[position];
+    highlightKey(ch === "\n" ? "Enter" : ch);
   }
-}
-
-function highlightCard(position) {
-  document.querySelectorAll(".char-card").forEach(card => {
-    card.classList.remove("current");
-  });
-
-  const card = exerciseDisplay.querySelector(`.char-card[data-index="${position}"]`);
-  if (card) card.classList.add("current");
-
-  const ch = referenceText[position];
-  highlightKey(ch);
 }
 
 // --- Stats & fin ---
@@ -1041,13 +839,13 @@ function finishExercise() {
 		`;
 	} else {
 		// mode technique → pas de CPM
-		speedStr = "<i><samll>[";
+		speedStr = "<i><small>[";
 	}
 
 	statsDiv.innerHTML = `
 		${speedStr}réalisé ${currentExercise?.name} en ${timeSec} avec ${errorPct} d’erreurs d'écriture]</small></i>
 	`;
-  new bootstrap.Modal(modalEl).show();
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
 function saveExerciseScore(id, rate, cpm = null) {
@@ -1100,7 +898,7 @@ function renderKeyboard() {
 }
 
 function clearKeyboardHighlight() {
-  document.querySelectorAll(".key").forEach(k =>
+  document.querySelectorAll(".key.active-correct, .key.active-special, .key.active-error").forEach(k =>
     k.classList.remove("active-correct","active-special","active-error")
   );
 }
@@ -1108,6 +906,7 @@ function clearKeyboardHighlight() {
 function highlightKey(ch) {
   clearKeyboardHighlight();
 
+  if (!ch) return;
   const isLetter = /^[A-Za-zÀ-ÿ]$/.test(ch);
   const isUpper = ch === ch.toUpperCase() && ch !== ch.toLowerCase();
 
@@ -1129,7 +928,7 @@ function highlightKey(ch) {
       .forEach(s => s.classList.add("active-special"));
   }
 
-  const key = document.querySelector(`.key[data-key="${norm}"]`);
+  const key = document.querySelector(`.key[data-key="${CSS.escape(norm)}"]`);
   if (!key) return;
 
   const mustBeSpecial = isSpecialChar(ch) && !isLetter;
@@ -1146,7 +945,7 @@ document.getElementById("userFileInput").addEventListener("change", function() {
 });
 
 function readUserFile(file) {
-  if (!file || file.type !== "text/plain") {
+  if (!file || (file.type !== "text/plain" && !/\.txt$/i.test(file.name))) {
     alert("Veuillez sélectionner un fichier .txt");
     return;
   }
@@ -1162,7 +961,7 @@ function loadCustomText(text) {
   currentExercise = { id: "custom", name: "Texte personnalisé" };
   referenceText = removeTrailingEmptyLine(normalizeLineEndings(text));
 
-  prepareWordMap(referenceText);
+  prepareExerciseLines(referenceText);
   renderExerciseText();
 
   typingArea.value = "";
@@ -1174,57 +973,9 @@ function loadCustomText(text) {
   header.textContent = "• Texte personnalisé";
 }
 
-function updateLineCounter(position) {
-  const counter = document.getElementById("lineCounter");
-  if (!counter) return;
-
-  // Masquer si mode bloc ou pas de texte
-  if (displayMode !== "cards" || !referenceText.length) {
-    counter.style.display = "none";
-    counter.textContent = "";
-    return;
-  }
-
-  // Toutes les lignes, mais sans compter les vides
-  const allLines = referenceText.split("\n");
-  const nonEmptyLines = allLines
-    .map(l => l.trim())     // retire espaces
-    .filter(l => l !== ""); // garde seulement les lignes non vides
-
-  const totalLines = nonEmptyLines.length;
-
-  // Trouver la ligne ACTIVE en tenant compte des lignes vides
-  let before = referenceText.slice(0, position);
-  let currentRawIndex = before.split("\n").length - 1; // index réel, incluant lignes vides
-
-  // Convertir l’index réel → index filtré
-  let currentLineNumber = 0;
-  let count = 0;
-
-  for (let i = 0; i < allLines.length; i++) {
-    if (allLines[i].trim() !== "") {
-      count++;
-    }
-
-    if (i === currentRawIndex) {
-      currentLineNumber = count;
-      break;
-    }
-  }
-
-  // Si la ligne courante est vide → assigner à la dernière ligne non vide rencontrée
-  if (currentLineNumber === 0) currentLineNumber = 1;
-
-  // Texte final
-  const suffix = (currentLineNumber === 1) ? "ère ligne" : "ème ligne";
-
-  counter.textContent = `${currentLineNumber}${suffix} / ${totalLines}`;
-  counter.style.display = "block";
-}
-
-function getExerciseScore(id) {
-  const scores = JSON.parse(localStorage.getItem("typing_scores") || "{}");
-  return scores[id] ?? null;
+function getExerciseScore(id, scores = JSON.parse(localStorage.getItem("typing_scores") || "{}")) {
+  const score = scores[id];
+  return typeof score === "number" ? {rate: score, cpm: null} : score ?? null;
 }
 
 function enableFileMenu() {

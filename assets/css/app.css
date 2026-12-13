@@ -684,6 +684,8 @@ textarea[hidden] { display:none!important }
 .tec-editor .cm-gutters { color:var(--text-muted); background:var(--surface-2); border-color:var(--border) }
 .tec-editor .cm-editor.cm-focused .cm-selectionBackground, .tec-editor .cm-selectionBackground { background:#6699bc70 }
 .tec-editor .cm-activeLine, .tec-editor .cm-activeLineGutter { background:#789bbb19 }
+.tec-editor .cm-line.tec-error-line { background:rgba(255,104,117,.22); box-shadow:inset 3px 0 #ff7885; }
+html[data-theme="light"] .tec-editor .cm-line.tec-error-line { background:rgba(222,45,66,.13); box-shadow:inset 3px 0 #c53649; }
 .tec-editor .cm-tooltip { color:var(--text-main); background:var(--surface-1); border-color:var(--border) }
 .tec-file-editor { height:clamp(14rem,42vh,36rem); min-height:12rem; resize:vertical; overflow:hidden }
 

@@ -54,11 +54,10 @@ button, select { cursor:pointer }
 .tool p { grid-column:1 / -1; margin:0; font-size:1rem; color:var(--muted); line-height:1.55 }
 .site-footer { border-top:1px solid var(--line); font-size:.9rem; color:var(--muted) }
 .footer-inner { justify-content:space-between; gap:1rem; padding-block:.75rem }
-.site-footer nav { flex-wrap:wrap; gap:1.4rem }
-.site-footer a { text-decoration:none }
-.site-footer a:hover { color:var(--accent); text-decoration:underline }
-.login-link { display:grid; place-items:center; width:44px; height:44px; border-radius:.5rem; font-size:1.15rem }
-.login-link:hover { background:var(--tint) }
+.release-number { font-variant-numeric:tabular-nums }
+.site-footer nav { margin-inline-start:auto; gap:.25rem }
+.site-footer a { display:grid; place-items:center; width:44px; height:44px; border-radius:.5rem; font-size:1.15rem; text-decoration:none }
+.site-footer a:hover, .site-footer a:focus-visible { color:var(--accent); background:var(--tint) }
 @media(max-width:960px) { .tool-grid { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media(max-width:640px) {
   .mast-inner { min-height:60px; gap:.5rem; padding:.55rem 0 }
@@ -83,9 +82,11 @@ button, select { cursor:pointer }
 .guide-nav a, .guide-body a, .admin a:not(.wordmark) { color:var(--accent); text-underline-offset:.19em }
 .guide-body section { padding:1.5rem 0; border-top:1px solid var(--line); scroll-margin:1rem }
 .guide-body h2 { display:flex; align-items:center; gap:.72rem; margin:0; font-size:1.35rem; letter-spacing:-.04em }
+.guide-body h3 { font-size:1.05rem; margin:1.2rem 0 .25rem }
+.guide-body h3 + p { margin-top:.25rem }
 .guide-body .tile-icon { width:2.25rem }
 .guide-body p { color:var(--muted); max-width:68ch }
-.guide-body pre { padding:.85rem 1rem; overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--surface); font-size:.93rem }
+.guide-body pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:.85rem 1rem; overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--surface); font-size:.93rem }
 .resource-links { padding-left:1.2rem; line-height:2 }
 @media(max-width:700px) { .guide-layout { display:block } .guide-nav { position:static; flex-direction:row; flex-wrap:wrap; gap:.5rem 1rem } .guide-nav strong { width:100% } }
 @media print { .mast,.guide-nav,.site-footer,.skip { display:none } .guide-layout { display:block } .guide-body section { break-inside:avoid } }
@@ -113,12 +114,12 @@ button, select { cursor:pointer }
 .ref-tabs{border-bottom:1px solid var(--line);gap:1.35rem}
 .admin .ref-tabs a{padding:.7rem .1rem;color:var(--muted);text-decoration:none}
 .admin .ref-tabs .active{color:var(--accent);border-bottom:3px solid var(--accent)}
-.ref-toolbar,.ref-footer,.ref-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.ref-toolbar,.ref-savebar,.ref-controls{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
 .ref-toolbar{padding:1rem 0}.ref-toolbar>span{margin-right:auto;font-size:.92rem;color:var(--muted)}
 .reference button,.ref-action,.ref-toolbar summary{font-size:.92rem;line-height:1.4}
 .admin .ref-action,.ref-toolbar summary{padding:.62rem .9rem;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:var(--surface);text-decoration:none;cursor:pointer}
 .reference button:disabled{opacity:.5;cursor:default}.reference button:not(:disabled):hover,.admin .ref-action:hover{border-color:var(--accent)}
-.ref-toolbar details{position:relative}.ref-toolbar details>div{position:absolute;right:0;z-index:2;min-width:17rem;padding:.45rem;display:grid;gap:.3rem;background:var(--surface);border:1px solid var(--line);border-radius:.65rem;box-shadow:0 .6rem 2rem #1539561c}
+.ref-toolbar details{position:relative;z-index:4}.ref-toolbar details>div{position:absolute;right:0;z-index:2;min-width:17rem;padding:.45rem;display:grid;gap:.3rem;background:var(--surface);border:1px solid var(--line);border-radius:.65rem;box-shadow:0 .6rem 2rem #1539561c}
 .ref-workspace{display:grid;grid-template-columns:minmax(14rem,34%) minmax(0,1fr);overflow:hidden;border:1px solid var(--line);border-radius:15px;background:var(--surface)}
 .ref-sidebar{border-right:1px solid var(--line);background:var(--ref-soft);min-width:0}
 .ref-side-head{padding:1.15rem .9rem .7rem}.admin .ref-side-head h2{font-size:1rem}
@@ -139,6 +140,6 @@ button, select { cursor:pointer }
 .ref-controls{margin-top:1rem}.ref-children{margin-top:1rem}.ref-children button{width:100%;text-align:left;margin:.12rem 0}
 .ref-placement{margin-top:1.2rem;border-top:1px solid var(--line);padding:.9rem 0}.ref-placement summary{cursor:pointer;font-weight:600}
 .admin .ref-delete{margin-top:1rem;color:#af303c;border:0;padding:.4rem .1rem}
-.ref-footer{padding:1rem 0}.ref-footer p{flex:1;margin:0;min-width:12rem}
+.ref-savebar{position:sticky;top:0;z-index:3;padding:.65rem 0;margin-bottom:.65rem;background:var(--surface);border-block:1px solid var(--line)}.ref-savebar p{flex:1;margin:0;min-width:12rem}
 .admin #ref-summary{white-space:pre-wrap;border-left:3px solid var(--accent);background:var(--ref-soft);padding:.8rem 1rem}
-@media(max-width:720px){.ref-workspace{grid-template-columns:minmax(0,1fr)}.ref-sidebar{border-right:0;border-bottom:1px solid var(--line)}#ref-tree{min-height:5rem;max-height:33vh}.ref-toolbar>span{width:100%}.ref-footer p{width:100%;flex:auto}}
+@media(max-width:720px){.ref-workspace{grid-template-columns:minmax(0,1fr)}.ref-sidebar{border-right:0;border-bottom:1px solid var(--line)}#ref-tree{min-height:5rem;max-height:33vh}.ref-toolbar>span{width:100%}.ref-savebar p{width:100%;flex:auto}}

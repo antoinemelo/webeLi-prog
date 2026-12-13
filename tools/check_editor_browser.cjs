@@ -13,6 +13,24 @@ const assert = require('node:assert/strict');
       await page.goto(new URL('labs/'+lab+'/',base).href);
       await page.waitForFunction(()=>document.querySelector('#code')?.tecView);
       const field=page.locator('#code');
+      await field.evaluate(el=>{ el.value='un\ndeux'; el.setSelectionRange(5,5); });
+      assert.equal(await page.locator('#cursorPos').textContent(),'[2,3]');
+      if (lab === 'html') {
+        const loads = () => page.frames().filter(frame => frame.url().includes('/assets/aide/')).length;
+        assert.equal(loads(), 0);
+        const open = () => page.locator('[data-bs-target="#sidePanel"]:visible').first().click();
+        await open();
+        const search = page.frameLocator('#helpFrame').locator('#search');
+        await search.fill('div');
+        const panel = page.locator('#sidePanel');
+        await panel.locator('[data-bs-dismiss="offcanvas"]').click();
+        await panel.waitFor({state:'hidden'});
+        await open();
+        assert.equal(await search.inputValue(), 'div');
+        assert.equal(loads(), 1);
+        await panel.locator('[data-bs-dismiss="offcanvas"]').click();
+        await panel.waitFor({state:'hidden'});
+      }
       for(const size of [60,600,5000]){
         const doc=Array.from({length:size},(_,i)=>'L'+String(i+1).padStart(4,'0')+' '+('une longue ligne de texte '.repeat(7))).join('\n');
         await field.evaluate((el,doc)=>{el.value=doc;const view=el.tecView;view.dispatch({effects:TecCM.EditorView.scrollIntoView(view.state.doc.line(view.state.doc.lines-4).from,{y:'center'})});},doc);
@@ -63,6 +81,20 @@ const assert = require('node:assert/strict');
         await field.evaluate(el=>el.value='SELECT 1;\n\n\nSELECT nom FROM table_inconnue;');
         await page.locator('#run').click();await page.locator('#output button').click();
         assert.equal(await field.evaluate(el=>el.tecView.state.doc.lineAt(el.selectionStart).number),4);
+        const run = async source => {
+          await field.evaluate((el,value)=>el.value=value,source);
+          await page.locator('#run').click();
+          return page.locator('#output').innerText();
+        };
+        await run('CREATE TABLE mots(val); CREATE TABLE journal(val); CREATE TEMP TABLE saisie(n);');
+        await run("CREATE TRIGGER note AFTER INSERT ON mots BEGIN INSERT INTO journal VALUES ('a;b'); INSERT INTO journal VALUES (new.val); END;");
+        await run("BEGIN; INSERT INTO mots VALUES ('été'); INSERT INTO saisie VALUES (8);");
+        assert.match(await run('SELECT n FROM saisie;'), /8/);
+        await run('COMMIT;');
+        assert.match(await run('SELECT val FROM journal;'), /a;b[\s\S]*été/);
+        assert.match(await run('PRAGMA foreign_keys;'), /foreign_keys\s+1/);
+        await page.reload();
+        assert.match(await run('SELECT val FROM mots;'), /été/);
       }
       if(lab==='python'){
         await field.evaluate(el=>el.value='x = 1\nprint(missing_tec)');

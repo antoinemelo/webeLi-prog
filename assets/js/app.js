@@ -77,6 +77,33 @@ function formatDateYYYYMMDD(d){
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const leftPane = document.querySelector(".pane.left");
+  if (leftPane && document.getElementById("code")) {
+    const observer = new ResizeObserver(([entry]) => {
+      document.body.classList.toggle("compact-toolbar", entry.contentRect.width < 540);
+    });
+    observer.observe(leftPane);
+  }
+
+  for (const frame of document.querySelectorAll("#helpFrame, #helpFrameMobile")) {
+    const panel = frame.closest(".offcanvas");
+    const openHelp = () => {
+      const lang = new URLSearchParams(location.search).get("lang") || document.documentElement.lang || "fr";
+      const url = new URL("../../assets/aide/", location.href);
+      url.search = new URLSearchParams({atelier: document.body.dataset.app, lang: lang.toLowerCase().slice(0, 2)});
+      if (frame.src !== url.href) frame.src = url.href;
+    };
+    const focusSearch = () => {
+      if (panel.classList.contains("show")) frame.contentWindow.postMessage({action: "focusSearch"}, location.origin);
+    };
+    panel.addEventListener("show.bs.offcanvas", openHelp);
+    panel.addEventListener("shown.bs.offcanvas", focusSearch);
+    frame.addEventListener("load", focusSearch);
+    document.addEventListener("tec-language-change", () => {
+      if (panel.matches(".show, .showing")) openHelp();
+    });
+  }
+
   const maxHistory = 1000;
 
   // Détection robuste OS
@@ -87,6 +114,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelectorAll("textarea.codearea").forEach(textarea => {
     if (textarea.tecView) return;
+    const position = textarea.id === "code" && document.getElementById("cursorPos");
+    if (position) {
+      const showPosition = () => {
+        const before = textarea.value.slice(0, textarea.selectionStart);
+        position.textContent = `[${before.split("\n").length},${before.length - before.lastIndexOf("\n")}]`;
+      };
+      for (const event of ["input", "click", "keyup", "select"]) textarea.addEventListener(event, showPosition);
+      showPosition();
+    }
     let history = [textarea.value];
     let index = 0;
     let isApplying = false;

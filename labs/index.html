@@ -10,11 +10,11 @@
   <link rel="apple-touch-icon" href="../assets/images/tec-touch.png?v=2026Q4.4">
   <link rel="manifest" href="../assets/manifest.json?v=2026Q4.4">
   <link rel="stylesheet" href="../assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
-  <link rel="stylesheet" href="../assets/css/portal.css?v=2026Q4.4">
-  <script defer src="../assets/js/dico.js?v=2026Q4.6"></script>
+  <link rel="stylesheet" href="../assets/css/portal.css?v=tec-footer-1">
+  <script defer src="../assets/js/dico.js?v=tec-guides-2"></script>
   <script defer src="../assets/js/theme.js?v=2026Q4.4"></script>
   <script defer src="../assets/js/visits.js"></script>
-  <script defer src="../assets/js/portal.js?v=2026Q4.4"></script>
+  <script defer src="../assets/js/portal.js?v=tec-footer-1"></script>
 </head>
 <body>
   <a class="skip" href="#generalites" data-i18n="guideSkip">Aller au guide</a>
@@ -44,29 +44,100 @@
       <div class="guide-body">
         <section class="html" id="html-css"><h2><img class="tile-icon" src="../assets/images/html.svg" width="36" height="36" alt=""> HTML / CSS</h2>
           <p data-i18n="guideHtml">Saisissez le titre suivant dans l’éditeur puis cliquez sur Aperçu. Modifiez sa couleur et relancez l’aperçu. La touche F9 fait de même.</p>
-          <pre><code>&lt;h1 style="color: teal"&gt;Ma première page&lt;/h1&gt;</code></pre><a href="html/" data-i18n="guideOpenHtml">Ouvrir HTML / CSS →</a>
+          <pre><code>&lt;h1 style="color: teal"&gt;Ma première page&lt;/h1&gt;</code></pre>
+          <h3 data-i18n="guideCheck">Vérifier le résultat</h3>
+          <p data-i18n="guideHtmlCheck">L’aperçu doit afficher un grand titre bleu-vert. Remplacez teal par purple puis appuyez sur F9. Seule la couleur doit changer. Si les chevrons apparaissent à l’écran, vérifiez que vous avez saisi de vraies balises dans l’éditeur HTML.</p>
+          <h3 data-i18n="guideHtmlNext">Appliquer un style à plusieurs éléments</h3>
+          <p data-i18n="guideHtmlNextText">Ajoutez ces lignes sous le titre. La classe note relie les paragraphes à la règle CSS. Retirez class=&quot;note&quot; du second paragraphe et relancez l’aperçu. Expliquez pourquoi seul le premier reste bleu.</p>
+          <pre><code>&lt;style&gt;
+  .note { color: royalblue; }
+&lt;/style&gt;
+&lt;p class="note"&gt;Ada&lt;/p&gt;
+&lt;p class="note"&gt;Lin&lt;/p&gt;</code></pre>
+          <h3 data-i18n="guideKeep">Conserver son travail</h3>
+          <p data-i18n="guideHtmlSave">Pour réutiliser la règle sur plusieurs pages, créez un fichier CSS dans Projet et déplacez-y la règle sans les balises style. Téléchargez le projet pour conserver ensemble les pages HTML et leurs feuilles de style.</p>
+          <a href="html/" data-i18n="guideOpenHtml">Ouvrir HTML / CSS →</a>
         </section>
         <section class="javascript" id="javascript"><h2><img class="tile-icon" src="../assets/images/javascript.svg" width="36" height="36" alt=""> JavaScript</h2>
           <p data-i18n="guideJs">Insérez ce script dans une page de l’éditeur. Lancez l’aperçu avec F9 et ouvrez la console pour lire le résultat du calcul.</p>
-          <pre><code>&lt;script&gt;console.log(6 * 7);&lt;/script&gt;</code></pre><a href="javascript/" data-i18n="guideOpenJs">Ouvrir JavaScript →</a>
+          <pre><code>&lt;script&gt;console.log(6 * 7);&lt;/script&gt;</code></pre>
+          <h3 data-i18n="guideCheck">Vérifier le résultat</h3>
+          <p data-i18n="guideJsCheck">La console doit afficher 42. Remplacez 7 par 8 et appuyez sur F9 pour obtenir 48. Si vous voyez le code écrit sur la page, vérifiez que le calcul est placé entre les deux balises script.</p>
+          <h3 data-i18n="guideJsNext">Faire réagir un bouton</h3>
+          <p data-i18n="guideJsNextText">Essayez cette page. L’aperçu affiche un bouton. Cliquez deux fois dessus et regardez la console après chaque clic. La variable n conserve sa valeur entre deux clics. Relancez l’aperçu pour recommencer à zéro.</p>
+          <pre><code>&lt;button id="plus"&gt;+1&lt;/button&gt;
+&lt;script&gt;
+  let n = 0;
+  document.querySelector("#plus").onclick = () =&gt; {
+    n += 1;
+    console.log(n);
+  };
+&lt;/script&gt;</code></pre>
+          <h3 data-i18n="guideKeep">Conserver son travail</h3>
+          <p data-i18n="guideJsSave">Si la console signale une erreur sur onclick, comparez #plus avec l’identifiant du bouton et placez le script après le bouton. Pour reprendre cet exemple, téléchargez la page avec le menu Fichier. Elle contient le bouton et son script.</p>
+          <a href="javascript/" data-i18n="guideOpenJs">Ouvrir JavaScript →</a>
         </section>
         <section class="markdown" id="markdown"><h2><img class="tile-icon" src="../assets/images/markdown.svg" width="36" height="36" alt=""> Markdown</h2>
           <p data-i18n="guideMd">Tapez un titre et deux éléments de liste. L’aperçu se met à jour pendant la saisie. Vous pouvez ensuite exporter le document en HTML.</p>
           <pre><code># Mon carnet
 - Une idée
-- Une question</code></pre><a href="markdown/" data-i18n="guideOpenMd">Ouvrir Markdown →</a>
+- Une question</code></pre>
+          <h3 data-i18n="guideCheck">Vérifier le résultat</h3>
+          <p data-i18n="guideMdCheck">Le panneau de droite affiche « Mon carnet » comme titre, suivi de deux puces. Si le # ou un tiret apparaît comme du texte, ajoutez une espace après le signe. Une ligne vide sépare deux paragraphes.</p>
+          <h3 data-i18n="guideMdNext">Rédiger une fiche de révision</h3>
+          <p data-i18n="guideMdNextText">Ajoutez une rubrique avec ##, une expression entre deux paires d’astérisques et ce bloc de code. La dernière phrase doit redevenir du texte ordinaire. Si elle reste dans le bloc, vérifiez la ligne des trois tildes de fermeture.</p>
+          <pre><code>## Python
+
+**Exemple**
+
+~~~python
+print(6 * 7)
+~~~
+
+Résultat attendu : 42.</code></pre>
+          <h3 data-i18n="guideKeep">Conserver son travail</h3>
+          <p data-i18n="guideMdSave">Téléchargez le fichier .md pour continuer à modifier le texte et ses marques. Utilisez Exporter .html pour transmettre une page lisible dans un navigateur, ou l’impression pour garder une version mise en page.</p>
+          <a href="markdown/" data-i18n="guideOpenMd">Ouvrir Markdown →</a>
         </section>
         <section class="python" id="python"><h2><img class="tile-icon" src="../assets/images/python.svg" width="36" height="36" alt=""> Python</h2>
           <p data-i18n="guidePy">Écrivez ces deux lignes puis cliquez sur Exécuter. Saisissez votre prénom et observez le résultat dans la console.</p>
           <pre><code>prenom = input("Ton prénom ? ")
-print("Bonjour", prenom)</code></pre><a href="python/" data-i18n="guideOpenPy">Ouvrir Python →</a>
+print("Bonjour", prenom)</code></pre>
+          <h3 data-i18n="guideCheck">Vérifier le résultat</h3>
+          <p data-i18n="guidePyCheck">Si vous saisissez Ada, la console affiche Bonjour Ada. input() renvoie du texte. Pour demander un nombre entier et calculer avec lui, convertissez la réponse avec int() après la saisie.</p>
+          <h3 data-i18n="guidePyNext">Répéter une instruction et corriger une erreur</h3>
+          <p data-i18n="guidePyNextText">Essayez la boucle ci-dessous. Elle affiche 0, 1 et 2 sur trois lignes. Retirez le deux-points après range(3) et relancez. Cliquez sur « Voir la ligne » pour retrouver l’en-tête dans l’éditeur. Remettez le deux-points, gardez les quatre espaces devant print et vérifiez que les trois nombres réapparaissent.</p>
+          <pre><code>for n in range(3):
+    print(n)</code></pre>
+          <h3 data-i18n="guideKeep">Conserver son travail</h3>
+          <p data-i18n="guidePySave">Fichier permet de sauvegarder le script actif en .py. Si le script lit un fichier avec open(), ajoutez ce fichier au projet et vérifiez son nom, extension comprise. Téléchargez le projet pour emporter le script et ses fichiers texte ensemble.</p>
+          <a href="python/" data-i18n="guideOpenPy">Ouvrir Python →</a>
         </section>
         <section class="sql" id="sql"><h2><img class="tile-icon" src="../assets/images/sql.svg" width="36" height="36" alt=""> SQL</h2>
           <p data-i18n="guideSql">Lancez cette requête avec F9. SQLite affiche un tableau d’une ligne avec la valeur 7. Pour explorer des tables, chargez ensuite la base scolaire dans le menu SQLite.</p>
-          <pre><code>SELECT 3 + 4 AS total;</code></pre><a href="sql/" data-i18n="guideOpenSql">Ouvrir SQL →</a>
+          <pre><code>SELECT 3 + 4 AS total;</code></pre>
+          <h3 data-i18n="guideCheck">Vérifier le résultat</h3>
+          <p data-i18n="guideSqlCheck">Le titre de la colonne est total. Changez AS total en AS points et relancez. La valeur reste 7, mais l’en-tête du résultat change. Cet alias permet de nommer un calcul.</p>
+          <h3 data-i18n="guideSqlNext">Filtrer et classer des résultats</h3>
+          <p data-i18n="guideSqlNextText">Cette requête fournit elle-même trois scores. WHERE garde ceux qui valent au moins 4 et ORDER BY les classe. Vous devez lire Lin (6), puis Ada (4). Remplacez &gt;= par &gt; et vérifiez qu’il ne reste que Lin. Pour une autre table, ouvrez Schéma et reprenez les noms exacts des colonnes.</p>
+          <pre><code>WITH scores(nom, points) AS (
+  VALUES ('Ada', 4), ('Lin', 6), ('Sam', 2)
+)
+SELECT nom, points FROM scores
+WHERE points &gt;= 4
+ORDER BY points DESC;</code></pre>
+          <h3 data-i18n="guideKeep">Conserver son travail</h3>
+          <p data-i18n="guideSqlSave">Le fichier .sql contient vos instructions. Le menu SQLite permet d’exporter les tables et leurs données dans un fichier .sqlite. Pour reprendre les deux sur un autre poste, téléchargez le projet qui réunit les scripts ouverts et la base.</p>
+          <a href="sql/" data-i18n="guideOpenSql">Ouvrir SQL →</a>
         </section>
         <section class="typing" id="dactylo"><h2><img class="tile-icon" src="../assets/images/dactylo.svg" width="36" height="36" alt=""> <span data-i18n="portalTyping">Dactylo</span></h2>
           <p data-i18n="guideTyping">Choisissez Technique ou Vitesse, sélectionnez un exercice puis cliquez sur Démarrer. Recopiez le texte proposé. Le menu Ma progression permet de télécharger vos résultats.</p>
+          <h3 data-i18n="guideTypingFirst">Trouver la touche en mode Technique</h3>
+          <p data-i18n="guideTypingFirstText">Commencez par un exercice court. Regardez le caractère demandé, puis sa position sur le clavier suisse affiché. En cas d’erreur, reprenez la touche attendue pour avancer. L’affichage Cartes aide à distinguer une espace d’un retour à la ligne.</p>
+          <h3 data-i18n="guideTypingNext">Comparer deux essais en mode Vitesse</h3>
+          <p data-i18n="guideTypingNextText">Recopiez un même texte deux fois. Notez les caractères par minute et les erreurs par minute. Si les deux augmentent, essayez un troisième passage à un rythme plus régulier. Pour travailler une difficulté précise, importez un fichier .txt où le caractère revient plusieurs fois.</p>
+          <h3 data-i18n="guideKeep">Conserver son travail</h3>
+          <p data-i18n="guideTypingSave">Dans Ma progression, choisissez Télécharger pour garder une copie SQLite de vos résultats. Sur un autre poste, ouvrez ce fichier depuis le même menu. Le fichier .txt d’un exercice contient le texte à recopier. Vos résultats sont dans le fichier SQLite.</p>
           <a href="dactylo/" data-i18n="guideOpenTyping">Ouvrir Dactylo →</a>
         </section>
         <section id="ressources"><h2 data-i18n="portalResources">Ressources</h2>
@@ -94,8 +165,12 @@ print("Bonjour", prenom)</code></pre><a href="python/" data-i18n="guideOpenPy">O
     </div>
   </main>
   <footer class="site-footer"><div class="wrap footer-inner">
-    <nav aria-label="Liens utiles"><a href="../labs/#ressources" data-i18n="portalResources">Ressources</a><a href="../contact.html" data-i18n="portalContact">Contact</a></nav>
-    <a class="login-link" href="../admin/"><i class="bi bi-lock" aria-hidden="true"></i><span class="sr-only" data-i18n="portalAdmin">Administration</span></a>
+    <span class="release-number" data-release="../RELEASE.json" hidden><span class="sr-only">Version </span><span></span></span>
+    <nav aria-label="TEC">
+      <a href="../labs/#ressources" title="Ressources"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span class="sr-only" data-i18n="portalResources">Ressources</span></a>
+      <a href="../contact.html" title="Contact"><i class="bi bi-envelope" aria-hidden="true"></i><span class="sr-only" data-i18n="portalContact">Contact</span></a>
+      <a href="../admin/" title="Administration"><i class="bi bi-lock" aria-hidden="true"></i><span class="sr-only" data-i18n="portalAdmin">Administration</span></a>
+    </nav>
   </div></footer>
 </body>
 </html>

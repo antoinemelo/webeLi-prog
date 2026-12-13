@@ -1,5 +1,9 @@
 import importlib.util
 import io
+from contextlib import ExitStack
+from http.client import HTTPConnection
+import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -42,6 +46,39 @@ class ServerConfigTests(unittest.TestCase):
         args = static_server.parse_args([])
         self.assertEqual(args.host, "127.0.0.1")
         self.assertEqual(args.port, 8000)
+
+    def test_independent_desktop_instances(self):
+        initial_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            ports = []
+            for number in (0, 45):
+                root = Path(tmp) / f"École {number}"
+                folder = root / "atelier"
+                folder.mkdir(parents=True)
+                (folder / "index.html").write_text(f"TEC {number}", encoding="utf-8")
+                server = stack.enter_context(static_server.create_server(port=0, root=root, cache_seconds=number))
+                thread = threading.Thread(target=server.serve_forever, args=(0.02,))
+                thread.start()
+                stack.callback(thread.join)
+                stack.callback(server.shutdown)
+                ports.append(server.server_port)
+
+            for port, cache in zip(ports, (0, 45)):
+                conn = HTTPConnection("127.0.0.1", port, timeout=5)
+                stack.callback(conn.close)
+                conn.request("GET", "/atelier?lang=de")
+                response = conn.getresponse()
+                self.assertEqual(response.getheader("Location"), "/atelier/?lang=de")
+                response.read()
+                conn.request("GET", "/atelier/?lang=de")
+                response = conn.getresponse()
+                self.assertEqual(response.read(), f"TEC {cache}".encode())
+                self.assertIn(f"max-age={cache}", response.getheader("Cache-Control"))
+                conn.request("HEAD", "/atelier/")
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.read(), b"")
+            self.assertEqual(Path.cwd(), initial_cwd)
 
     def test_ftp_server_is_local_and_has_no_hardcoded_password(self):
         args = ftp_server.parse_args([])

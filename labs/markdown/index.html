@@ -13,12 +13,12 @@
 	<!-- Bootstrap & Icons -->
 	<link rel="stylesheet" href="../../assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
 	<link rel="stylesheet" href="../../assets/css/dist/bootstrap@5.3.8/bootstrap_min.css">
-	<link rel="stylesheet" href="../../assets/css/app.css?v=tec-colors-2">
+	<link rel="stylesheet" href="../../assets/css/app.css?v=tec-diagnostics-3">
 
 	<script src="../../assets/js/visits.js" defer></script>
-  <script src="../../assets/js/dist/codemirror/editor.js?v=tec-colors-2"></script>
-  <script src="../../assets/js/tec-editor.js?v=tec-colors-2"></script>
-  <script src="../../assets/js/app.js?v=tec-ide-1"></script>
+  <script src="../../assets/js/dist/codemirror/editor.js?v=tec-diagnostics-3"></script>
+  <script src="../../assets/js/tec-editor.js?v=tec-workspace-2"></script>
+  <script src="../../assets/js/app.js?v=tec-workspace-2"></script>
 	<script src="../../assets/js/dist/html2pdf@0.10.1/html2pdf-bundle_min.js"></script>
 	<!-- Markdown + code highlight -->
 	<script src="../../assets/js/dist/marked@16.2.1/marked_umd.js"></script>
@@ -374,6 +374,7 @@
 			</ul>
         </div>
         <div class="modal-footer border-secondary">
+          <a class="btn btn-sm btn-outline-light" href="../index.html#markdown" target="_blank" rel="noopener" data-i18n="guideWorkshopLink">Guide de cet atelier</a>
           <button type="button" class="btn btn-sm btn-outline-light" data-bs-dismiss="modal">Fermer</button>
         </div>
       </div>
@@ -384,96 +385,14 @@
 	<script src="../../assets/js/dist/jszip@3.10.1/jszip_min.js"></script>
 	<script src="../../assets/js/workshop-project.js?v=20261111-projects"></script>
 	<script src="../../assets/js/workshop-documents.js?v=tec-ide-1"></script>
-	<script src="../../assets/js/markdown.js?v=tec-ide-1"></script>
+	<script src="../../assets/js/markdown.js?v=tec-workspace-2"></script>
 
 	<!-- Bootstrap JS -->
 	<script src="../../assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js" defer></script>
-	<script src="../../assets/js/dico.js?v=20261111-projects"></script>
+	<script src="../../assets/js/dico.js?v=tec-guides-2"></script>
 	<script src="../../assets/js/theme.js"></script>
 	<script>
 	  Theme.init({ canWrite:false });  // applique + suit, sans changer localStorage
-		(function() {
-		  const leftPane = document.querySelector(".pane.left");
-		  if (!leftPane) return;
-
-		  // largeur minimale avant bascule en mode compact
-		  const MIN_WIDTH = 540;  // Ajustable
-
-		  function updateCompactMode() {
-			const w = leftPane.getBoundingClientRect().width;
-
-			if (w < MIN_WIDTH) {
-			  document.body.classList.add("compact-toolbar");
-			} else {
-			  document.body.classList.remove("compact-toolbar");
-			}
-		  }
-
-(function () {
-      const app = (document.body.dataset.app || document.title || "atelier").toLowerCase();
-
-      function short2(str) {
-        return (str || "").toString().trim().slice(0,2).toLowerCase();
-      }
-
-      function getCurrentLang() {
-        // 1) URL courante ?lang=xx
-        const p = new URLSearchParams(window.location.search);
-        if (p.get("lang")) return short2(p.get("lang"));
-
-        // 2) <html lang="xx"> ou <html data-lang="xx">
-        const html = document.documentElement;
-        if (html.getAttribute("lang")) return short2(html.getAttribute("lang"));
-        if (html.dataset && html.dataset.lang) return short2(html.dataset.lang);
-
-        // 3) localStorage
-        const keys = ["lang","i18n_lang","locale","language"];
-        for (const k of keys) {
-          const v = localStorage.getItem(k);
-          if (v) return short2(v);
-        }
-
-        // 4) navigateur
-        if (navigator.language) return short2(navigator.language);
-
-        // 5) défaut
-        return "fr";
-      }
-
-      function updateHelp() {
-        const lang = getCurrentLang();
-        const url = `../../assets/aide/?atelier=${encodeURIComponent(app)}&lang=${encodeURIComponent(lang)}`;
-
-        // Desktop
-        const frameDesktop = document.getElementById("helpFrame");
-        if (frameDesktop && frameDesktop.src !== url) frameDesktop.src = url;
-
-        // Mobile
-        const frameMobile = document.getElementById("helpFrameMobile");
-        if (frameMobile && frameMobile.src !== url) frameMobile.src = url;
-      }
-
-      // Mise à jour initiale
-      updateHelp();
-
-      // Recalcul quand on ouvre le volet desktop
-      document.getElementById("sidePanel")?.addEventListener("show.bs.offcanvas", updateHelp);
-
-      // Recalcul quand on ouvre le volet mobile
-      document.getElementById("menuMobile")?.addEventListener("show.bs.offcanvas", updateHelp);
-
-      // Recalcul si <html lang=""> change (switch langue)
-      const obs = new MutationObserver(updateHelp);
-      obs.observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "data-lang"] });
-    })();
-    
-		  // Observateur de redimensionnement
-		  const ro = new ResizeObserver(updateCompactMode);
-		  ro.observe(leftPane);
-
-		  // Appel initial
-		  updateCompactMode();
-		})();
 	</script>
 </body>
 </html>

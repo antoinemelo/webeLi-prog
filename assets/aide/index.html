@@ -92,15 +92,25 @@ function getParams() {
   };
 }
 
+const sqlReady = initSqlJs({locateFile: file => "../js/dist/sql-js@1.13.0/" + file});
+let revision = 0;
 async function init() {
-  const SQL = await initSqlJs({ locateFile: f =>
-    `../js/dist/sql-js@1.13.0/${f}`
-  });
-
-  const response = await fetch("aide.db", {cache: "no-store"});
-  const buffer = await response.arrayBuffer();
-  db?.close();
-  db = new SQL.Database(new Uint8Array(buffer));
+  const request = ++revision;
+  try {
+    const SQL = await sqlReady;
+    const response = await fetch("aide.db", {cache: "no-store"});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (request !== revision) return;
+    const next = new SQL.Database(bytes);
+    db?.close();
+    db = next;
+  } catch (error) {
+    if (request === revision) {
+      document.getElementById("accordionResults").textContent = "Chargement du lexique impossible : " + error.message;
+    }
+    return;
+  }
 
   const { atelier, lang } = getParams();
   const guide=document.getElementById('error-guide');
@@ -373,7 +383,7 @@ function getSortMode() {
   return document.querySelector('input[name="sortMode"]:checked').value;
 }
 function update() {
-  render(searchBox.value, getSortMode());
+  if (db) render(searchBox.value, getSortMode());
 }
 searchBox.addEventListener("input", update);
 document.querySelectorAll('input[name="sortMode"]').forEach(el =>
@@ -384,7 +394,7 @@ document.querySelectorAll('input[name="sortMode"]').forEach(el =>
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     searchBox.value = "";
-    render("", getSortMode());
+    update();
   }
 });
 

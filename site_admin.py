@@ -44,18 +44,7 @@ def password_hash(password, salt):
                           maxmem=64 * 1024**2, dklen=32)
 
 
-def atomic_write(path, content, mode):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
-        tmp = Path(output.name)
-        try:
-            output.write(content)
-            output.flush()
-            os.fsync(output.fileno())
-            output.close()
-            tmp.chmod(mode)
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
+atomic_write = tec_release.write
 
 
 def admin_state(root):
@@ -344,6 +333,7 @@ def preview_diagnostics(admin, csrf, incoming, base):
         reordered = old.get("order", list(before)) != data.get("order", list(after))
         changed = before.keys() != after.keys() or edited or reordered
         if not changed and data["version"] <= old["version"]:
+            reference_draft(admin, csrf, "diagnostics").unlink(missing_ok=True)
             return {"draft": None, "summary": ["Le contenu correspond à la version installée."]}
         data["version"] = data_version(max(data["version"], old["version"] + 1))
         staged = (json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
@@ -371,6 +361,18 @@ def glossary_preview(admin, csrf, tables, base, version=0):
         glossary_check(tables)
         old = glossary_read(path)
         destination = reference_draft(admin, csrf, "glossary")
+        counts = []
+        changed = False
+        for name in GLOSSARY_TABLES:
+            before = {r["id"]: r for r in old["tables"][name]}
+            after = {r["id"]: r for r in tables[name]}
+            changed |= before != after
+            counts.append(f'{name} · {len(after.keys()-before.keys())} ajout(s), '
+                          f'{sum(before[k]!=after[k] for k in before.keys() & after.keys())} modification(s), '
+                          f'{len(before.keys()-after.keys())} suppression(s)')
+        if not changed and version <= old["version"]:
+            destination.unlink(missing_ok=True)
+            return {"base": base, "draft": None, "summary": counts}
         with tempfile.TemporaryDirectory(dir=admin.state) as tmp:
             staged = Path(tmp) / "draft.db"
             shutil.copyfile(path, staged)
@@ -389,16 +391,7 @@ def glossary_preview(admin, csrf, tables, base, version=0):
                 raise ValueError("Le lexique dépasse la limite de transfert de 2 Mio.")
             atomic_write(destination, raw, 0o600)
         stamp = tec_release.sha(raw)
-        counts = []
-        for name in GLOSSARY_TABLES:
-            before = {r["id"]: r for r in old["tables"][name]}
-            after = {r["id"]: r for r in tables[name]}
-            counts.append(f'{name} · {len(after.keys()-before.keys())} ajout(s), '
-                          f'{sum(before[k]!=after[k] for k in before.keys() & after.keys())} modification(s), '
-                          f'{len(before.keys()-after.keys())} suppression(s)')
-        changed = any({r["id"]: r for r in old["tables"][n]} != {r["id"]: r for r in tables[n]}
-                      for n in GLOSSARY_TABLES)
-        return {"base": base, "draft": stamp if changed or version > old["version"] else None, "summary": counts}
+        return {"base": base, "draft": stamp, "summary": counts}
 
 
 def publish_reference(admin, csrf, kind, base, draft):
@@ -440,23 +433,23 @@ def reference_panel(csrf, kind):
 <div class="ref-toolbar"><span id="ref-version"></span>
 <button type="button" id="ref-import"><i class="bi bi-upload"></i> Importer</button>
 <input hidden type="file" id="ref-file" accept="{accept}">
-<a class="ref-action" href="./?export={kind}"><i class="bi bi-download"></i> Exporter {export_format}</a>
+<a class="ref-action" href="./?export={kind}"><i class="bi bi-download"></i> Télécharger la base enregistrée ({export_format})</a>
 <a class="ref-action" href="{public_view}" target="_blank" rel="noopener">Vue élève ↗</a>
 <details id="ref-transfer"><summary>Versions</summary><div>
 <button id="ref-check">Vérifier sur webe.li</button><button id="ref-download" hidden>Télécharger la version disponible</button>
 {supplement}<button id="ref-restore">Charger la version précédente</button></div></details></div>
+<div class="ref-savebar"><p id="ref-status" role="status">Chargement de la base…</p>
+<button type="button" id="ref-preview" disabled aria-controls="ref-summary">Voir les changements</button>
+<button type="button" id="ref-publish" class="primary" disabled><i class="bi bi-floppy" aria-hidden="true"></i> Enregistrer dans la base active</button></div>
+<pre id="ref-summary" hidden></pre>
 <div class="ref-workspace">
 <section class="ref-sidebar" aria-label="Structure"><div class="ref-side-head"><h2>Structure</h2>
 <input type="search" id="ref-search" placeholder="Rechercher…" aria-label="Rechercher dans la structure"></div>
 <nav id="ref-tree" aria-label="Arborescence"></nav></section>
 <section class="ref-sheet" aria-label="Fiche sélectionnée"><div id="ref-detail"></div></section>
-</div>
-<div class="ref-footer"><p id="ref-status" role="status">Chargement de la base…</p>
-<button id="ref-preview" class="primary" disabled>Prévisualiser les changements</button>
-<button id="ref-publish" class="primary" hidden>Publier sur cette instance</button></div>
-<pre id="ref-summary" hidden></pre></section>
+</div></section>
 {sql}<script defer src="../assets/js/reference-model.js?v=1"></script>
-<script defer src="../assets/js/reference-editor.js?v=1"></script>'''
+<script defer src="../assets/js/reference-editor.js?v=2"></script>'''
 
 
 def versions_panel(admin, csrf, candidate=None):
@@ -489,7 +482,7 @@ class AdminHandler:
         return urlsplit(self.path).path in ADMIN_PATHS
 
     def admin_page(self, status, panel, message="", *, error=False):
-        template = (ROOT / "admin/index.html").read_text(encoding="utf-8")
+        template = (getattr(self.server, "site_root", ROOT) / "admin/index.html").read_text(encoding="utf-8")
         if 'class="reference"' in panel:
             template = template.replace("<!-- reference-styles -->",
                 '<link rel="stylesheet" href="../assets/css/dist/bootstrap@5.3.8/bootstrap_min.css">'

@@ -6,7 +6,7 @@
   const titleFields={language:'nom',theme:'nom',chapter:'titre',sub:'titre',term:'terme'};
   const groups={css:'CSS',html:'HTML',javascript:'JavaScript',markdown:'Markdown',python:'Python',sql:'SQL'};
   const allowed={chapter:['theme'],sub:['chapter'],term:['chapter','sub'],error:['group']};
-  const compare=(a,b)=>a.localeCompare(b,'fr',{numeric:true,sensitivity:'base'});
+  const compare = new Intl.Collator('fr', {numeric:true, sensitivity:'base'}).compare;
 
   function outline(){
     const nodes=new Map(), roots=[];

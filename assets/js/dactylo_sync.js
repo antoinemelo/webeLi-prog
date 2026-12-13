@@ -1,6 +1,4 @@
-// ======================================================================
-//  Gestion avancée des fichiers DACTYLO — VERSION SIMPLE & FONCTIONNELLE
-// ======================================================================
+// Sauvegarde et import de la progression de Dactylo au format SQLite.
 
 const LS_DACTYLO_DB = "dactylo_sqlite_db_v1"; // base SQLite persistée (base64)
 let dactyloDB = null;                         // instance SQLite en mémoire
@@ -27,37 +25,24 @@ function b64ToU8(b64) {
   return u8;
 }
 
-window.addEventListener("load", initDactyloDB);
+let ready;
+function databaseReady() {
+  if (!ready) ready = initDactyloDB().catch(error => { ready = null; throw error; });
+  return ready;
+}
 
 async function initDactyloDB() {
-  if (!SQLModule) {
-    SQLModule = await initSqlJs({
-      locateFile: f => "../../assets/js/dist/sql-js@1.13.0/" + f
-    });
-  }
-
+  SQLModule = await initSqlJs({locateFile: file => "../../assets/js/dist/sql-js@1.13.0/" + file});
   const saved = localStorage.getItem(LS_DACTYLO_DB);
-  if (saved) {
-    // Restauration
-    dactyloDB = new SQLModule.Database(b64ToU8(saved));
-    setDBName("Session restaurée");
-  } else {
-    // Nouvelle base
-    dactyloDB = new SQLModule.Database();
-    setDBName("Session (base vide)");
-    persistDactyloDB();
-  }
+  dactyloDB = new SQLModule.Database(saved ? b64ToU8(saved) : undefined);
+  setDBName(saved ? "Session restaurée" : "Session (base vide)");
 }
 
-function persistDactyloDB() {
-  if (!dactyloDB) return;
-  try {
-    const bin = dactyloDB.export();
-    localStorage.setItem(LS_DACTYLO_DB, u8ToB64(bin));
-  } catch (e) {
-    console.error("Erreur persistDactyloDB:", e);
-  }
+function reportFileError(error) {
+  if (error?.name !== "AbortError") alert("Progression Dactylo : " + (error?.message || error));
 }
+
+window.addEventListener("load", () => databaseReady().catch(reportFileError));
 
 function setDBName(name) {
   if (!badge) return;
@@ -70,176 +55,89 @@ function setDBName(name) {
   }
 }
 
-function rebuildDactyloDB() {
-  if (!dactyloDB) return;
-
-  dactyloDB.exec("DROP TABLE IF EXISTS exercise_scores");
-
-  dactyloDB.exec(`
-    CREATE TABLE exercise_scores(
-      exercise_id TEXT PRIMARY KEY,
-      score      REAL,
-      cpm        INTEGER,
-      updated_at TEXT
-    );
-  `);
-
+function progressBytes() {
   const scores = JSON.parse(localStorage.getItem("typing_scores") || "{}");
-  const now = new Date().toISOString().replace("T", " ").slice(0, 19);
-
-	const stmt = dactyloDB.prepare(
-	  "INSERT INTO exercise_scores VALUES (?, ?, ?, ?)"
-	);
-
-	for (const [id, data] of Object.entries(scores)) {
-	  const rate = typeof data === "object" ? data.rate : data;
-	  const cpm  = typeof data === "object" ? (data.cpm || null) : null;
-
-	  stmt.run([id, rate, cpm, now]);
-	}
-	stmt.free();
-
-	persistDactyloDB();
-}
-
-function resetAllProgress() {
-    // 1. Efface les scores dans localStorage
-    localStorage.setItem("typing_scores", JSON.stringify({}));
-
-    // 2. Vidage de la base SQLite en mémoire
-    if (dactyloDB) {
-        dactyloDB.exec("DROP TABLE IF EXISTS exercise_scores");
-        dactyloDB.exec(`
-            CREATE TABLE exercise_scores(
-                exercise_id TEXT PRIMARY KEY,
-                score REAL,
-                cpm INTEGER,
-                updated_at TEXT
-            );
-        `);
-    }
-
-    // 3. Persistance interne (synchronisation avec localStorage)
-    persistDactyloDB();
-
-    // 4. Mise à zéro des éléments d’affichage
+  const now = new Date().toISOString();
+  dactyloDB.run("BEGIN");
+  try {
+    dactyloDB.run("DROP TABLE IF EXISTS exercise_scores");
+    dactyloDB.run("CREATE TABLE exercise_scores(exercise_id TEXT PRIMARY KEY, score REAL, cpm INTEGER, updated_at TEXT)");
+    const insert = dactyloDB.prepare("INSERT INTO exercise_scores VALUES (?, ?, ?, ?)");
     try {
-        document.getElementById("statErrors").textContent = "0";
-        document.getElementById("statTime").textContent   = "0 s";
-        document.getElementById("statCpm") &&
-            (document.getElementById("statCpm").textContent = "0");
-        document.getElementById("statEpm") &&
-            (document.getElementById("statEpm").textContent = "0");
-    } catch {}
-
-    // 5. Si votre grille d’exercices utilise une coloration de progression
-    if (typeof refreshExerciseGrid === "function") {
-        refreshTypingScoresUI();
+      for (const [id, score] of Object.entries(scores)) {
+        const rate = typeof score === "number" ? score : score.rate;
+        insert.run([id, rate, score.cpm ?? null, now]);
+      }
+    } finally {
+      insert.free();
     }
-    // 6. Sélection automatique du premier exercice
-    selectFirstExerciseAfterReset();
+    dactyloDB.run("COMMIT");
+  } catch (error) {
+    dactyloDB.run("ROLLBACK");
+    throw error;
+  }
+  return dactyloDB.export();
 }
 
-function importDactyloProgressFromDB() {
-  if (!dactyloDB) return;
-
-  let res;
+async function importProgressFile(file, handle = null) {
+  await databaseReady();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const candidate = new SQLModule.Database(bytes);
   try {
-    res = dactyloDB.exec("SELECT exercise_id, score, cpm FROM exercise_scores");
-  } catch (e) {
-    // Table absente → on considère la base comme "vide"
-    localStorage.setItem("typing_scores", JSON.stringify({}));
-    refreshTypingScoresUI();
-    resetAllProgress();
-    return;
-  }
-
-  // Table présente mais AUCUNE ligne → progression vide
-  if (!res.length || !res[0].values.length) {
-    localStorage.setItem("typing_scores", JSON.stringify({}));
-    refreshTypingScoresUI();
-    resetAllProgress();
-    return;
-  }
-
-  // Table avec des valeurs → import normal
-  const newScores = {};
-  for (const row of res[0].values) {
-    const [id, score, cpm] = row;
-    newScores[id] = { rate: score, cpm };
-  }
-
-  localStorage.setItem("typing_scores", JSON.stringify(newScores));
-
-  // Et on rafraîchit les couleurs de la grille
-  refreshTypingScoresUI();
-}
-
-function refreshTypingScoresUI() {
-  try {
-    if (typeof renderExerciseGrid !== "function") return;
-    if (typeof currentMode === "undefined" || !currentMode) return;
-
-    // On relance simplement le rendu de la grille
-    if (currentMode === "tech" && typeof technicalExercises !== "undefined") {
-      renderExerciseGrid(technicalExercises);
-    } else if (currentMode === "speed" && typeof speedExercises !== "undefined") {
-      renderExerciseGrid(speedExercises);
+    const columns = candidate.exec("PRAGMA table_info(exercise_scores)")[0]?.values.map(row => row[1]) || [];
+    if (!columns.includes("exercise_id") || !columns.includes("score")) {
+      throw new Error("Ce fichier ne contient pas de progression Dactylo.");
     }
-  } catch (e) {
-    console.warn("refreshTypingScoresUI a échoué :", e);
+    const cpm = columns.includes("cpm") ? "cpm" : "NULL";
+    const rows = candidate.exec("SELECT exercise_id, score, " + cpm + " FROM exercise_scores")[0]?.values || [];
+    const scores = Object.create(null);
+    for (const [id, rate, speed] of rows) {
+      if (typeof id !== "string" || !Number.isFinite(rate) || rate < 0 ||
+          (speed !== null && (!Number.isFinite(speed) || speed < 0))) {
+        throw new Error("Ce fichier contient un score invalide.");
+      }
+      scores[id] = {rate, cpm: speed};
+    }
+    // Browsers can reject writes when their storage quota is exhausted.
+    const oldBytes = localStorage.getItem(LS_DACTYLO_DB);
+    localStorage.setItem(LS_DACTYLO_DB, u8ToB64(bytes));
+    try {
+      localStorage.setItem("typing_scores", JSON.stringify(scores));
+    } catch (error) {
+      if (oldBytes === null) localStorage.removeItem(LS_DACTYLO_DB);
+      else localStorage.setItem(LS_DACTYLO_DB, oldBytes);
+      throw error;
+    }
+  } catch (error) {
+    candidate.close();
+    throw error;
   }
+  dactyloDB.close();
+  dactyloDB = candidate;
+  dbFileHandle = handle;
+  setDBName(file.name);
+  resetAll();
 }
 
 async function openProgressFS() {
   try {
     const [handle] = await window.showOpenFilePicker({
-      types: [{
-        description: "SQLite Database",
-        accept: { "application/octet-stream": [".sqlite", ".db"] }
-      }]
+      types: [{description: "SQLite", accept: {"application/octet-stream": [".sqlite", ".db"]}}]
     });
-
-    const file = await handle.getFile();
-    const buf  = new Uint8Array(await file.arrayBuffer());
-
-    // Fermer l'ancienne base si nécessaire
-    try { dactyloDB && dactyloDB.close && dactyloDB.close(); } catch {}
-
-    dactyloDB = new SQLModule.Database(buf);
-    dbFileHandle = handle; // fichier courant = celui ouvert
-
-    importDactyloProgressFromDB();
-    persistDactyloDB();
-    setDBName(file.name);
-
-  } catch (e) {
-    console.warn("openProgressFS annulé / erreur:", e);
+    await importProgressFile(await handle.getFile(), handle);
+  } catch (error) {
+    reportFileError(error);
   }
 }
 
-async function openProgressFallback() {
-  const inp = document.createElement("input");
-  inp.type = "file";
-  inp.accept = ".sqlite,.db";
-
-  inp.addEventListener("change", async () => {
-    if (!inp.files || !inp.files[0]) return;
-    const file = inp.files[0];
-
-    const buf = new Uint8Array(await file.arrayBuffer());
-
-    try { dactyloDB && dactyloDB.close && dactyloDB.close(); } catch {}
-
-    dactyloDB = new SQLModule.Database(buf);
-    dbFileHandle = null; // pas de handle en fallback
-
-    importDactyloProgressFromDB();
-    persistDactyloDB();
-    setDBName(file.name);
-  }, { once: true });
-
-  inp.click();
+function openProgressFallback() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".sqlite,.db";
+  input.addEventListener("change", () => {
+    if (input.files[0]) importProgressFile(input.files[0]).catch(reportFileError);
+  }, {once: true});
+  input.click();
 }
 
 function openProgressFile() {
@@ -247,92 +145,39 @@ function openProgressFile() {
   else openProgressFallback();
 }
 
-async function saveProgressFS() {
-  if (!dactyloDB) return;
-
+async function writeProgress(saveAs) {
   try {
-    // Reconstruit la table exercise_scores
-    rebuildDactyloDB();
-    const bin = dactyloDB.export();
-
-    if (!dbFileHandle) {
-      // Pas de fichier courant → on bascule sur "Enregistrer sous"
-      await saveProgressAsFS();
-      return;
-    }
-
-    const writable = await dbFileHandle.createWritable();
-    await writable.write(bin);
-    await writable.close();
-
-  } catch (e) {
-    alert("Erreur lors de l'enregistrement : " + (e && e.message ? e.message : e));
-  }
-}
-
-async function saveProgressAsFS() {
-  if (!dactyloDB) return;
-
-  try {
-    rebuildDactyloDB();
-    const bin = dactyloDB.export();
-
-    const handle = await window.showSaveFilePicker({
+    if (!supportsFS) return await downloadProgress();
+    const handle = (!saveAs && dbFileHandle) || await window.showSaveFilePicker({
       suggestedName: "ma_dactylo.db",
-      types: [{
-        description: "SQLite Database",
-        accept: { "application/octet-stream": [".db"] }
-      }]
+      types: [{description: "SQLite", accept: {"application/octet-stream": [".db"]}}]
     });
-
+    await databaseReady();
+    const bytes = progressBytes();
     const writable = await handle.createWritable();
-    await writable.write(bin);
+    await writable.write(bytes);
     await writable.close();
-
-    dbFileHandle = handle;          // devient le fichier courant
+    dbFileHandle = handle;
     setDBName(handle.name);
-
-  } catch (e) {
-    console.warn("saveProgressAsFS annulé / erreur:", e);
+  } catch (error) {
+    reportFileError(error);
   }
 }
 
-function saveProgressFallback() {
-  if (!dactyloDB) return;
+function saveProgress() { return writeProgress(false); }
+function saveProgressAs() { return writeProgress(true); }
 
-  rebuildDactyloDB();
-  const bin = dactyloDB.export();
-
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([bin], { type: "application/octet-stream" })
-  );
-  a.download = "ma_dactylo.db";
-  a.click();
-}
-
-function saveProgress() {
-  if (supportsFS) saveProgressFS();
-  else saveProgressFallback();
-}
-
-function saveProgressAs() {
-  if (supportsFS) saveProgressAsFS();
-  else saveProgressFallback();
-}
-
-function downloadProgress() {
-  if (!dactyloDB) return;
-
-  rebuildDactyloDB();
-  const bin = dactyloDB.export();
-
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([bin], { type: "application/octet-stream" })
-  );
-  a.download = "ma_dactylo.db";
-  a.click();
+async function downloadProgress() {
+  try {
+    await databaseReady();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([progressBytes()], {type: "application/octet-stream"}));
+    link.download = "ma_dactylo.db";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  } catch (error) {
+    reportFileError(error);
+  }
 }
 
 document.addEventListener("keydown", function (e) {
@@ -347,21 +192,3 @@ document.addEventListener("keydown", function (e) {
     }
   }
 });
-
-function selectFirstExerciseAfterReset() {
-    // activer le mode Technique
-    if (typeof selectMode === "function" && typeof chkTech !== "undefined") {
-        chkTech.checked = true;
-        selectMode("tech");
-    }
-
-    // attendre que la grille soit re-rendue
-    setTimeout(() => {
-        // sélectionne la **première vraie carte exercise**
-        const first = document.querySelector("#exerciseGrid .exo-card:nth-child(2)");
-
-        if (first) first.click();
-        else console.warn("Aucune carte trouvée pour sélection automatique.");
-    }, 80);
-}
-

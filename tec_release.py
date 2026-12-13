@@ -177,17 +177,18 @@ def safe_path(root, name):
 
 def write(path, content, mode=0o644):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
-        try:
-            f.write(content)
-            f.flush()
-            os.fsync(f.fileno())
-            f.close()
-            tmp.chmod(mode)
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
+    output = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    tmp = Path(output.name)
+    try:
+        with output:
+            output.write(content)
+            output.flush()
+            os.fsync(output.fileno())
+        tmp.chmod(mode)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
 
 
 @contextlib.contextmanager

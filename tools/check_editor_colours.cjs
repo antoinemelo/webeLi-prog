@@ -61,6 +61,7 @@ const assert=require('node:assert/strict');
         assert((await page.locator('#output').innerText()).includes(hint));
         await page.locator('#output button').click();
         assert.equal(await page.locator('#code').evaluate(f=>f.tecView.state.doc.lineAt(f.selectionStart).number),2);
+        assert.match(await page.locator('.cm-line.tec-error-line').textContent(),/^INSERT INTO mesure/);
       }
       if(lab==='python'){
         await page.locator('#code').evaluate(f=>f.value='\n\n\n\nprint(Hello world")');
@@ -69,6 +70,41 @@ const assert=require('node:assert/strict');
         assert.equal(await page.locator('#code').evaluate(f=>f.selectionStart),10);
         assert((await page.locator('.py-diagnostic p').textContent()).includes('ouvrant'));
         assert((await page.locator('.py-diagnostic details').textContent()).includes('SyntaxError'));
+        const loop='for _ in range (3)';
+        await page.locator('#code').evaluate((f,line)=>f.value=['# TEC','',line,'    print(42)'].join('\n'),loop);
+        await page.locator('#run').click();
+        await page.getByRole('button',{name:'Voir la ligne 3'}).click();
+        const marked=page.locator('.cm-line.tec-error-line');
+        assert.equal(await marked.textContent(),loop);
+        assert.equal(await page.locator('.py-diagnostic > pre').textContent(),loop+':');
+        assert(!(await page.locator('.py-diagnostic').textContent()).includes('probablement'));
+        for(const mode of ['light','dark']){
+          await page.evaluate(mode=>Theme.apply(mode),mode);
+          const rgba=await marked.evaluate(el=>getComputedStyle(el).backgroundColor);
+          const [red,green,blue,alpha]=rgba.match(/[\d.]+/g).map(Number);
+          assert(red>green && red>blue && alpha>0 && alpha<1,rgba);
+        }
+        await page.evaluate(()=>setLang('en'));
+        assert.equal(await page.locator('.py-diagnostic > pre').textContent(),loop+':');
+        assert((await page.locator('.py-diagnostic').innerText()).includes('Corrected line'));
+        await page.evaluate(()=>setLang('de'));
+        assert((await page.locator('.py-diagnostic').innerText()).includes('Korrigierte Zeile'));
+        await page.locator('#code').evaluate((f,line)=>f.value=line+':\n    print(42)',loop);
+        assert.equal(await marked.count(),0);
+        await page.locator('#run').click();
+        await page.waitForFunction(()=>document.getElementById('output').textContent==='42\n42\n42\n');
+        await page.evaluate(()=>setLang('fr'));
+        for(const [source,key] of [
+          ['x = "incomplet','UnterminatedString'],
+          ['if True:\n    print(1)\n  print(2)','IndentationError'],
+          ["x = {'a': 1, 'b'}",'DictionaryColon'],
+          ['for n in\n    pass','SyntaxError']
+        ]){
+          await page.locator('#code').evaluate((f,s)=>f.value=s,source);
+          await page.locator('#run').click();
+          const expected=await page.evaluate(k=>TecEditor.explain('python',k,undefined,false),key);
+          await page.locator('.py-diagnostic p').filter({hasText:expected}).waitFor();
+        }
       }
       console.log(lab+' couleurs vérifiées');await page.close();
     }

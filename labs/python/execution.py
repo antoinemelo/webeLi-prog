@@ -1,6 +1,7 @@
 """Execute one student program; the browser runs this module in a Worker."""
 
 import builtins
+import re
 import sys
 import traceback
 from virtual_files import VirtualFileSystem
@@ -20,9 +21,25 @@ class OutputStream:
         pass
 
 
+def colon_repair(lines, index):
+    line = lines[index]
+    # Brython can put the caret after a trailing comment. Skip quoted # characters.
+    tokens = re.finditer(r"""["](?:\\.|[^"\\])*["]|['](?:\\.|[^'\\])*[']|(#)""", line)
+    end = next((token.start() for token in tokens if token.group(1)), len(line))
+    pos = len(line[:end].rstrip())
+    candidate = line[:pos] + ":" + line[pos:]
+    adjusted = lines.copy()
+    adjusted[index] = candidate
+    try:
+        compile("\n".join(adjusted), "<suggestion>", "exec")
+    except SyntaxError as exc:
+        if (exc.lineno or 0) <= index + 1 and not isinstance(exc, IndentationError):
+            return "MissingColon", 0, ""
+    return "MissingColon", pos + 1, candidate
 
-def syntax_repair(line, detail):
-    """Suggest one insertion only when that change parses as a complete statement."""
+
+def syntax_repair(line, detail, offset):
+    """Suggest one insertion only when the resulting statement parses."""
     # A bare word/phrase followed by a quote at the end of a print/input argument.
     # Ignore quotes in comments and leave expressions with operators ambiguous.
     prefix, paren, rest = line.partition("(")
@@ -38,6 +55,10 @@ def syntax_repair(line, detail):
     elif (simple_call and text and text[0] in ("'", '"') and text[0] not in text[1:]
           and chr(92) not in text):
         key, index, char = "MissingClosingQuote", len(prefix) + 1 + len(arg), text[0]
+    elif (detail == "invalid syntax" and 0 < offset <= len(line)
+          and line[offset - 1] in ("'", '"') and line[offset - 1] not in line[offset:]
+          and not line.rstrip().endswith(chr(92))):
+        key, index, char = "UnterminatedString", len(line), line[offset - 1]
     elif "'(' was never closed" in detail and "#" not in line:
         key, index, char = "UnclosedParenthesis", len(line.rstrip()), ")"
     else:
@@ -48,6 +69,27 @@ def syntax_repair(line, detail):
     except (SyntaxError, ValueError):
         return "", 0, ""
     return key, index + 1, suggestion
+
+
+def invalid_dedent(lines, index):
+    """Only diagnose a generic parser error when changing the indent makes the script parse."""
+    line = lines[index]
+    content = line.lstrip(" \t")
+    indent = line[:len(line) - len(content)]
+    if not indent or not content:
+        return False
+    previous = next((lines[n] for n in range(index - 1, -1, -1)
+                     if lines[n].strip() and not lines[n].lstrip().startswith("#")), "")
+    previous_indent = previous[:len(previous) - len(previous.lstrip(" \t"))]
+    if not previous_indent.startswith(indent) or previous_indent == indent:
+        return False
+    adjusted = lines.copy()
+    adjusted[index] = previous_indent + content
+    try:
+        compile("\n".join(adjusted), "<suggestion>", "exec")
+    except (SyntaxError, ValueError):
+        return False
+    return True
 
 
 def execute(code, files, output, on_change, on_read=None, prompt=None, diagnostic=None):
@@ -84,16 +126,21 @@ def execute(code, files, output, on_change, on_read=None, prompt=None, diagnosti
         header = "Erreur de syntaxe" if isinstance(exc, SyntaxError) else "Erreur"
         if error_line:
             header += f" :: à la ligne {error_line}"
-        raw = header + "\n\n" + "".join(traceback.format_exception_only(type(exc), exc))
+        raw = "".join(traceback.format_exception_only(type(exc), exc))
         if diagnostic:
             column = getattr(exc, "offset", None) or 1
             lines = code.splitlines()
             key, location, suggestion = "", 0, ""
-            if isinstance(exc, SyntaxError) and error_line and 0 < error_line <= len(lines):
-                key, location, suggestion = syntax_repair(lines[error_line - 1], str(exc))
+            if type(exc) is SyntaxError and exc.filename == "<atelier>" and error_line and 0 < error_line <= len(lines):
+                if exc.msg == "expected ':'":
+                    key, location, suggestion = colon_repair(lines, error_line - 1)
+                else:
+                    key, location, suggestion = syntax_repair(lines[error_line - 1], exc.msg, column)
+                if not key and exc.msg == "invalid syntax" and invalid_dedent(lines, error_line - 1):
+                    key = "IndentationError"
             diagnostic(type(exc).__name__, str(exc), error_line or 0, location or column, key, suggestion, raw)
         else:
-            output(raw)
+            output(header + "\n\n" + raw)
     finally:
         filesystem.close_all()
         builtins.open, builtins.input, sys.exit = old_open, old_input, old_exit

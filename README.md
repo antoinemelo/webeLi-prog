@@ -64,7 +64,10 @@ lancer le menu.
 Le commit contient le manifeste et sa signature. Depuis **Admin → Vérifier sur GitHub**,
 chaque instance compare son manifeste à celui de `main`. Si une version est disponible,
 **Installer la version …** en vérifie la signature et applique la mise à jour.
-La [transition depuis 2026Q4.5](docs/deployment.md#transition-depuis-2026q45) concerne l’ancien écran de webe.li.
+Le **choix 4** compare la version en ligne à celle de GitHub et indique si une installation
+est disponible dans Admin. Pour un site encore en **2026Q4.5**, il prépare l’ancien catalogue
+en utilisant la connexion Hostpoint ouverte dans le gestionnaire de fichiers Linux ou, à défaut,
+le compte FTPS. [Procédure de transition](docs/deployment.md#transition-depuis-2026q45)
 
 Le choix **2** prépare un dossier autonome. Depuis ce dossier, lancer
 `python3 ServeurHTTP_Web.py` pour les six ateliers ou
@@ -74,8 +77,8 @@ La recherche et l’installation d’une version logicielle nécessitent une con
 
 ### Transférer les données pédagogiques
 
-Dans Admin, ouvrir **Lexiques** ou **Explications des erreurs**. **Exporter**
-télécharge la base installée sur le poste. Les lexiques utilisent SQLite
+Dans Admin, ouvrir **Lexiques** ou **Explications des erreurs**. **Télécharger la base enregistrée**
+crée une copie de la base active de cette instance. Les lexiques utilisent SQLite
 (`aide.db`, compatible avec pw-aide) et les explications utilisent le format
 JSON UTF-8 (`diagnostics.json`) avec les messages français, allemands et anglais.
 
@@ -83,12 +86,12 @@ Dans **Structure**, choisir une fiche ou rechercher son nom. Le panneau de droit
 de modifier son explication et son exemple, ou d’ajouter des entrées. Glisser une fiche
 vers sa destination ou ouvrir **Déplacer ou réordonner**. Pour les erreurs, choisir la
 langue de la fiche. **Vue élève** ouvre le lexique ou le catalogue consultable en atelier.
-**Prévisualiser les changements** puis **Publier sur cette instance** rend le brouillon
-accessible aux élèves. Le menu **Versions** permet aussi de compléter un catalogue
+**Enregistrer dans la base active** applique les modifications et les rend accessibles
+aux élèves. **Voir les changements** permet de consulter le détail avant l’enregistrement. Le menu **Versions** permet aussi de compléter un catalogue
 personnalisé avec les fiches et exemples manquants de la version TEC installée.
 
 Pour transférer une base vers une autre instance, choisir le fichier dans
-**Importer**, **Prévisualiser** les changements puis **Publier**. Pour récupérer
+**Importer**, lire l’aperçu, puis cliquer sur **Enregistrer dans la base active**. Pour récupérer
 la base de webe.li, choisir **Vérifier sur webe.li** puis **Télécharger la version
 disponible**. L’aperçu indique les ajouts, modifications et suppressions. La
 restauration de la version précédente passe par le même aperçu. Chaque base

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 from datetime import datetime, timezone
 from ftplib import FTP_TLS, error_perm
 from getpass import getpass
@@ -18,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 from urllib.parse import urlsplit
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -26,6 +27,10 @@ import tec_release as release
 from site_admin import password_hash
 
 DEFAULT_REMOTE = f"git@github.com:{release.REPO}.git"
+WEB_DIR = "/www/webe.li/tec"
+PRIVATE_DIR = "/.informaticli/tec-webe-li"
+FTPS_HOST = "sl95.web.hostpoint.ch"
+LEGACY_VERSION = "2026Q4.5"
 
 
 def git(*args, binary=False):
@@ -118,15 +123,24 @@ def publish(remote, additions):
     return commit
 
 
-def snapshot(commit):
-    return release.payload(git("archive", "--format=zip", commit, binary=True))
+def snapshot(commit, *, local_shortcuts=False):
+    archive = git("archive", "--format=zip", commit, binary=True)
+    raw, files = release.payload(archive)
+    if local_shortcuts:
+        # Launch shortcuts belong to desktop copies. Older web updaters validate
+        # a fixed set of root filenames in the signed site manifest.
+        with ZipFile(io.BytesIO(archive)) as tree:
+            for name in ("ServeurHTTP_Complet.bat", "ServeurHTTP_PHP.py"):
+                if name in tree.namelist():
+                    files[name] = tree.read(name)
+    return raw, files
 
 
 def build_instance(dest):
     dest = dest.expanduser().resolve()
     if dest.exists() or dest.is_relative_to(ROOT):
         raise ValueError("Choisissez un nouveau dossier hors du dépôt de développement.")
-    raw, files = snapshot("HEAD")
+    raw, files = snapshot("HEAD", local_shortcuts=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
         staged = Path(tmp) / "site"
@@ -184,6 +198,162 @@ def ftp_create(ftp, name, content, private=False, previous=None):
             ftp.delete(temp)
         except error_perm:
             pass
+
+
+def migration_catalogue(commit, info):
+    """Adapt the signed Git commit to the catalogue understood by the installed 2026Q4.5."""
+    signature = release.download(f"https://raw.githubusercontent.com/{release.REPO}/{commit}/RELEASE.sig", 4096)
+    archive = release.download(f"https://codeload.github.com/{release.REPO}/zip/{commit}", release.LIMIT)
+    raw, files = release.payload(archive, info)
+    release.verify_signature(raw, signature, ROOT / release.PUBLIC_KEY)
+    catalogue = {name: base64.b64encode(data).decode("ascii") for name, data in
+                 (("manifest", raw), ("signature", signature))}
+    # The old installer expects the manifest and signature at the archive root.
+    # Fixed entry timestamps also make interrupted transfers repeatable.
+    buffer = io.BytesIO()
+    with ZipFile(buffer, "w") as flat:
+        for name, content in sorted((files | {release.MANIFEST: raw, "RELEASE.sig": signature}).items()):
+            flat.writestr(ZipInfo(name), content, compress_type=ZIP_DEFLATED)
+    return release.sha(raw), json.dumps(catalogue).encode("ascii"), buffer.getvalue()
+
+
+def check_migration_site(raw, public_key, expected):
+    installed = release.manifest(raw) if raw else None
+    if not installed or installed["version"] != LEGACY_VERSION:
+        raise ValueError("Cette réparation concerne uniquement TEC 2026Q4.5.")
+    if expected is not None and installed != expected:
+        raise ValueError("Le manifeste de l’hébergement diffère de celui servi par webe.li.")
+    if public_key != (ROOT / release.PUBLIC_KEY).read_bytes():
+        raise ValueError("La clé de diffusion installée diffère de celle du poste de publication.")
+
+
+def write_catalogue(info, revision, catalogue, package, read, write):
+    previous = read("release.json")
+    if previous is not None:
+        try:
+            metadata = json.loads(previous)
+            raw = base64.b64decode(metadata["manifest"], validate=True)
+            signature = base64.b64decode(metadata["signature"], validate=True)
+        except (ValueError, KeyError, TypeError) as error:
+            raise ValueError("Le catalogue privé existant est illisible. Vérifiez le dossier de distribution.") from error
+        release.verify_signature(raw, signature, ROOT / release.PUBLIC_KEY)
+        cached_version = release.version_key(release.manifest(raw)["version"])
+        if release.sha(raw) != revision and cached_version >= release.version_key(info["version"]):
+            raise ValueError("Un catalogue de version égale ou plus récente est déjà disponible.")
+    # Publish the pointer only after the archive has been transferred and verified.
+    name = revision + ".zip"
+    write(name, package, read(name))
+    write("release.json", catalogue, previous)
+
+
+def prepare_migration(ftp, info, revision, catalogue, package, *, expected=None):
+    check_migration_site(ftp_read(ftp, WEB_DIR + "/" + release.MANIFEST),
+                         ftp_read(ftp, WEB_DIR + "/" + release.PUBLIC_KEY), expected)
+    ftp.cwd(PRIVATE_DIR)
+    folder = PRIVATE_DIR + "/distribution/"
+    ftp_dir(ftp, folder, private=True)
+
+    def write(name, content, previous):
+        ftp_create(ftp, folder + name, content, private=True, previous=previous)
+
+    write_catalogue(info, revision, catalogue, package, lambda name: ftp_read(ftp, folder + name), write)
+
+
+def hostpoint_mount():
+    """Find the TEC hosting account already connected in the Linux file manager."""
+    if not sys.platform.startswith("linux"):
+        return None
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    try:
+        entries = list((runtime / "gvfs").iterdir())
+    except OSError:
+        # An unavailable desktop mount must not prevent using the FTPS account.
+        return None
+    matches = []
+    for path in entries:
+        protocol, _, options = path.name.partition(":")
+        fields = dict(item.split("=", 1) for item in options.split(",") if "=" in item)
+        if protocol not in ("ftp", "ftps", "ftpis", "sftp") or fields.get("host", "").lower() != FTPS_HOST:
+            continue
+        try:
+            has_site = (path / WEB_DIR.lstrip("/") / release.MANIFEST).is_file()
+            if has_site and (path / PRIVATE_DIR.lstrip("/")).is_dir():
+                matches.append(path)
+        except OSError:
+            continue
+    if len(matches) == 1:
+        return matches[0]
+    if matches:
+        print("Plusieurs connexions Hostpoint correspondent à TEC. Utilisation du compte FTPS.")
+    return None
+
+
+def prepare_mounted_migration(mount, live, info, revision, catalogue, package):
+    web = mount / WEB_DIR.lstrip("/")
+    check_migration_site((web / release.MANIFEST).read_bytes(), (web / release.PUBLIC_KEY).read_bytes(), live)
+    folder = release.safe_path(mount, PRIVATE_DIR.lstrip("/") + "/distribution")
+    folder.mkdir(mode=0o700, exist_ok=True)
+
+    def read(name):
+        try:
+            return release.safe_path(folder, name).read_bytes()
+        except FileNotFoundError:
+            return None
+
+    def write(name, content, previous):
+        if previous == content:
+            return
+        temp = folder / (".tec-" + secrets.token_hex(12))
+        stream = temp.open("xb")
+        try:
+            with stream:
+                stream.write(content)
+            if temp.read_bytes() != content:
+                raise ValueError(f"Transfert Hostpoint incomplet : {name}")
+            if read(name) != previous:
+                raise ValueError(f"Le fichier {name} a changé. Relancez la vérification.")
+            temp.replace(folder / name)
+        finally:
+            temp.unlink(missing_ok=True)
+
+    write_catalogue(info, revision, catalogue, package, read, write)
+
+
+def repair_hosted_updates():
+    try:
+        live = release.manifest(release.download("https://webe.li/tec/RELEASE.json", 1024 * 1024))
+    except release.ReleaseError as error:
+        raise ValueError("Impossible de lire le manifeste installé sur https://webe.li/tec/RELEASE.json.") from error
+    commit, info = release.latest()
+    if live == info:
+        print(f"webe.li/tec est à jour : {live['version']} (GitHub {commit[:12]}).")
+        return
+    if live["version"] == info["version"]:
+        raise ValueError(f"Les manifestes de webe.li et de GitHub diffèrent pour la version {live['version']}.")
+    if release.version_key(live["version"]) > release.version_key(info["version"]):
+        print(f"Version installée : {live['version']}. La dernière version sur GitHub est {info['version']}.")
+        return
+    if live["version"] != LEGACY_VERSION:
+        print(f"Version installée : {live['version']}. Version disponible sur GitHub : {info['version']}.")
+        print(f"Ouvrez https://webe.li/tec/admin/ → Vérifier sur GitHub → Installer la version {info['version']}.")
+        return
+    revision, catalogue, package = migration_catalogue(commit, info)
+    print(f"Version Git vérifiée : {info['version']} ({commit[:12]}). Préparation du catalogue privé de webe.li.")
+    mount = hostpoint_mount()
+    if mount is not None:
+        print("Utilisation de la connexion Hostpoint ouverte sur ce poste.")
+        prepare_mounted_migration(mount, live, info, revision, catalogue, package)
+    else:
+        user = os.environ.get("TEC_FTPS_USER") or input("Compte FTPS Hostpoint : ")
+        password = os.environ.get("TEC_FTPS_PASSWORD") or getpass("Mot de passe FTPS Hostpoint : ")
+        with FTP_TLS(context=ssl.create_default_context(), timeout=30) as ftp:
+            ftp.connect(FTPS_HOST)
+            ftp.login(user, password)
+            ftp.prot_p()
+            prepare_migration(ftp, info, revision, catalogue, package, expected=live)
+    if json.loads(release.download(release.FEED + "release", 2 * 1024 * 1024)) != json.loads(catalogue):
+        raise ValueError("Le catalogue servi par webe.li diffère de celui préparé.")
+    print(f"Ouvrez https://webe.li/tec/admin/ → Vérifier sur webe.li → Installer la version {info['version']}.")
 
 
 def bootstrap(args):
@@ -256,6 +426,7 @@ def menu():
           "  1  Publier et pousser une version sur GitHub\n"
           "  2  Préparer une copie pour une installation locale\n"
           "  3  Première mise en ligne (GitHub et hébergement web)\n"
+          "  4  Vérifier la version de webe.li/tec et réparer l’ancien catalogue si nécessaire\n"
           "  0  Quitter")
     while True:
         choice = input("Votre choix : ").strip()
@@ -268,7 +439,9 @@ def menu():
             return ["instance", folder] if folder else []
         if choice == "3":
             return ["bootstrap"]
-        print("Saisissez 1, 2, 3 ou 0.")
+        if choice == "4":
+            return ["repair"]
+        print("Saisissez 1, 2, 3, 4 ou 0.")
 
 
 def main():
@@ -276,13 +449,14 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     push = commands.add_parser("publish", help="publier et pousser une version sur GitHub")
     first = commands.add_parser("bootstrap", help="première publication GitHub + activation du site via FTPS et HTTPS")
+    commands.add_parser("repair", help="comparer webe.li à GitHub et préparer la transition depuis 2026Q4.5")
     for command in (push, first):
         command.add_argument("--add", action="append", default=[], metavar="FICHIER", help="inclure un nouveau fichier")
         command.add_argument("--remote", default=DEFAULT_REMOTE, help="transport Git de publication")
     first.add_argument("--url", default="https://webe.li/tec")
-    first.add_argument("--web-dir", default="/www/webe.li/tec")
-    first.add_argument("--private-dir", default="/.informaticli/tec-webe-li")
-    first.add_argument("--ftps-host", default="sl95.web.hostpoint.ch")
+    first.add_argument("--web-dir", default=WEB_DIR)
+    first.add_argument("--private-dir", default=PRIVATE_DIR)
+    first.add_argument("--ftps-host", default=FTPS_HOST)
     first.add_argument("--python", default="/usr/local/bin/python3")
     first.add_argument("--access-file", type=Path, default=Path.home()/".config/informaticli/access/webe-li-tec.json")
     package = commands.add_parser("instance", help="préparer le logiciel local depuis le commit publié")
@@ -295,19 +469,24 @@ def main():
     if not arguments:
         return
     args = parser.parse_args(arguments)
+    if args.command == "instance":
+        build_instance(args.dossier)
+        return
     os.chdir(ROOT)
     if args.command == "publish":
         publish(args.remote, args.add)
-        print("Sur chaque instance, ouvrez Administration → Versions et mises à jour, "
-              "puis choisissez « Vérifier sur GitHub », puis « Installer ».")
+        print("Sur chaque instance, ouvrez Admin → Vérifier sur GitHub. "
+              "Si une version est proposée, choisissez « Installer ».")
     elif args.command == "bootstrap":
         bootstrap(args)
-    else:
-        build_instance(args.dossier)
+    elif args.command == "repair":
+        repair_hosted_updates()
 
 
 if __name__ == "__main__":
     try:
         main()
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("Opération interrompue.")
     except (OSError, ValueError, release.ReleaseError, error_perm, subprocess.CalledProcessError) as error:
         sys.exit(f"Publication TEC : {error}")

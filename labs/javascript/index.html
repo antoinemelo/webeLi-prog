@@ -11,15 +11,15 @@
   <meta name="theme-color" content="#0b1220">
 
 	<script src="../../assets/js/visits.js" defer></script>
-  <script src="../../assets/js/dist/codemirror/editor.js?v=tec-colors-2"></script>
-  <script src="../../assets/js/tec-editor.js?v=tec-colors-2"></script>
-  <script src="../../assets/js/app.js?v=tec-ide-1"></script>
+  <script src="../../assets/js/dist/codemirror/editor.js?v=tec-diagnostics-3"></script>
+  <script src="../../assets/js/tec-editor.js?v=tec-workspace-2"></script>
+  <script src="../../assets/js/app.js?v=tec-workspace-2"></script>
 	<script src="../../assets/js/dist/jszip@3.10.1/jszip_min.js"></script>
 
 	<!-- Bootstrap & Icons -->
 	<link rel="stylesheet" href="../../assets/css/dist/bootstrap-icons@1.13.1/bootstrap-icons_min.css">
 	<link rel="stylesheet" href="../../assets/css/dist/bootstrap@5.3.8/bootstrap_min.css">
-	<link rel="stylesheet" href="../../assets/css/app.css?v=tec-colors-2">
+	<link rel="stylesheet" href="../../assets/css/app.css?v=tec-diagnostics-3">
 	<style>
 		#fileTabContentJs,
 		#fileTabContentJs .tab-pane,
@@ -243,6 +243,7 @@
 			</ul>
 		  </div>
 		  <div class="modal-footer border-secondary">
+          <a class="btn btn-sm btn-outline-light" href="../index.html#javascript" target="_blank" rel="noopener" data-i18n="guideWorkshopLink">Guide de cet atelier</a>
 			<button type="button" class="btn btn-sm btn-outline-light" data-bs-dismiss="modal">Fermer</button>
 		  </div>
 		</div>
@@ -254,7 +255,7 @@
 
 	<!-- Bootstrap JS (modal) -->
 	<script src="../../assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js" defer></script>
-	<script src="../../assets/js/dico.js"></script>
+	<script src="../../assets/js/dico.js?v=tec-guides-2"></script>
 	<script src="../../assets/js/theme.js"></script>
 	<script>
 		Theme.init({ canWrite:false });  // applique + suit, sans changer localStorage
@@ -283,21 +284,8 @@
 			}
 		});
 
-		// --- Affichage ligne/colonne dans #cursorPos ---
 		(function() {
 		  const ta = document.getElementById('code');
-		  const posEl = document.getElementById('cursorPos');
-		  if (!ta || !posEl) return;
-
-		  function updateCursorPos() {
-			const pos = ta.selectionStart;
-			const textUptoPos = ta.value.substring(0, pos);
-			const lines = textUptoPos.split("\n");
-			const line = lines.length;                           // ligne courante (1-based)
-			const col = (lines[lines.length - 1] || "").length + 1; // colonne courante (1-based)
-			posEl.textContent = `[${line},${col}]`;
-		  }
-
 		  ta.addEventListener('dragover', e => {
 			e.preventDefault();
 			ta.classList.add('dragover');
@@ -325,38 +313,8 @@
 			};
 			reader.readAsText(file);
 		  });
-
-		  // init + mise à jour
-		  updateCursorPos();
-		  ["click","keyup","input","scroll"].forEach(evt =>
-			ta.addEventListener(evt, updateCursorPos)
-		  );
 		})();
 
-		(function() {
-		  const leftPane = document.querySelector(".pane.left");
-		  if (!leftPane) return;
-
-		  // largeur minimale avant bascule en mode compact
-		  const MIN_WIDTH = 540;  // Ajustable
-
-		  function updateCompactMode() {
-			const w = leftPane.getBoundingClientRect().width;
-
-			if (w < MIN_WIDTH) {
-			  document.body.classList.add("compact-toolbar");
-			} else {
-			  document.body.classList.remove("compact-toolbar");
-			}
-		  }
-
-		  // Observateur de redimensionnement
-		  const ro = new ResizeObserver(updateCompactMode);
-		  ro.observe(leftPane);
-
-		  // Appel initial
-		  updateCompactMode();
-		})();
 	</script>
 </body>
 </html>

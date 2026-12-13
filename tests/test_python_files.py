@@ -205,6 +205,26 @@ class PythonRunnerTests(unittest.TestCase):
         with patch.dict(sys.modules, {"virtual_files": MODULE}):
             spec.loader.exec_module(self.runner)
 
+    def test_missing_colon_corrects_the_actual_header_and_preserves_comments(self):
+        for line, fixed in [
+            ("for _ in range (3)", "for _ in range (3):"),
+            ('if "#" in "é#"  # essai', 'if "#" in "é#":  # essai'),
+        ]:
+            with self.subTest(line=line):
+                diagnostics = []
+                self.runner.execute("\n\n" + line + "\n    pass", {}, lambda _: None,
+                                    lambda *_: None, diagnostic=lambda *args: diagnostics.append(args))
+                kind, detail, number, column, key, suggestion, raw = diagnostics[0]
+                self.assertEqual((kind, key, number, suggestion), ("SyntaxError", "MissingColon", 3, fixed))
+                self.assertEqual(column, fixed.index(":") + 1)
+                self.assertIn("expected ':'", raw)
+
+    def test_syntax_error_inside_a_string_does_not_repair_the_outer_script(self):
+        diagnostics = []
+        self.runner.execute('exec("if True")', {}, lambda _: None, lambda *_: None,
+                            diagnostic=lambda *args: diagnostics.append(args))
+        self.assertEqual(diagnostics[0][4:6], ("", ""))
+
     def run_code(self, code):
         original = (builtins.open, builtins.input, sys.stdout, sys.stderr, sys.exit)
         output = []

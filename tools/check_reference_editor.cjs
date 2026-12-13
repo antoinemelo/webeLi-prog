@@ -18,9 +18,9 @@ if (!base || !process.env.TEC_QA_PASSWORD) throw new Error('Une instance de test
     };
     const sheet = page.locator('#ref-detail');
     async function publish() {
-      await page.locator('#ref-preview').click();
-      await page.locator('#ref-publish').click();
-      await page.waitForFunction(() => document.querySelector('#ref-status').textContent.includes('Base publiée'));
+      await page.getByRole('button',{name:'Enregistrer dans la base active'}).click();
+      await page.waitForFunction(() => document.querySelector('#ref-status').textContent.includes('Base active enregistrée'));
+      assert(await page.locator('#ref-publish').isDisabled());
     }
     async function exported(kind) {
       const wait = page.waitForEvent('download');
@@ -51,6 +51,8 @@ if (!base || !process.env.TEC_QA_PASSWORD) throw new Error('Une instance de test
     assert.equal(await target.locator('xpath=../preceding-sibling::li[1]/div').getAttribute('data-key'),key);
     await publish();
     await learner.getByText('Terme du test TEC',{exact:true}).waitFor();
+    await learner.reload();
+    await learner.getByText('Terme du test TEC',{exact:true}).waitFor();
     const current = await exported('lexicon');
     assert(!initial.equals(current));
     await page.locator('#ref-file').setInputFiles({name:'aide.db',mimeType:'application/octet-stream',buffer:initial});
@@ -61,15 +63,19 @@ if (!base || !process.env.TEC_QA_PASSWORD) throw new Error('Une instance de test
     await select('diagnostics');
     const original = JSON.parse((await exported('diagnostics')).toString());
     await learner.goto(url('assets/aide/erreurs.html?atelier=python&lang=fr'));
-    await learner.locator('summary').first().waitFor();
+    await learner.locator('#results .term').first().waitFor();
+    assert.equal(await learner.locator('#toc [aria-current=true]').textContent(),'Python');
     await page.locator('#ref-search').fill('NameError');
     await page.locator('#ref-tree').getByRole('button',{name:'NameError',exact:true}).click();
     const message = 'Définissez ce nom avant son utilisation dans le test TEC.';
     await sheet.getByLabel('Explication',{exact:true}).fill(message);
     await sheet.getByLabel('Exemple',{exact:true}).fill('nom = "TEC"\nprint(nom)');
+    await page.getByRole('button',{name:'Voir les changements'}).click();
+    await page.locator('#ref-summary').waitFor();
+    assert.deepEqual(JSON.parse((await exported('diagnostics')).toString()),original);
     await publish();
     await learner.locator('#search').fill('test TEC');
-    await learner.locator('summary',{hasText:message}).click();
+    await learner.locator('.term .explication',{hasText:message}).waitFor();
     assert.equal(await learner.locator('pre code').textContent(),'nom = "TEC"\nprint(nom)');
     await learner.goto(url('labs/python/'));
     await learner.waitForFunction(()=>document.querySelector('#code')?.tecView);
@@ -90,8 +96,27 @@ if (!base || !process.env.TEC_QA_PASSWORD) throw new Error('Une instance de test
     await learner.goto(url('assets/aide/erreurs.html?atelier=html&lang=de'));
     await learner.getByRole('heading',{name:'Häufige Fehler'}).waitFor();
     await learner.locator('#search').fill('ImageAlt');
-    assert.equal(await learner.locator('summary').count(),1);
+    await learner.getByRole('heading',{name:'ImageAlt',exact:true}).waitFor();
+    assert.equal(await learner.locator('.term').count(),1);
+    assert(await learner.locator('pre.exemple').isVisible());
     assert(await learner.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+    await learner.locator('#search').fill('no_such_diagnostic');
+    assert.equal(await learner.getByRole('status').textContent(),'Keine passenden Einträge gefunden.');
+
+    await learner.goto(url('assets/aide/index.html?atelier=html&lang=de'));
+    await learner.getByRole('link',{name:'Häufige Fehler'}).click();
+    await learner.locator('#search').fill('ImageAlt');
+    const explanation = learner.locator('.accordion-body .explication');
+    await learner.getByRole('button',{name:'ImageAlt',exact:true}).click();
+    await explanation.waitFor();
+    assert.equal(await explanation.textContent(),original.entries['html.ImageAlt'].de);
+    assert.equal(await learner.locator('.accordion-body code').textContent(),original.examples['html.ImageAlt'].de);
+    await learner.locator('#workshop').selectOption('python');
+    await learner.locator('#locale').selectOption('en');
+    await learner.reload();
+    await learner.getByRole('link',{name:'Glossary',exact:true}).click();
+    assert.equal(new URL(learner.url()).searchParams.get('atelier'),'html');
+    assert.equal(new URL(learner.url()).searchParams.get('lang'),'en');
     console.log('Structure, déplacement, publication, vues élève et atelier, exports et imports SQLite/JSON vérifiés.');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
