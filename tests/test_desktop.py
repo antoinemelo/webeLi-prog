@@ -86,6 +86,45 @@ class DesktopMenuTests(unittest.TestCase):
             self.assertTrue(all(p.read_text() == "à garder" for p in keep))
 
 
+class DesktopFileTests(unittest.TestCase):
+    def setUp(self):
+        from desktop.documents import DesktopFiles
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.files = DesktopFiles(self.folder)
+
+    def test_first_save_uses_only_the_selected_path(self):
+        target = self.folder / "Élève.py"
+        options = {"save": True, "name": target.name, "extensions": [".py"]}
+        with patch("desktop.documents.choose_files", return_value=[]):
+            self.assertEqual(self.files.pick(options), [])
+        with patch("desktop.documents.choose_files", return_value=[target]):
+            item, = self.files.pick(options)
+        with self.assertRaises(KeyError):
+            self.files.write(str(target), b"abc", "new")
+        self.assertFalse(target.exists())
+        content = 'print("réussi")'.encode()
+        revision = self.files.write(item["id"], content, item["revision"])
+        self.assertEqual(self.files.read(item["id"]), (content, revision))
+        self.assertEqual(self.files.python_document(target), item["id"])
+        target.write_bytes(b"# modification externe")
+        with self.assertRaises(ValueError):
+            self.files.write(item["id"], b"replacement", revision)
+        self.assertEqual(target.read_bytes(), b"# modification externe")
+
+    def test_python_text_preserves_declared_encoding_and_line_endings(self):
+        target = self.folder / "élève.py"
+        original = '# coding: latin-1\r\nprint("été")\r\n'
+        target.write_bytes(original.encode("latin-1"))
+        key = self.files.python_document(target)
+        text, revision = self.files.read(key)
+        self.assertEqual(text.decode(), original)
+        edited = original.replace("été", "après")
+        self.files.write(key, edited.replace("\r\n", "\n").encode(), revision)
+        self.assertEqual(target.read_bytes(), edited.encode("latin-1"))
+
+
 @unittest.skipUnless(importlib.util.find_spec("cryptography") and importlib.util.find_spec("websockets"), "Dépendances du paquet TECd")
 class DesktopStartTests(unittest.TestCase):
     def setUp(self):

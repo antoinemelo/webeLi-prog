@@ -105,7 +105,7 @@
     document.title = `${baseTitle} | ${label(active)}${dirty(active) ? ' ●' : ''}`;
     document.getElementById('dropdownFiles').disabled = busy;
     document.getElementById('reset').disabled = busy;
-    document.getElementById('run').disabled = busy || typeof window.pythonTurtleRequest !== 'function';
+    document.getElementById('run').disabled = busy;
     const saveButton = document.getElementById('saveLocal');
     saveButton.classList.toggle('disabled', busy);
     saveButton.setAttribute('aria-disabled', String(busy));
@@ -219,6 +219,34 @@
     Object.assign(active, {code: text, savedCode: text, name, handle,
       start: text.length, end: text.length, scrollTop: 0, scrollLeft: 0, history: null});
     show();
+  }
+
+  async function openDesktopDocument(id) {
+    while (!active || busyNow()) await new Promise(resolve => setTimeout(resolve, 100));
+    fileOperation = true;
+    try {
+      capture();
+      const handle = await window.tecDesktopFiles.document(id);
+      const existing = scripts.find(script => script.handle?.id === id);
+      if (existing && dirty(existing)) { active = existing; show(); return; }
+      const text = await (await handle.getFile()).text();
+      if (existing) active = existing;
+      else if (active.name || dirty(active) || active.code !== template) {
+        if (scripts.length < 3) { active = create(); scripts.push(active); }
+        else if (!window.confirm(message('pyReplaceSharedScript'))) return;
+      }
+      loaded(text, handle.name, handle);
+    } catch (error) { window.alert(error.message); }
+    finally { fileOperation = false; render(); }
+  }
+
+  if (window.tecDesktopFiles) {
+    window.addEventListener('tec-open-python', event => openDesktopDocument(event.detail));
+    document.addEventListener('DOMContentLoaded', () => {
+      const id = new URL(location.href).searchParams.get('document');
+      if (id) openDesktopDocument(id);
+      window.dispatchEvent(new Event('tec-python-ready'));
+    });
   }
 
   add.addEventListener('click', () => {

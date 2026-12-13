@@ -10,6 +10,20 @@
   }
   try {
     const path = location.pathname;
+    if (document.currentScript?.src.endsWith('?documents')) {
+      if (path !== '/labs/python/') return;
+      for (const name of ['Élève A.py', 'Élève B.py']) {
+        await wait(() => window.pythonScripts?.current()?.name === name, name);
+        const editor = document.getElementById('code');
+        if (editor.value !== '# ' + name) throw Error('Contenu du fichier ouvert');
+        editor.value += '\n# enregistré';
+        editor.dispatchEvent(new Event('input', {bubbles:true}));
+        document.getElementById('saveLocal').click();
+        await wait(() => window.pythonScripts.current().savedCode === editor.value, 'enregistrement direct');
+      }
+      await report({ok:true});
+      return;
+    }
     if (location.hostname === 'localhost') {
       await wait(() => document.querySelector('input[value=activate]'), 'activation Admin');
       document.querySelector('header .wordmark').click();

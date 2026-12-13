@@ -41,6 +41,42 @@ def stop(proc):
             proc.wait()
 
 
+def verify_documents(program, base):
+    receipt = base / "documents.json"
+    first, second = (base / f"Élève {letter}.py" for letter in "AB")
+    for path in (first, second):
+        path.write_bytes(("# " + path.name).encode())
+    env = dict(os.environ, TEC_SESSION_DIR=str(base / "profil documents"), TEC_DONNEES=str(base / "données documents"))
+    cold = [str(program), "--verifier-fenetre", str(receipt), "--", str(first)]
+    warm = [str(program), "--", str(second)]
+    if sys.platform == "darwin":
+        app = str(program.parents[2])
+        cold = ["/usr/bin/open", "-n", "-W", "-a", app, str(first), "--env", "TEC_SESSION_DIR=" + env["TEC_SESSION_DIR"],
+                "--args", "--donnees", env["TEC_DONNEES"], "--verifier-fenetre", str(receipt)]
+        warm = ["/usr/bin/open", "-a", app, str(second)]
+    start = time.monotonic()
+    process = subprocess.Popen(cold, env=env)
+    try:
+        for path in (first, second):
+            for _ in range(600):
+                if path.read_bytes().endswith("# enregistré".encode()):
+                    break
+                if receipt.is_file() or process.poll() is not None:
+                    break
+                time.sleep(.1)
+            if not path.read_bytes().endswith("# enregistré".encode()):
+                details = receipt.read_text() if receipt.is_file() else "Le document n’a pas été enregistré."
+                raise RuntimeError(f"{path.name} · {details}")
+            print(f"{path.name} ouvert et enregistré en {time.monotonic() - start:.2f} s", flush=True)
+            if path == first:
+                start = time.monotonic()
+                subprocess.run(warm, env=env, check=True, timeout=30)
+        if process.wait(timeout=40) or not json.loads(receipt.read_bytes())["ok"]:
+            raise RuntimeError("Échec du contrôle des fichiers Python.")
+    finally:
+        stop(process)
+
+
 def verify(program):
     browser = test_browser()
     if sys.platform.startswith("linux"):
@@ -50,6 +86,7 @@ def verify(program):
                 raise RuntimeError(f"Script Debian absent ou non exécutable : {script}")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
+        verify_documents(program, base)
         policies = base / "comptes"
         policies.mkdir()
         password = secrets.token_urlsafe(18)

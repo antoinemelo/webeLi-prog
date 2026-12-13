@@ -32,14 +32,38 @@ def install(program, version, data_home):
         raise ValueError("La copie de TECd est incomplète.")
     icon = data_home / "icons/hicolor/192x192/apps/li.webe.tecd.png"
     write(icon, (app.parent / "_internal/site/assets/images/tec-192.png").read_bytes())
+    return write_entry(app, data_home)
+
+
+def write_entry(app, data_home, origin=None):
     entry = data_home / "applications/li.webe.tecd.desktop"
+    launcher = exec_argument(app)
+    if origin:
+        launcher += " --installation-origine " + exec_argument(origin)
     text = ("[Desktop Entry]\nVersion=1.0\nType=Application\nName=TECd\n"
             "Comment=Ateliers de programmation, de rédaction et de dactylographie\n"
-            f"Exec={exec_argument(app)}\nIcon=li.webe.tecd\nStartupWMClass=li.webe.tecd\nTerminal=false\nCategories=Education;Development;\n"
+            f"Exec={launcher} -- %f\nIcon=li.webe.tecd\nStartupWMClass=li.webe.tecd\nTerminal=false\nCategories=Education;Development;\n"
+            "MimeType=text/x-python;text/x-python3;\n"
             "Actions=Uninstall;\n\n[Desktop Action Uninstall]\nName=Désinstaller TECd\n"
             f"Exec={exec_argument(app)} --desinstaller-menu\n")
+    if entry.is_file() and entry.read_bytes() == text.encode():
+        return entry
     write(entry, text.encode(), 0o644)
+    if shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", str(entry.parent)], check=False)
     return entry
+
+
+def refresh_updated_entry(app, origin, data_home):
+    entry = data_home / "applications/li.webe.tecd.desktop"
+    if origin.parent != data_home / "tecd-programmes" or not entry.is_file():
+        return
+    registered = exec_argument(origin / "TECd/TECd")
+    source_arg = " --installation-origine " + exec_argument(origin) + " -- %f"
+    command = next((line[5:] for line in entry.read_text(encoding="utf-8").splitlines()
+                    if line.startswith("Exec=")), "")
+    if command in (registered, registered + " -- %f") or command.endswith(source_arg):
+        write_entry(app, data_home, origin)
 
 
 def uninstall(data_home):

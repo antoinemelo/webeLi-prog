@@ -1,6 +1,6 @@
 {
   "application": "webeLi-tec",
-  "desktop_sources": "55a50620c6915c13047341f222be1fab64cd2e6243326d783f67157fd103b5ed",
+  "desktop_sources": "22a215824f899a3d2d588c505f6230161f715a912981f1ea12d9dcb1bff39f5b",
   "files": {
     "ServeurFTP_Fichiers.py": "14a8355b8658c69bae24aa2ea551f4c9bc9dd9a715efc9101e7084ce2265215c",
     "ServeurHTTP_Complet.py": "5085f2b37fdc9a5afeef82a173555fbe6060aebf39fed5a45ebd2cb0072fdd93",
@@ -192,14 +192,14 @@
     "assets/js/exercices/vi_737.txt": "3382b1916750ec91369a499afde10174dc15de571af1de451f15ea4b9c895396",
     "assets/js/html-css-files.js": "5409d20e07d652421eaa8a10cfd07da2e67b7f7f1c8c9d5300167b3987794b9b",
     "assets/js/html.js": "682f037cb96230e41d45ef8b20db57c1c7f1d8797ca5d6d7448618464740fb34",
-    "assets/js/javascript.js": "a0967033a0c4d4ce6f3e821c714af11577c187a2442371dbaa61705035f6770e",
+    "assets/js/javascript.js": "ebf9a905f1d8e418b402768ad414fac333e91d2a7176fe29bacaeb42d78cb59d",
     "assets/js/markdown.js": "3d8f7c5dbab6de1213264c7bda1d0882d21941bb72bee20678e039292dbfd6ba",
     "assets/js/portal.js": "0d4e1bda6beb0d574e81f8fc8012306c85823e073c44eff6b244963bba6ce98f",
-    "assets/js/python-execution.js": "f937e1f4adcc2baad74413e8fed326e1ba7e0e823e3b83d67ceb279c56dfa3f0",
+    "assets/js/python-execution.js": "669dec969be10330519a4a1fec28ac274d28287dfb08d9ec385137f6a137a7d7",
     "assets/js/python-files.js": "26e7e03b16505351d05aafa6410ac3749c6c0d3c6db082fa24c5261582dbfbfa",
-    "assets/js/python-scripts.js": "d4282c2f1e5d5e507aef191b8398b69278496c00b22bad8b7660ac563331ce3b",
+    "assets/js/python-scripts.js": "c67de0bb349f694eb5ac135e018328924f4f633b4a79178ee80ac80bdeda3d18",
     "assets/js/python-turtle.js": "6f5eebe9facef4d4f383b7e759e2e464133426893fed60379f12ebdaefe1a2d0",
-    "assets/js/python.js": "395e5dfe921be894c3378a20f2dc1404b669a5fa3cca41f8c50944adb9ffdc40",
+    "assets/js/python.js": "45ee13aa993cd063f43653781eb47735332305454f6d460f1ab5be1ba86ae227",
     "assets/js/reference-editor.js": "164e1e95fd396462556bea5c78e9e884b09c582315f9f81b92a0acae486ad956",
     "assets/js/reference-model.js": "7a2a2f7c100c5166b43726ccfa1999ffb493963d293dd298ab88a2da312bc1b8",
     "assets/js/sql.js": "0c8f3b455f6c9aba2319c9d0257cb40d8a63ab0d72736a61676289dbe70cb454",
@@ -235,8 +235,8 @@
     "labs/python/.htaccess": "a40191a6fd97280fd488cd50e749d9541fad449878618ede9a068f8971b3fd4d",
     "labs/python/activities.json": "d0e6d72554738116c14e1e1a6f0ab997753a6bfc6232e7741e155594bfb4a0e5",
     "labs/python/execution.py": "0234d673aacce719aa33e30c20090328317c0fdf254be2ec3cb01af8edd56d1e",
-    "labs/python/index.html": "90061b7896677132828946e92a1cd5569e17a3e1b5db1c0d8c34af1eae321d56",
-    "labs/python/runner.py": "68a2d1970746a40304b89b3c8db6de0b23899f0bd1b9de1b53209dda0f36068c",
+    "labs/python/index.html": "d1bee4b5d13d56b794858b9dff69d8db83f9fc5982da04502a8c3bc5003d3c91",
+    "labs/python/runner.py": "f0cdeeb0d31544cc19ccbfcac15d1cd8f80ffeb745973d20aa060301b96cc08a",
     "labs/python/virtual_files.py": "a1a05b978c5453d64bdf9ed70a621add0560c3cac85c233ce2b27286cf4695e9",
     "labs/python/worker.js": "b1e053af01573b2ddefab7d1747fa23ec379031a06e4a5259285a84c047811cf",
     "labs/python/worker_runtime.py": "1b8532cbb69c554a050ba3511c192e077ee12b9278c0e512ec42c4259778d312",
@@ -249,5 +249,5 @@
     "tec_release.py": "d60a58bb413907033059321ac8cb442995284a4517496773d4ff8982935104b3"
   },
   "format": 1,
-  "version": "2026Q4.18"
+  "version": "2026Q4.19"
 }

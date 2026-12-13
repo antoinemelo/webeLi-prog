@@ -34,7 +34,9 @@
       for (const [key, value] of values) localStorage.setItem(key, value);
       localStorage.setItem(marker, session);
     }
-    history.replaceState(history.state, '', '/');
+    const start = new URL(location.href);
+    start.searchParams.delete('ouvrir');
+    history.replaceState(history.state, '', start);
     // The fallback writer can start in the background once the tiles are visible.
     window.addEventListener('load', () => {
       navigator.serviceWorker?.register('/tec-workspace-worker.js').catch(() => {});
@@ -49,8 +51,19 @@
     closing = false;
     if (writer && writer.readyState < WebSocket.CLOSING) return;
     writer = new WebSocket('ws://' + location.hostname + ':__WRITER_PORT__/travaux');
+    writer.onmessage = ({data}) => {
+      const {openPython} = JSON.parse(data);
+      if (!openPython) return;
+      window.focus();
+      if (location.pathname === '/labs/python/') window.dispatchEvent(new CustomEvent('tec-open-python', {detail:openPython}));
+      else location.assign('/labs/python/?document=' + encodeURIComponent(openPython));
+    };
     writer.onopen = () => {
       document.documentElement.dataset.tecWriter = 'ready';
+      if (window === window.top && location.hostname === '127.0.0.1') {
+        if (location.pathname === '/') writer.send(JSON.stringify(['editor', 'home']));
+        if (location.pathname === '/labs/python/' && window.pythonScripts?.current()) writer.send(JSON.stringify(['editor', 'python']));
+      }
       if (fallbackTimer) {
         clearInterval(fallbackTimer);
         fallbackTimer = null;
@@ -66,6 +79,9 @@
     };
   }
   connectWriter();
+  window.addEventListener('tec-python-ready', () => {
+    if (window === window.top && writer?.readyState === WebSocket.OPEN) writer.send(JSON.stringify(['editor', 'python']));
+  });
   window.addEventListener('pageshow', connectWriter);
   window.addEventListener('pagehide', () => {
     closing = true;

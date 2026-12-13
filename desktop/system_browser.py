@@ -117,7 +117,7 @@ def open_linux(url, local, result=None):
     return proc
 
 
-def open_url(url, local, result=None):
+def open_url(url, local, result=None, open_document=None):
     if sys.platform.startswith("linux"):
         return open_linux(url, local, result)
     if result:
@@ -128,6 +128,9 @@ def open_url(url, local, result=None):
     webview.settings["ALLOW_FILE_URLS"] = False
     window = webview.create_window("TECd", url, width=1100, height=760, min_size=(500, 400),
                                    text_select=True)
+    if sys.platform == "darwin":
+        from desktop.mac_documents import listen
+        listen(window, open_document)
     if result:
         result.with_suffix(".moteur").write_text("Fenêtre créée, démarrage de la boucle graphique", encoding="utf-8")
         def loaded():

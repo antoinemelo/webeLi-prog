@@ -10,6 +10,31 @@
   const bridgeUrl = new URL('_bridge/', window.location.href).href;
   let engine = null;
   let active = null;
+  let turtleReady;
+
+  function loadTurtle() {
+    if (!turtleReady) turtleReady = (async () => {
+      for (const file of ['brython_min.js', 'brython_stdlib.js']) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = '../../assets/js/dist/brython@3.13.2/' + file;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('Chargement de Turtle impossible.'));
+          document.head.append(script);
+        });
+      }
+      await new Promise((resolve, reject) => {
+        const ready = () => { clearTimeout(timer); resolve(); };
+        const timer = setTimeout(() => {
+          window.removeEventListener('tec-turtle-ready', ready);
+          reject(new Error('Turtle ne répond pas.'));
+        }, 30000);
+        window.addEventListener('tec-turtle-ready', ready, {once:true});
+        window.brython();
+      });
+    })().catch(error => { turtleReady = null; throw error; });
+    return turtleReady;
+  }
 
   const syntaxHints = {
     MissingOpeningQuote:()=>TecEditor.tr("Il manque le guillemet ouvrant avant le texte à afficher ou à saisir. Entourez le texte avec deux guillemets de même type.", "Vor dem Text fehlt das öffnende Anführungszeichen. Verwenden Sie dasselbe Zeichen vor und nach dem Text.", "The opening quotation mark is missing before the text. Use matching quotation marks around it."),
@@ -230,7 +255,7 @@
     Atomics.notify(control, 0);
   }
 
-  function handleRequest(current, event) {
+  async function handleRequest(current, event) {
     const {kind, payload, id} = event;
     try {
       let value;
@@ -238,6 +263,8 @@
       else if (kind === 'file_write') window.pythonFiles.update(payload.name, payload.content);
       else if (kind === 'input') value = window.prompt(payload.message, '');
       else if (kind === 'turtle') {
+        await loadTurtle();
+        if (active !== current) return;
         answer(current, id, JSON.parse(window.pythonTurtleRequest(JSON.stringify(payload))));
         return;
       } else throw new Error('Requête Python inconnue.');
@@ -253,7 +280,7 @@
     lastDiagnostic = null;
     window.highlight_error_line(0);
     window.TecEditor?.clear(document.getElementById('code'));
-    window.pythonTurtleReset();
+    window.pythonTurtleReset?.();
     run.disabled = true;
     run.setAttribute('aria-busy', 'true');
     window.pythonScripts.setExecuting(true);
@@ -295,6 +322,8 @@
     if (active) finish(active, true);
     if (engine) discard(engine);
   });
-  window.addEventListener('pageshow', prewarm);
-  prewarm();
+  if (!window.tecDesktopFiles) {
+    window.addEventListener('pageshow', prewarm);
+    prewarm();
+  }
 })();

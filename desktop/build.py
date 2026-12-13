@@ -86,7 +86,7 @@ def build(output, preview):
                 shutil.copyfile(dist.locate_file(path), dest)
         shutil.copyfile(ROOT / "desktop/NOTICE.md", licenses / "TEC.md")
         options.extend(["--add-data", f"{licenses}:Licences"])
-        for script in ("browser.js", "worker.js", "window-check.js", "gtk-window.js"):
+        for script in ("browser.js", "documents.js", "worker.js", "window-check.js", "gtk-window.js"):
             options.extend(["--add-data", f"{ROOT / 'desktop' / script}:desktop"])
         options.append(str(ROOT / "desktop/app.py"))
         subprocess.run(options, cwd=ROOT, check=True)
@@ -95,6 +95,9 @@ def build(output, preview):
             app = output / "TECd.app"
             plist = app / "Contents/Info.plist"
             info = plistlib.loads(plist.read_bytes())
+            info["CFBundleDocumentTypes"] = [{"CFBundleTypeName": "Script Python", "CFBundleTypeRole": "Editor",
+                "LSHandlerRank": "Alternate", "LSItemContentTypes": ["public.python-script"],
+                "CFBundleTypeExtensions": ["py"]}]
             info["NSAppTransportSecurity"] = {"NSExceptionDomains": {
                 host: {"NSExceptionAllowsInsecureHTTPLoads": True} for host in ("127.0.0.1", "localhost")}}
             plist.write_bytes(plistlib.dumps(info))
@@ -103,6 +106,8 @@ def build(output, preview):
         if sys.platform.startswith("linux"):
             for script in ("Installer-TECd.sh", "Desinstaller-TECd.sh"):
                 shutil.copy2(ROOT / "desktop" / script, output / "TECd" / script)
+        elif sys.platform == "win32":
+            shutil.copy2(ROOT / "desktop/Associer-Python.cmd", output / "TECd/Associer-Python.cmd")
 
 
 if __name__ == "__main__":

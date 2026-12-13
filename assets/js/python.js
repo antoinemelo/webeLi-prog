@@ -379,6 +379,10 @@
 
   async function downloadFile(event) {
     event?.preventDefault();
+    if (window.tecDesktopFiles) {
+      document.getElementById('saveAsLocal').click();
+      return;
+    }
     const workspace = window.pythonScripts;
     if (!workspace.beginFileOperation()) return;
     const text = ta.value;
@@ -411,7 +415,7 @@
   }
 
       // Init + watchers
-      window.addEventListener('load', restore);
+      document.addEventListener('DOMContentLoaded', restore);
       ta.addEventListener('input', ()=>{ persist(); syncHighlight(); });
 		ta.addEventListener('scroll', ()=>{ persist(); 
 		  // juste synchroniser l'overlay (pas besoin de refaire highlightCode à chaque scroll)
@@ -720,7 +724,7 @@
           const current = workspace.current();
           if (current.code !== current.savedCode && current.code !== text &&
               !window.confirm('Remplacer les modifications non enregistrées du script actif ?')) return;
-          workspace.loaded(text, name, handle);
+          workspace.loaded(text, name, /\.zip$/i.test(file.name) ? null : handle);
         } catch (error) {
           if (error?.name !== 'AbortError') window.alert(error.message);
         } finally {
@@ -736,11 +740,11 @@
         const current = workspace.current();
         const text = current.code;
         const expected = computeFilename();
-        const renamed = current.name && current.name !== expected;
+        const renamed = !window.tecDesktopFiles && current.name && current.name !== expected;
         try {
           let handle = current.handle;
           if (saveAs || !handle || renamed) {
-            handle = await window.showSaveFilePicker({suggestedName: expected,
+            handle = await window.showSaveFilePicker({suggestedName: (window.tecDesktopFiles && current.name) || expected,
               types: [{description: 'Python', accept: {'text/x-python': ['.py']}}]});
           }
           const writable = await handle.createWritable();

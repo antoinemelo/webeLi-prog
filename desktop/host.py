@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import secrets
 import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -13,6 +14,7 @@ from urllib.parse import urlsplit
 import tec_release
 from ServeurHTTP_Web import StaticHandler, create_server
 from desktop import accounts
+from desktop.documents import DesktopFiles
 from site_admin import AdminError, MIN_PASSWORD_LENGTH, hidden
 from desktop.workspace import MAX_BYTES, REFERENCES
 from websockets.exceptions import ConnectionClosed
@@ -37,6 +39,8 @@ class Runtime:
         self.revisions = {}
         self.seeds = {}
         self.reopen_key = secrets.token_urlsafe(32)
+        self.files = DesktopFiles(local)
+        self.editors = {}
         self.session_id = secrets.token_hex(16)
         self.setup_csrf = secrets.token_urlsafe(32)
         self.window_check = None
@@ -87,7 +91,12 @@ class Runtime:
                 if connection.request.headers["Origin"] != f"http://127.0.0.1:{self.port}":
                     connection.close(1008)
                     return
-                self.sync(json.loads(message))
+                data = json.loads(message)
+                if isinstance(data, list) and data in (["editor", "python"], ["editor", "home"]):
+                    with self.lock:
+                        self.editors[connection] = data[1]
+                else:
+                    self.sync(data)
         except ConnectionClosed:
             pass
         except (ValueError, OSError):
@@ -95,6 +104,7 @@ class Runtime:
         finally:
             with self.lock:
                 self.connections.discard(connection)
+                self.editors.pop(connection, None)
                 self.close_after = time.monotonic() + 12
 
     def set_policy_folder(self, directory):
@@ -108,14 +118,30 @@ class Runtime:
         self.server.site_admin = admin
         self.policies = directory
 
-    def invitation(self, admin=False):
+    def open_python(self, path, reuse=True):
+        key = self.files.python_document(path)
+        if reuse:
+            with self.lock:
+                editors = sorted(reversed(self.editors), key=lambda c: self.editors[c] != "python")
+            for editor in editors:
+                try:
+                    editor.send(json.dumps({"openPython": key}))
+                    return None
+                except ConnectionClosed:
+                    continue
+        return self.invitation(document=key)
+
+    def invitation(self, admin=False, document=None):
         host = "localhost" if admin else "127.0.0.1"
         with self.lock:
             now = time.monotonic()
             self.close_after = max(self.close_after, now + 30)
             self.seeds = {k: v for k, v in self.seeds.items() if v[1] > now}
             seed = secrets.token_urlsafe(32)
-            self.seeds[seed] = (host, now + 180)
+            target = "/admin/" if admin else "/?ouvrir"
+            if document:
+                target = "/labs/python/?ouvrir&document=" + document
+            self.seeds[seed] = (host, now + 180, target)
         return f"http://{host}:{self.port}/_tecd/open/{seed}"
 
     def presence(self, page, opened):
@@ -137,7 +163,7 @@ class Runtime:
     def redeem(self, host, seed):
         with self.lock:
             grant = self.seeds.pop(seed, None)
-            return bool(grant and grant[0] == host and grant[1] > time.monotonic())
+            return grant[2] if grant and grant[0] == host and grant[1] > time.monotonic() else None
 
     def sync(self, updates):
         if not isinstance(updates, dict):
@@ -235,11 +261,14 @@ class Handler(StaticHandler):
             value = value.replace("connect-src 'self';", f"connect-src 'self' ws://localhost:{self.rt.writer_port};")
         super().send_header(keyword, value)
 
-    def runtime_scripts(self, restore=False):
+    def runtime_scripts(self, restore=False, files=False):
         resource = "/_tecd/runtime.js?ouvrir" if restore else "/_tecd/runtime.js"
         scripts = f'<script src="{resource}"></script>'
+        if files:
+            scripts += '<script src="/_tecd/documents.js"></script>'
         if self.rt.window_check:
-            scripts += '<script defer src="/_tecd/check.js"></script>'
+            query = "?documents" if self.rt.window_check.name == "documents.json" else ""
+            scripts += f'<script defer src="/_tecd/check.js{query}"></script>'
         return scripts
 
     def admin_template(self):
@@ -263,8 +292,9 @@ class Handler(StaticHandler):
                 filename = Path(self.translate_path(path))
                 raw = filename.read_bytes().replace(b"TECw", b"TECd")
                 if path.endswith(".html") and self.host == "127.0.0.1":
-                    restore = path == "/index.html" and urlsplit(self.path).query == "ouvrir"
-                    raw = raw.replace(b"<head>", b"<head>" + self.runtime_scripts(restore).encode(), 1)
+                    restore = path in {"/index.html", "/labs/python/index.html"} and "ouvrir" in urlsplit(self.path).query.split("&")
+                    editor = path in {f"/labs/{lab}/index.html" for lab in ("html", "javascript", "markdown", "python", "sql")}
+                    raw = raw.replace(b"<head>", b"<head>" + self.runtime_scripts(restore, editor).encode(), 1)
                 self.send_response(200)
                 self.send_header("Content-Type", self.guess_type(str(filename)))
                 self.send_header("Content-Length", str(len(raw)))
@@ -279,10 +309,11 @@ class Handler(StaticHandler):
         if self.rt.window_check and self.route in {"/", "/admin/", "/labs/dactylo/", "/labs/sql/"}:
             self.rt.check_stage("Affichage de " + self.route)
         if self.route.startswith("/_tecd/open/"):
-            if not self.rt.redeem(self.host, self.route.rsplit("/",1)[-1]):
+            target = self.rt.redeem(self.host, self.route.rsplit("/",1)[-1])
+            if not target:
                 return self.send_error(403)
             cookie = f"{self.rt.cookie}={self.rt.tokens[self.host]}; Path=/; HttpOnly; SameSite=Lax"
-            return self.redirect("/admin/" if self.host == "localhost" else "/?ouvrir", cookie)
+            return self.redirect(target, cookie)
         if self.route == "/_tecd/check.js" and self.rt.window_check:
             return self.reply(Path(__file__).with_name("window-check.js").read_bytes(), "text/javascript; charset=utf-8")
         if self.route == "/_tecd/runtime.js":
@@ -293,6 +324,8 @@ class Handler(StaticHandler):
                 script = b"globalThis.tecInitialStorage=" + json.dumps(initial, separators=(",", ":")).encode() + b";\n" + script
             return self.reply(script.replace(b"__WRITER_PORT__", str(self.rt.writer_port).encode()), "text/javascript; charset=utf-8")
         if self.host == "127.0.0.1":
+            if self.route == "/_tecd/documents.js":
+                return self.reply(Path(__file__).with_name("documents.js").read_bytes(), "text/javascript; charset=utf-8")
             if self.is_admin_path():
                 mode = self.headers.get("Sec-Fetch-Mode")
                 if mode != "navigate" and (mode is not None or "text/html" not in self.headers.get("Accept", "")):
@@ -368,10 +401,19 @@ class Handler(StaticHandler):
         if self.route == "/_tecd/version" and self.host == "127.0.0.1":
             return self.reply(json.dumps({"version": self.rt.manifest["version"]}).encode(), "application/json")
         if self.route == "/_tecd/reopen" and self.host == "127.0.0.1":
-            seed = self.rt.invitation().rsplit("/", 1)[1]
-            return self.reply(json.dumps({"seed": seed}).encode(), "application/json")
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 <= size <= 65536:
+                    return self.send_error(400)
+                invitation = self.rt.open_python(json.loads(self.rfile.read(size))["file"]) if size else self.rt.invitation()
+                result = {"seed": invitation.rsplit("/", 1)[1]} if invitation else {"handled": True}
+            except (KeyError, OSError, ValueError, TypeError) as exc:
+                return self.reply(json.dumps({"error": str(exc)}).encode(), "application/json", 400)
+            return self.reply(json.dumps(result).encode(), "application/json")
         if self.headers.get("Origin") != "http://" + self.headers["Host"]:
             return self.send_error(403)
+        if self.host == "127.0.0.1" and self.route.startswith("/_tecd/files/"):
+            return self.document_request()
         if self.route == "/_tecd/check" and self.rt.window_check:
             size = int(self.headers.get("Content-Length", "-1"))
             if not 0 < size <= 2048:
@@ -405,3 +447,31 @@ class Handler(StaticHandler):
         if self.is_admin_path():
             return self.send_error(403)
         return super().do_POST()
+
+    def document_request(self):
+        files = self.rt.files
+        action, _, key = self.route.removeprefix("/_tecd/files/").partition("/")
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 <= size <= (MAX_BYTES if action == "write" else 16384):
+                return self.send_error(413)
+            if action == "pick" and not key:
+                result = files.pick(json.loads(self.rfile.read(size)))
+            elif action == "info":
+                result = {"id": key, "name": files.paths[key].name}
+            elif action == "read":
+                content, revision = files.read(key)
+                self.send_response(200)
+                self.send_header("Content-Type", self.guess_type(str(files.paths[key])))
+                self.send_header("X-TEC-Revision", revision)
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+                return
+            elif action == "write":
+                result = {"revision": files.write(key, self.rfile.read(size), self.headers.get("If-Match"))}
+            else:
+                return self.send_error(404)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+            return self.reply(json.dumps({"error": str(exc)}).encode(), "application/json", 409)
+        return self.reply(json.dumps(result).encode(), "application/json")

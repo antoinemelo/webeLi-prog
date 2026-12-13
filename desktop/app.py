@@ -41,7 +41,7 @@ def session_marker(local, folder):
     return local / f"session-{name}.json"
 
 
-def existing_session(marker, minimum_version):
+def existing_session(marker, minimum_version, document=None):
     try:
         port, token = json.loads(marker.read_bytes())
         conn = HTTPConnection("127.0.0.1", int(port), timeout=1)
@@ -56,10 +56,14 @@ def existing_session(marker, minimum_version):
             active = json.loads(status.read(2048))["version"]
             if tec_release.version_key(active) < tec_release.version_key(minimum_version):
                 return None
-            conn.request("POST", "/_tecd/reopen", headers=headers)
+            body = json.dumps({"file": str(document)}).encode() if document else None
+            conn.request("POST", "/_tecd/reopen", body=body, headers=headers)
             response = conn.getresponse()
             if response.status == 200:
-                seed = json.loads(response.read(2048))["seed"]
+                reply = json.loads(response.read(2048))
+                if document and reply.get("handled"):
+                    return True
+                seed = reply["seed"]
                 if isinstance(seed, str) and seed.isascii() and len(seed) == 43:
                     return f"http://127.0.0.1:{port}/_tecd/open/{seed}"
         finally:
@@ -84,9 +88,10 @@ def open_workspace(folder, local, marker, version, args):
             except WorkspaceBusy:
                 if args.reglages:
                     raise ValueError("Fermez les ateliers avant d’ouvrir les réglages avancés.")
-            url = existing_session(marker, version)
+            url = existing_session(marker, version, getattr(args, "document", None))
             if url:
-                launch(url, args.session_file, local)
+                if url is not True:
+                    launch(url, args.session_file, local)
                 return None
             if notice is None and time.monotonic() - start >= 2 and not args.session_file and not args.verifier_fenetre:
                 from tkinter import Tk, ttk
@@ -106,7 +111,7 @@ def open_workspace(folder, local, marker, version, args):
             notice.destroy()
 
 
-def launch(url, receipt, local, result=None):
+def launch(url, receipt, local, result=None, open_document=None):
     if receipt:
         tec_release.write(receipt, url.encode(), 0o600)
     elif result and sys.platform == "darwin":
@@ -114,15 +119,18 @@ def launch(url, receipt, local, result=None):
         with result.with_suffix(".trace").open("w") as trace:
             faulthandler.dump_traceback_later(45, repeat=True, file=trace)
             try:
-                system_browser.open_url(url, local, result)
+                system_browser.open_url(url, local, result, open_document)
             finally:
                 faulthandler.cancel_dump_traceback_later()
     else:
-        system_browser.open_url(url, local, result)
+        system_browser.open_url(url, local, result, open_document)
 
 
 def main():
     parser = argparse.ArgumentParser(description="TECd portable")
+    parser.add_argument("document", type=Path, nargs="?", help="Fichier .py à ouvrir dans l’atelier Python")
+    parser.add_argument("--dialogue-fichier", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--associer-python", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--donnees", type=Path)
     parser.add_argument("--postes", type=Path)
     parser.add_argument("--installer-menu", action="store_true", help="Installer TECd pour l’utilisateur Debian")
@@ -133,7 +141,20 @@ def main():
     parser.add_argument("--verifier-fenetre", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--fenetre", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.dialogue_fichier:
+        from desktop.documents import show_dialog
+        show_dialog(args.dialogue_fichier)
+        return 0
     frozen = getattr(sys, "frozen", False)
+    if args.associer_python:
+        if sys.platform != "win32" or not frozen:
+            parser.error("Cette option s’utilise depuis la distribution Windows.")
+        from desktop.windows_documents import register
+        from tkinter import messagebox
+        register(Path(sys.executable).resolve())
+        messagebox.showinfo("TECd", "Pour ouvrir les scripts par double-clic, cliquez droit sur un fichier .py, "
+                            "choisissez Ouvrir avec, puis TECd et Toujours.")
+        return 0
     bundle = Path(sys._MEIPASS) / "site" if frozen else ROOT
     if args.installer_menu or args.desinstaller_menu:
         if not sys.platform.startswith("linux") or not frozen:
@@ -165,6 +186,10 @@ def main():
     origin = args.installation_origine or distribution_folder()
     root = None
     try:
+        if args.document is not None:
+            args.document = args.document.absolute()
+            if args.document.suffix.lower() != ".py" or not args.document.is_file():
+                raise ValueError("Choisissez un fichier Python (.py) existant.")
         updates = Updates(bundle, Path(os.environ.get("TEC_VERSIONS") or origin / "TEC-Versions"),
                           local / "versions", bundle / tec_release.PUBLIC_KEY)
         newer = updates.installed_launcher()
@@ -176,8 +201,16 @@ def main():
                     options.extend([flag, str(value)])
             if args.reglages:
                 options.append("--reglages")
+            if args.document:
+                options.extend(["--", str(args.document)])
             subprocess.Popen([str(newer), *options], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
             return 0
+        if frozen and args.installation_origine and sys.platform.startswith("linux"):
+            data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+            try:
+                linux_menu.refresh_updated_entry(Path(sys.executable).resolve(), origin, data_home)
+            except OSError:
+                pass  # A read-only menu must not prevent opening the workspace.
         prefs = local / "preferences.json"
         settings = json.loads(prefs.read_bytes()) if prefs.exists() else {}
         portable = origin / "TEC-Données"
@@ -204,7 +237,8 @@ def main():
                 SettingsWindow(root, runtime, origin, settings, args.session_file)
                 root.mainloop()
             else:
-                launch(runtime.invitation(), args.session_file, local, args.verifier_fenetre)
+                url = runtime.open_python(args.document, reuse=False) if args.document else runtime.invitation()
+                launch(url, args.session_file, local, args.verifier_fenetre, runtime.open_python)
                 if args.verifier_fenetre and not args.verifier_fenetre.is_file():
                     raise OSError("La fenêtre a quitté avant la fin du contrôle.")
                 while not args.verifier_fenetre and not runtime.finished():

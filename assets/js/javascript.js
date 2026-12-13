@@ -1238,8 +1238,8 @@ function highlightHTMLLike(raw){
     if(!fileHandle){ throw new Error('no-handle'); }
     const writable = await fileHandle.createWritable();
     await writable.write(ta.value);
-    window._htmlDirty?.markJustSaved();
     await writable.close();
+    window._htmlDirty?.markJustSaved();
   }
 
 	async function saveAsWithFSAccess(){
@@ -1364,7 +1364,7 @@ function pickFileFallback(){
 
 	btnSave?.addEventListener('click', async ()=>{
 	  const expected = computeFilename();   // nom basé sur la 1ère ligne
-	  if (fileName && fileName !== expected){
+	  if (!window.tecDesktopFiles && fileName && fileName !== expected){
 		alert(
 		  "/!\\ Le nom défini par la 1ère ligne a changé.\n" +
 		  "Avant   : " + fileName + "\n" +
@@ -1409,7 +1409,7 @@ function pickFileFallback(){
 	  const isIOS = /iPad|iPhone|iPod/.test(ua) || isiPadOS;
 	  const isSafari = /^((?!chrome|android|CriOS|FxiOS|EdgiOS).)*safari/i.test(ua);
 
-	  if(isIOS || isSafari){
+	  if(!window.tecDesktopFiles && (isIOS || isSafari)){
 		document.getElementById("saveLocal")?.parentElement.classList.add("d-none");
 		document.getElementById("saveAsLocal")?.parentElement.classList.add("d-none");
 	  }

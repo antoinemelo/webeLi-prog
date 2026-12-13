@@ -15,6 +15,18 @@ Sur l’accueil ou le guide de TECw, sélectionner l’icône de téléchargemen
 
 Décompresser l’archive entière. Le téléchargement Debian est un seul fichier `.tar.gz`, également depuis les artefacts de GitHub Actions. Une extraction donne le dossier `TECd/`. Sous Debian, le fichier à double-cliquer est **TECd** dans le dossier extrait. Pour une entrée permanente au menu Applications, le script facultatif `Installer-TECd.sh` installe un raccourci dans le compte utilisateur. Sous Windows, conserver le dossier `_internal` à côté de l’exécutable. Sur Mac et Debian, décompresser sur un volume prenant en charge les liens symboliques et les permissions d’exécution. Une clé exFAT peut transporter l’archive et les travaux. Si le poste interdit l’exécution depuis la clé ou le partage, utiliser le dossier d’applications utilisateur autorisé par l’établissement. Les paquets Windows et Mac sont distribués sans certificat commercial ni notarisation Apple. Tester l’ouverture avec une session élève avant la première évaluation. [Compatibilité macOS 27](https://support.apple.com/en-us/127255)
 
+## Ouvrir et enregistrer un script Python
+
+Un double-clic sur un fichier `.py` ouvre son code dans l’atelier Python, même lorsque TECd est fermé. Si un atelier Python est déjà ouvert, le fichier le rejoint. Pour exécuter le code, cliquez sur **Exécuter**.
+
+**Enregistrer** (`Ctrl+S` ou `⌘S`) écrit directement dans le fichier ouvert, dès la première frappe du raccourci. Pour un nouveau script, choisissez son nom et son emplacement dans la boîte de dialogue du poste. **Enregistrer sous** permet d’en créer une autre copie.
+
+Le choix de l’application par défaut se fait une fois par utilisateur.
+
+- **Debian** — Lancez `Installer-TECd.sh`, puis choisissez TECd dans **Ouvrir avec** si une autre application ouvre les scripts.
+- **Windows** — Dans le dossier extrait, lancez `Associer-Python.cmd`. Sur un fichier `.py`, choisissez **Ouvrir avec → TECd → Toujours**.
+- **macOS** — Dans le Finder, sélectionnez un script puis **Lire les informations → Ouvrir avec → TECd → Tout modifier**.
+
 ## Désinstaller
 
 Fermez TECd. Pour une copie portable, mettez le dossier extrait ou `TECd.app` à la corbeille. Si vous avez utilisé `Installer-TECd.sh` sur Debian, lancez **Desinstaller-TECd.sh** dans le dossier extrait et confirmez. Le menu contextuel **Applications → TECd → Désinstaller TECd** propose la même opération. Les travaux personnels et le compte Admin sont conservés. Les copies additionnelles téléchargées via Admin se trouvent dans `TEC-Versions` ou dans le dossier personnel des versions.

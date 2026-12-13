@@ -71,4 +71,4 @@ def turtle_request(raw):
 
 window.pythonTurtleRequest = turtle_request
 window.pythonTurtleReset = reset_turtle
-document["run"].disabled = False
+window.dispatchEvent(window.Event.new("tec-turtle-ready"))
