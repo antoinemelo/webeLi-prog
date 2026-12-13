@@ -103,13 +103,35 @@ class DesktopStartTests(unittest.TestCase):
 
         marker = self.base / "session.json"
         marker.write_text(json.dumps([self.runtime.port, self.runtime.reopen_key]))
-        invitation = existing_session(marker)
+        version = self.runtime.manifest["version"]
+        self.assertIsNone(existing_session(marker, "9999Q4.1"))
+        self.assertFalse(self.runtime.seeds)
+        invitation = existing_session(marker, version)
         seed = invitation.split("/")[-1]
         self.assertTrue(self.runtime.redeem("127.0.0.1", seed))
         self.assertFalse(self.runtime.redeem("127.0.0.1", seed))
         marker.write_text(json.dumps([self.runtime.port, "invalid"]))
-        self.assertIsNone(existing_session(marker))
+        self.assertIsNone(existing_session(marker, version))
         self.assertFalse((self.base / "comptes").exists())
+
+    def test_new_launcher_waits_for_old_workspace_to_save_and_unlock(self):
+        from types import SimpleNamespace
+        from desktop import app
+        folder = self.base / "partage"
+        local = self.base / "profil"
+        previous = Workspace(folder, local)
+        self.addCleanup(previous.lock.close)
+        args = SimpleNamespace(reglages=False, session_file=self.base / "lien", verifier_fenetre=None)
+
+        def close_previous(_delay):
+            previous.save({"script": "dernière frappe"}, self.runtime.site, self.runtime.manifest)
+            previous.lock.close()
+
+        with patch.object(app.time, "sleep", side_effect=close_previous), patch.object(app, "launch") as launch:
+            reopened = app.open_workspace(folder, local, app.session_marker(local, folder), self.runtime.manifest["version"], args)
+        self.addCleanup(reopened.lock.close)
+        launch.assert_not_called()
+        self.assertEqual(reopened.storage["script"], "dernière frappe")
 
     def test_saved_edits_channel_requires_the_workshop_session(self):
         from websockets.exceptions import InvalidStatus
@@ -293,5 +315,16 @@ class UpdateTests(unittest.TestCase):
                     service.install(digest)
             chosen = service.installed_launcher()
             self.assertEqual(chosen, updates.executable(service.shared / version))
+            self.assertEqual(service.installed_update(), (version, chosen))
+            from types import SimpleNamespace
+            from site_admin import versions_panel
+            old = base / "ancien"
+            old.mkdir()
+            manifest = dict(release.installed(ROOT), version=service.current)
+            (old / "RELEASE.json").write_text(json.dumps(manifest))
+            panel = versions_panel(SimpleNamespace(updates=service, root=old), "csrf", (digest, {"version": version}))
+            self.assertIn("Version en cours : <strong>2000Q1.1", panel)
+            self.assertIn("prochaine ouverture : <strong>" + version, panel)
+            self.assertNotIn("Installer la version", panel)
             (chosen.parent / "_internal/site/RELEASE.sig").write_bytes(b"invalid")
             self.assertIsNone(service.installed_launcher())

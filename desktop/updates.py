@@ -107,7 +107,7 @@ class Updates:
         self.local = local / package_name().split(".")[0]
         self.key = public_key
 
-    def installed_launcher(self):
+    def installed_update(self):
         choices = []
         for base in (self.shared, self.local):
             try:
@@ -125,10 +125,14 @@ class Updates:
                 if version > release.version_key(self.current):
                     try:
                         if installed_version(folder, self.key) == folder.name:
-                            choices.append((version, app))
+                            choices.append((version, folder.name, app))
                     except (OSError, release.ReleaseError):
                         continue
-        return max(choices)[1] if choices else None
+        return max(choices)[1:] if choices else None
+
+    def installed_launcher(self):
+        ready = self.installed_update()
+        return ready[1] if ready else None
 
     def check(self):
         version, digest, _ = latest()

@@ -43,6 +43,11 @@ def stop(proc):
 
 def verify(program):
     browser = test_browser()
+    if sys.platform.startswith("linux"):
+        for script in ("Installer-TECd.sh", "Desinstaller-TECd.sh"):
+            path = program.with_name(script)
+            if not path.is_file() or not os.access(path, os.X_OK):
+                raise RuntimeError(f"Script Debian absent ou non exécutable : {script}")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
         policies = base / "comptes"

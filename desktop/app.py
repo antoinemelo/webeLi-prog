@@ -8,7 +8,7 @@ import ssl
 import subprocess
 import sys
 import time
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 
 import tec_release
 from desktop import linux_menu, system_browser
@@ -41,12 +41,22 @@ def session_marker(local, folder):
     return local / f"session-{name}.json"
 
 
-def existing_session(marker):
+def existing_session(marker, minimum_version):
     try:
         port, token = json.loads(marker.read_bytes())
         conn = HTTPConnection("127.0.0.1", int(port), timeout=1)
         try:
-            conn.request("POST", "/_tecd/reopen", headers={"Authorization": "Bearer " + token})
+            headers = {"Authorization": "Bearer " + token}
+            # Older launchers keep a workspace locked briefly after the window closes.
+            # Asking them to reopen would extend their lifetime and display the old site.
+            conn.request("POST", "/_tecd/version", headers=headers)
+            status = conn.getresponse()
+            if status.status != 200:
+                return None
+            active = json.loads(status.read(2048))["version"]
+            if tec_release.version_key(active) < tec_release.version_key(minimum_version):
+                return None
+            conn.request("POST", "/_tecd/reopen", headers=headers)
             response = conn.getresponse()
             if response.status == 200:
                 seed = json.loads(response.read(2048))["seed"]
@@ -54,8 +64,46 @@ def existing_session(marker):
                     return f"http://127.0.0.1:{port}/_tecd/open/{seed}"
         finally:
             conn.close()
-    except (ValueError, KeyError, OSError, EOFError):
+    except (ValueError, KeyError, OSError, HTTPException, EOFError, tec_release.ReleaseError):
         pass
+
+
+def open_workspace(folder, local, marker, version, args):
+    start = time.monotonic()
+    notice = None
+    cancelled = False
+
+    def cancel():
+        nonlocal cancelled
+        cancelled = True
+
+    try:
+        while not cancelled:
+            try:
+                return Workspace(folder, local)
+            except WorkspaceBusy:
+                if args.reglages:
+                    raise ValueError("Fermez les ateliers avant d’ouvrir les réglages avancés.")
+            url = existing_session(marker, version)
+            if url:
+                launch(url, args.session_file, local)
+                return None
+            if notice is None and time.monotonic() - start >= 2 and not args.session_file and not args.verifier_fenetre:
+                from tkinter import Tk, ttk
+                notice = Tk()
+                notice.title("Ouvrir TECd")
+                notice.protocol("WM_DELETE_WINDOW", cancel)
+                ttk.Label(notice, padding=18, wraplength=400, text=(
+                    "Fermez les fenêtres et les onglets de l’ancienne session TECd, y compris Admin. "
+                    f"La version {version} s’ouvrira dès que vos travaux seront enregistrés."
+                )).pack()
+                ttk.Button(notice, text="Annuler", command=cancel).pack(pady=(0, 12))
+            if notice:
+                notice.update()
+            time.sleep(.35)
+    finally:
+        if notice:
+            notice.destroy()
 
 
 def launch(url, receipt, local, result=None):
@@ -122,7 +170,8 @@ def main():
         newer = updates.installed_launcher()
         if newer and frozen:
             options = ["--installation-origine", str(origin)]
-            for flag, value in (("--donnees",args.donnees),("--postes",args.postes),("--session-file",args.session_file)):
+            for flag, value in (("--donnees",args.donnees),("--postes",args.postes),("--session-file",args.session_file),
+                                ("--verifier-fenetre", args.verifier_fenetre)):
                 if value:
                     options.extend([flag, str(value)])
             if args.reglages:
@@ -136,18 +185,9 @@ def main():
                       (origin / settings["workspace"] if settings.get("workspace") else
                        portable if portable.is_dir() else Path.home() / "Documents/TEC-Données"))
         marker = session_marker(local, folder)
-        try:
-            workspace = Workspace(folder, local)
-        except WorkspaceBusy:
-            if args.reglages:
-                raise ValueError("Fermez les ateliers avant d’ouvrir les réglages avancés.")
-            for _ in range(30):
-                url = existing_session(marker)
-                if url:
-                    launch(url, args.session_file, local)
-                    return 0
-                time.sleep(.1)
-            raise ValueError("La session TECd est en cours de fermeture. Rouvrez l’application.")
+        workspace = open_workspace(folder, local, marker, updates.current, args)
+        if workspace is None:
+            return 0
         shared = origin / "TEC-Postes"
         policies = Path(args.postes or os.environ.get("TEC_POSTES") or settings.get("policies") or
                         (shared if shared.is_dir() else local / "comptes"))

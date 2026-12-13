@@ -1,6 +1,6 @@
 {
   "application": "webeLi-tec",
-  "desktop_sources": "7c6375c90beb719b2f59b93f25fa593c65c1b1b123a328fc6cc048cfb0adde2a",
+  "desktop_sources": "55a50620c6915c13047341f222be1fab64cd2e6243326d783f67157fd103b5ed",
   "files": {
     "ServeurFTP_Fichiers.py": "14a8355b8658c69bae24aa2ea551f4c9bc9dd9a715efc9101e7084ce2265215c",
     "ServeurHTTP_Complet.py": "5085f2b37fdc9a5afeef82a173555fbe6060aebf39fed5a45ebd2cb0072fdd93",
@@ -244,10 +244,10 @@
     "merci.html": "515dd532bcb147bf787853851068a3a48b4781b368cf8227dc2b4c2a56e09ecc",
     "python_bridge.py": "015cdd61c49a78de62ccb7115088895658e1e433edf81ab1b088b24d51c06be7",
     "requirements.txt": "9044e6ecd8360ea4cd405a2f479eb6befd8e9d8342ad548a27cb409eeeea90f9",
-    "site_admin.py": "a8928650e0095825a4632861583f2165e27b115dc359fa5353f41814b7c67937",
+    "site_admin.py": "c7f8e479262a7eea50c307a91976be2ed13a73330d6472955c3c570ccb878329",
     "stats.html": "d2c8dcdcbc34a42cf9b6498c80f56a91dd0e312eda8cb56f1fa62de2992211ca",
     "tec_release.py": "d60a58bb413907033059321ac8cb442995284a4517496773d4ff8982935104b3"
   },
   "format": 1,
-  "version": "2026Q4.17"
+  "version": "2026Q4.18"
 }

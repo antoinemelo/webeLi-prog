@@ -17,7 +17,7 @@ Décompresser l’archive entière. Le téléchargement Debian est un seul fichi
 
 ## Désinstaller
 
-Fermez TECd. Pour une copie portable, mettez le dossier extrait ou `TECd.app` à la corbeille. Si vous avez utilisé `Installer-TECd.sh` sur Debian, ouvrez le menu contextuel de TECd dans Applications et choisissez **Désinstaller TECd**. Sur un bureau qui ne propose pas les actions de raccourci, lancez `./TECd --desinstaller-menu` depuis le dossier extrait. Les travaux personnels et le compte Admin sont conservés. Les copies additionnelles téléchargées via Admin se trouvent dans `TEC-Versions` ou dans le dossier personnel des versions.
+Fermez TECd. Pour une copie portable, mettez le dossier extrait ou `TECd.app` à la corbeille. Si vous avez utilisé `Installer-TECd.sh` sur Debian, lancez **Desinstaller-TECd.sh** dans le dossier extrait et confirmez. Le menu contextuel **Applications → TECd → Désinstaller TECd** propose la même opération. Les travaux personnels et le compte Admin sont conservés. Les copies additionnelles téléchargées via Admin se trouvent dans `TEC-Versions` ou dans le dossier personnel des versions.
 
 ## Emporter ses travaux
 
@@ -35,7 +35,7 @@ Pour partager le compte d’un poste entre les sessions, fournir le même dossie
 
 **Secours hors ligne**. Dans les réglages avancés (option `--reglages` du lanceur), le responsable crée une clé de secours sur son propre appareil et protège sa clé privée par une phrase de passe. Copier la valeur publique affichée dans la fiche de chaque poste à sa configuration. En cas d’oubli, le poste affiche un défi valable dix minutes. Le responsable choisit **Répondre à un défi**, puis transmet la réponse. Saisir cette réponse et le nouveau mot de passe dans une session autorisée à écrire dans le dossier des comptes. Le changement invalide le défi et les connexions existantes. La clé privée reste chez son détenteur.
 
-**Mise à jour**. Avec Internet, ouvrir **Admin → Vérifier sur GitHub**, choisir la version puis fermer et rouvrir TECd. Le téléchargement de la plateforme est contrôlé par son empreinte SHA-256 GitHub et par la signature du manifeste TEC embarqué. L’installation écrit dans `TEC-Versions` à côté de la distribution, ou dans `TEC_VERSIONS` si configuré. Un dossier commun en lecture seule pour la session entraîne l’utilisation du dossier de versions personnel. Une installation interrompue laisse la version précédemment sélectionnée disponible. Les travaux restent dans le dossier de l’élève.
+**Mise à jour**. Avec Internet, ouvrir **Admin → Vérifier sur GitHub** et installer la version proposée. Le tableau de bord indique la version en cours et celle qui est prête pour la prochaine ouverture. Fermer toutes les fenêtres ou tous les onglets de TECd, y compris Admin, puis relancer le raccourci habituel. Si l’ancienne session enregistre encore les travaux, la nouvelle attend leur enregistrement avant d’ouvrir les six ateliers. Le téléchargement de la plateforme est contrôlé par son empreinte SHA-256 GitHub et par la signature du manifeste TEC embarqué. L’installation écrit dans `TEC-Versions` à côté de la distribution, ou dans `TEC_VERSIONS` si configuré. Un dossier commun en lecture seule pour la session entraîne l’utilisation du dossier de versions personnel. Une installation interrompue laisse la version précédemment sélectionnée disponible. Les travaux restent dans le dossier de l’élève.
 
 ## Construire et publier
 

@@ -202,7 +202,7 @@ class Handler(StaticHandler):
             self.send_error(403)
             return False
         self.route = urlsplit(self.path).path
-        if self.command == "POST" and self.route == "/_tecd/reopen" and self.host == "127.0.0.1":
+        if self.command == "POST" and self.route in {"/_tecd/reopen", "/_tecd/version"} and self.host == "127.0.0.1":
             if secrets.compare_digest(self.headers.get("Authorization", "").encode(), ("Bearer " + self.rt.reopen_key).encode()):
                 return True
             self.send_error(403)
@@ -365,6 +365,8 @@ class Handler(StaticHandler):
         return super().admin_json(value)
 
     def do_POST(self):
+        if self.route == "/_tecd/version" and self.host == "127.0.0.1":
+            return self.reply(json.dumps({"version": self.rt.manifest["version"]}).encode(), "application/json")
         if self.route == "/_tecd/reopen" and self.host == "127.0.0.1":
             seed = self.rt.invitation().rsplit("/", 1)[1]
             return self.reply(json.dumps({"seed": seed}).encode(), "application/json")

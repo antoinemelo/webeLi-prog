@@ -58,10 +58,10 @@ def uninstall(data_home):
                     continue
             except (OSError, ValueError, KeyError, ReleaseError):
                 continue
-            # Only the three distribution entries installed by this menu. Other
-            # files, portable workspaces and station settings stay where they are.
-            targets.extend(p for p in (folder / "TECd", folder / "_internal", folder / "Installer-TECd.sh")
-                           if p.exists())
+            for name in ("TECd", "_internal", "Installer-TECd.sh", "Desinstaller-TECd.sh"):
+                path = folder / name
+                if path.exists():
+                    targets.append(path)
             folders.extend([folder, version])
     for process in Path("/proc").iterdir():
         if not process.name.isdecimal() or int(process.name) in {os.getpid(), os.getppid()}:

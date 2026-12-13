@@ -101,7 +101,8 @@ def build(output, preview):
             subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", str(app)], check=True)
             subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(app)], check=True)
         if sys.platform.startswith("linux"):
-            shutil.copy2(ROOT / "desktop/Installer-TECd.sh", output / "TECd/Installer-TECd.sh")
+            for script in ("Installer-TECd.sh", "Desinstaller-TECd.sh"):
+                shutil.copy2(ROOT / "desktop" / script, output / "TECd" / script)
 
 
 if __name__ == "__main__":
