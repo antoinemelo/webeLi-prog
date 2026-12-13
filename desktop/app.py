@@ -128,6 +128,7 @@ def main():
         try:
             tec_release.write(marker, json.dumps([runtime.port, runtime.reopen_key]).encode(), 0o600)
             if args.reglages:
+                runtime.set_policy_folder(policies)
                 from tkinter import Tk
                 from desktop.admin_ui import SettingsWindow
                 root = Tk()

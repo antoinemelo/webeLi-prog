@@ -44,7 +44,7 @@ class Runtime:
         self.port = self.server.server_port
         self.tokens = {host: secrets.token_urlsafe(32) for host in ("localhost", "127.0.0.1")}
         self.cookie = f"TECd_{self.port}"
-        self.set_policy_folder(policies)
+        self.policies = policies
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
@@ -249,7 +249,13 @@ class Handler(StaticHandler):
                 self.wfile.write(raw)
                 return
         elif self.is_admin_path() and self.server.site_admin is None:
-            self.rt.set_policy_folder(self.rt.policies)
+            try:
+                with self.rt.lock:
+                    if self.server.site_admin is None:
+                        self.rt.set_policy_folder(self.rt.policies)
+            except (OSError, KeyError, ValueError):
+                return self.admin_page(503, '<a href="../">Retour aux ateliers</a>',
+                                       "Le compte Admin du poste est inaccessible.", error=True)
             if self.server.site_admin is None:
                 return self.activation_form()
         elif self.host == "localhost" and not self.is_admin_path() and not self.route.startswith(("/assets/", "/admin/")):
