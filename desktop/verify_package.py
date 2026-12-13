@@ -70,7 +70,8 @@ def verify(program):
                     raise RuntimeError("Le démarrage a créé un compte Admin avant la demande.")
                 url = receipt.read_text()
                 chrome = subprocess.Popen([browser, "--headless=new", "--no-first-run", "--no-default-browser-check",
-                                           "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost",
+                                           "--disable-background-networking", "--no-proxy-server",
+                                           "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
                                            f"--user-data-dir={base / f'profil{turn}'}",
                                            f"--remote-debugging-port={port}", url], stderr=subprocess.DEVNULL)
                 try:
