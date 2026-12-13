@@ -50,18 +50,17 @@ def build(output, preview):
             "--icon", str(site / "assets/images" / ("tec-favicon.ico" if sys.platform == "win32" else "tec-512.png")),
         ]
         licenses = work / "Licences"
-        shutil.copytree(ROOT / "desktop/licences", licenses)
+        licenses.mkdir()
         python_license = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
         if python_license.exists():
             shutil.copyfile(python_license, licenses / "CPython.txt")
-        options.extend(["--additional-hooks-dir", str(ROOT / "desktop/hooks")])
-        if sys.platform.startswith("linux"):
-            library = Path(os.environ.get("TEC_BUILD_LIBRARY_DIR", "/usr/lib/x86_64-linux-gnu")) / "libxcb-cursor.so.0"
-            if not library.is_file():
-                raise SystemExit("Installez libxcb-cursor0 sur la machine de construction ou indiquez TEC_BUILD_LIBRARY_DIR.")
-            options.extend(["--add-binary", f"{library}:."])
+        # On Debian/Ubuntu the Tcl/Tk notices live outside the runtime directories.
+        for component in ("tcl", "tk"):
+            notice = Path(f"/usr/share/doc/lib{component}8.6/copyright")
+            if notice.is_file():
+                shutil.copyfile(notice, licenses / (component + ".txt"))
         import importlib.metadata
-        for package in ("PySide6", "PySide6_Essentials", "PySide6_Addons", "shiboken6", "cryptography", "cffi", "certifi", "PyInstaller"):
+        for package in ("cryptography", "cffi", "certifi", "PyInstaller"):
             dist = importlib.metadata.distribution(package)
             for path in dist.files or []:
                 if not any(word in path.name.lower() for word in ("license", "copying", "notice", "credits", "attribution")):
@@ -70,8 +69,10 @@ def build(output, preview):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(dist.locate_file(path), dest)
         shutil.copyfile(ROOT / "desktop/NOTICE.md", licenses / "TEC.md")
-        options.extend(["--add-data", f"{licenses}:Licences", str(ROOT / "desktop/app.py")])
+        options.extend(["--add-data", f"{licenses}:Licences", "--add-data", f"{ROOT / 'desktop/browser.js'}:desktop", "--add-data", f"{ROOT / 'desktop/worker.js'}:desktop", str(ROOT / "desktop/app.py")])
         subprocess.run(options, cwd=ROOT, check=True)
+        if sys.platform.startswith("linux"):
+            shutil.copy2(ROOT / "desktop/Installer-TECd.sh", output / "TECd/Installer-TECd.sh")
 
 
 if __name__ == "__main__":

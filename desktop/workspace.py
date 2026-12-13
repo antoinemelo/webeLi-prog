@@ -45,6 +45,10 @@ def unpack(raw):
     return storage, {name: base64.b64decode(value, validate=True) for name, value in refs.items()}
 
 
+class WorkspaceBusy(ValueError):
+    pass
+
+
 class Workspace:
     def __init__(self, folder, local):
         self.folder = folder.resolve()
@@ -61,7 +65,7 @@ class Workspace:
             self.lock.execute("BEGIN IMMEDIATE")
         except sqlite3.OperationalError as exc:
             self.lock.close()
-            raise ValueError("Ce dossier de travaux est déjà ouvert dans cette session.") from exc
+            raise WorkspaceBusy("Ce dossier de travaux est déjà ouvert dans cette session.") from exc
         try:
             self.load()
         except Exception:

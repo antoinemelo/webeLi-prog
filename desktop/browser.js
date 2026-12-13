@@ -1,0 +1,85 @@
+// Persist changes to this pupil's workspace, away from the editor input event.
+(() => {
+  document.documentElement.dataset.tecDesktop = 'true';
+  const id = crypto.randomUUID().replaceAll('-', '');
+  const presence = '/_tecd/page/' + id + '/';
+  function opened() { fetch(presence + 'open', {method:'POST'}).catch(() => {}); }
+  window.addEventListener('pageshow', opened);
+  window.addEventListener('pagehide', () => navigator.sendBeacon(presence + 'close', ''));
+  setInterval(opened, 60000);
+  if (location.hostname === 'localhost') return;
+
+  const marker = '_tecd_session';
+  if (location.pathname === '/_tecd/start') {
+    fetch('/_tecd/state', {cache:'no-store'}).then(async response => {
+      if (!response.ok) throw Error('Dossier des travaux inaccessible');
+      const session = response.headers.get('X-TEC-Session');
+      if (localStorage.getItem(marker) !== session) {
+        const values = await response.json();
+        localStorage.clear();
+        for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
+        localStorage.setItem(marker, session);
+      }
+      if ('serviceWorker' in navigator) {
+        try { await navigator.serviceWorker.register('/tec-workspace-worker.js'); } catch {}
+      }
+      location.replace('/');
+    }).catch(error => { document.body.textContent = error.message; });
+    return;
+  }
+  const changed = new Map();
+  let stamp = 0, timer, busy = false, closing = false;
+  window.addEventListener('pagehide', () => { closing = true; }, true);
+  window.addEventListener('pageshow', () => { closing = false; });
+  function record(key, value) {
+    if (key === marker) return;
+    stamp = Math.max(stamp + 1, Math.round((performance.timeOrigin + performance.now()) * 1000));
+    changed.set(key, [stamp, value]);
+    if (closing) {
+      sendFinal(JSON.stringify({[key]: [stamp, value]}));
+    } else if (!timer) {
+      timer = setTimeout(flush, 250);
+    }
+  }
+  for (const method of ['setItem','removeItem','clear']) {
+    const original = Storage.prototype[method];
+    Storage.prototype[method] = function(...args) {
+      const ours = this === localStorage;
+      const keys = ours && method === 'clear' ? Object.keys(this) : null;
+      const previous = ours && method === 'setItem' ? this.getItem(args[0]) : null;
+      const result = original.apply(this, args);
+      if (!ours) return result;
+      if (keys) keys.forEach(k => record(k, null));
+      else if (method === 'removeItem') record(String(args[0]), null);
+      else if (previous !== String(args[1])) record(String(args[0]), String(args[1]));
+      return result;
+    };
+  }
+  async function flush() {
+    clearTimeout(timer); timer = 0;
+    if (busy || !changed.size) return;
+    busy = true;
+    const sent = new Map(changed);
+    let retry = 250;
+    try {
+      const response = await fetch('/_tecd/sync', {method:'POST', body:JSON.stringify(Object.fromEntries(sent))});
+      if (!response.ok) throw Error('Enregistrement différé');
+      for (const [key, item] of sent) if (changed.get(key) === item) changed.delete(key);
+    } catch { retry = 2000; }
+    finally {
+      busy = false;
+      if (changed.size && !timer) timer = setTimeout(flush, retry);
+    }
+  }
+  function sendFinal(body) {
+    const worker = navigator.serviceWorker?.controller;
+    if (worker) worker.postMessage(body);
+    else if (!navigator.sendBeacon('/_tecd/sync', body)) flush();
+  }
+  function leaving() {
+    window.TecEditor?.flush();
+    if (changed.size) sendFinal(JSON.stringify(Object.fromEntries(changed)));
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leaving(); });
+  window.addEventListener('pagehide', leaving);
+})();

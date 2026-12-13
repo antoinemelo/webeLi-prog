@@ -36,7 +36,7 @@ if (releaseNumber) {
 }
 
 const downloads = document.querySelector('.desktop-downloads');
-if (downloads && !navigator.userAgent.endsWith(' TEC-Desktop')) {
+if (downloads && !document.documentElement.dataset.tecDesktop && !navigator.userAgent.endsWith(' TEC-Desktop')) {
   downloads.hidden = false;
   const packages = [
     ['TECd-Windows-x64.zip', 'Windows 11 · x64'],
@@ -61,6 +61,8 @@ if (downloads && !navigator.userAgent.endsWith(' TEC-Desktop')) {
           if (!release.assets?.some(asset => asset.name === name && asset.state === 'uploaded')) continue;
           const link = document.createElement('a');
           link.href = repository + '/download/' + encodeURIComponent(release.tag_name) + '/' + name;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
           link.textContent = label;
           link.dataset.package = name;
           status.before(link);

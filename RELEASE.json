@@ -1,6 +1,6 @@
 {
   "application": "webeLi-tec",
-  "desktop_sources": "0b5b0c7435eef90a73dd6aa9aaf277aada531362254c70c2cf389ddd91de8213",
+  "desktop_sources": "d5df1e0ddfe27287e7f569a8493e95e4d687e3dd8baab90a76a1af298b88a1b2",
   "files": {
     "ServeurFTP_Fichiers.py": "14a8355b8658c69bae24aa2ea551f4c9bc9dd9a715efc9101e7084ce2265215c",
     "ServeurHTTP_Complet.py": "5085f2b37fdc9a5afeef82a173555fbe6060aebf39fed5a45ebd2cb0072fdd93",
@@ -194,7 +194,7 @@
     "assets/js/html.js": "682f037cb96230e41d45ef8b20db57c1c7f1d8797ca5d6d7448618464740fb34",
     "assets/js/javascript.js": "a0967033a0c4d4ce6f3e821c714af11577c187a2442371dbaa61705035f6770e",
     "assets/js/markdown.js": "3d8f7c5dbab6de1213264c7bda1d0882d21941bb72bee20678e039292dbfd6ba",
-    "assets/js/portal.js": "175ca6fe6d5cce415d11b9b3282ddedc1902cc53ee0d826b15387d9562059b75",
+    "assets/js/portal.js": "0d4e1bda6beb0d574e81f8fc8012306c85823e073c44eff6b244963bba6ce98f",
     "assets/js/python-execution.js": "f937e1f4adcc2baad74413e8fed326e1ba7e0e823e3b83d67ceb279c56dfa3f0",
     "assets/js/python-files.js": "26e7e03b16505351d05aafa6410ac3749c6c0d3c6db082fa24c5261582dbfbfa",
     "assets/js/python-scripts.js": "d4282c2f1e5d5e507aef191b8398b69278496c00b22bad8b7660ac563331ce3b",
@@ -221,13 +221,13 @@
     "blockchain/node/style.css": "5259f8f5089c7e8fd824e6ddf80b916942855f5b24f2849f825dc8208214d4c6",
     "blockchain/php.zip": "3c4cd57d93d5f57e7b21e138e460d9713d7e726bf8ee954936fc62899066468a",
     "blockchain/py.zip": "68c141bc833c4b5aa913c52a4ff1c47f28a2a6ee3c3b0fc6ff51dd9b19609f03",
-    "contact.html": "23732ab1e363ca66690aaa200bc8e9d7575d81a8be9f89232a2a60c41a177827",
+    "contact.html": "afcbfd4946911965c08909a01764f68a0010eca49d33c07841831224486e9825",
     "exam/index.html": "9627dffef1d29a57ad1004ccc8912c07b3dae4201ea7e420a04700e73fc8c313",
-    "index.html": "1ffa989c946992e0266686a58fabcc7346ce48e2a0998d87b23a4f2e763d3ae8",
+    "index.html": "9520865c60308ff99dca1d4ea898e8478b29d6f88381f04f05c2fcf55cc34e9d",
     "labs/dactylo/index.html": "7653f78906f679cd8aa465e06e70628e4df05ae99768f6a711b84989d672c512",
     "labs/fonctionnalites.html": "fc5525881d7b56fe475d939bf2db4efbf6e158f61aefbc8ca585987774fe8d3b",
     "labs/html/index.html": "0cac49a31a01517478a87fe909ff9caf2e43d027faaa1208ccddccd4cf02bf22",
-    "labs/index.html": "285874cb2d7abc5b25758e200c871e4a44d9c81b1d8e25709f13ddee505fc06a",
+    "labs/index.html": "e4a06fff886afb0aa6fe9c59ff066f43bb839040ec5490084b622fd62600ce2b",
     "labs/javascript/index.html": "21d64af65851b802bb87567d9cded58d2715fe90f35fb1c750a2dcfc0bb55a99",
     "labs/langages.html": "d00c543e7b1f0b5d74da440c7994b8c0baf2212dfc606cf807af094ce5452005",
     "labs/markdown/index.html": "afbd7a31e65cd1e59e9876a6852b3536c66b69068de597aa0f519549dca110b2",
@@ -249,5 +249,5 @@
     "tec_release.py": "d60a58bb413907033059321ac8cb442995284a4517496773d4ff8982935104b3"
   },
   "format": 1,
-  "version": "2026Q4.10"
+  "version": "2026Q4.11"
 }
