@@ -234,7 +234,7 @@ class UpdateTests(unittest.TestCase):
                     tec.prepare_migration(*args)
 
     def test_repair_menu_and_current_git_release(self):
-        with patch("sys.argv", ["scripts/tec.py"]), patch("builtins.input", return_value="4"), \
+        with patch("sys.argv", ["scripts/tec.py"]), patch("builtins.input", side_effect=["4", "0"]), \
                 patch("builtins.print"), patch.object(tec, "repair_hosted_updates") as repair:
             tec.main()
             repair.assert_called_once_with()
@@ -309,11 +309,28 @@ class UpdateTests(unittest.TestCase):
             ftps.assert_not_called()
 
     def test_menu_dispatches_publication_and_can_quit_without_changes(self):
-        with patch("sys.argv", ["scripts/tec.py"]), patch("builtins.print"), patch.object(tec, "publish") as publish:
-            with patch("builtins.input", side_effect=["invalide", "1"]):
+        with patch("sys.argv", ["scripts/tec.py"]), patch("builtins.print"), \
+                patch.object(tec, "publish") as publish, patch.object(tec, "bootstrap") as bootstrap:
+            with patch("builtins.input", side_effect=["invalide", "1", "3", "0"]):
                 tec.main()
             publish.assert_called_once_with(tec.DEFAULT_REMOTE, [])
+            bootstrap.assert_called_once()
             publish.reset_mock()
             with patch("builtins.input", return_value="0"):
                 tec.main()
             publish.assert_not_called()
+
+    def test_menu_resumes_after_cancellation_or_error_and_keeps_relative_destinations(self):
+        start = Path.cwd()
+        seen = []
+        def record(path):
+            seen.append((Path.cwd(), path))
+
+        choices = ["2", "", "2", KeyboardInterrupt(), "4", "2", "-salle", "0"]
+        with patch.object(tec, "ROOT", self.root), patch("sys.argv", ["tec.py"]), \
+                patch("builtins.input", side_effect=choices), patch("builtins.print") as output, \
+                patch.object(tec, "repair_hosted_updates", side_effect=OSError("hors ligne")), \
+                patch.object(tec, "build_instance", side_effect=record):
+            tec.main()
+        self.assertEqual(seen, [(start, Path("-salle"))])
+        output.assert_any_call("Opération impossible : hors ligne", file=tec.sys.stderr)

@@ -63,7 +63,8 @@ Choisir **1 — Publier et pousser une version sur GitHub**. Le script teste le
 projet, numérote la version si le logiciel a changé et pousse le commit sur la
 branche `main` de `antoinemelo/webeLi-prog`. Pour inclure un nouveau fichier
 au prochain envoi, le préparer avec `git add -- chemin/du/fichier` avant de
-lancer le menu.
+lancer le menu. Après chaque opération, le menu se réaffiche. Choisir **0 — Quitter**
+pour fermer le script.
 
 Le commit contient le manifeste et sa signature. Depuis **Admin → Vérifier sur GitHub**,
 chaque instance compare son manifeste à celui de `main`. Si une version est disponible,

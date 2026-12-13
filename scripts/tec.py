@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import base64
+from contextlib import chdir
 from datetime import datetime, timezone
-from ftplib import FTP_TLS, error_perm
+from ftplib import Error as FTPError, FTP_TLS, error_perm
 from getpass import getpass
 import io
 import json
@@ -19,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 from urllib.parse import urlsplit
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -31,6 +32,7 @@ WEB_DIR = "/www/webe.li/tec"
 PRIVATE_DIR = "/.informaticli/tec-webe-li"
 FTPS_HOST = "sl95.web.hostpoint.ch"
 LEGACY_VERSION = "2026Q4.5"
+OPERATION_ERRORS = (OSError, ValueError, release.ReleaseError, FTPError, subprocess.CalledProcessError, BadZipFile)
 
 
 def git(*args, binary=False):
@@ -441,17 +443,32 @@ def menu():
     while True:
         choice = input("Votre choix : ").strip()
         if choice == "0":
-            return []
+            return None
         if choice == "1":
             return ["publish"]
         if choice == "2":
             folder = input("Nouveau dossier de destination (Entrée pour annuler) : ").strip()
-            return ["instance", folder] if folder else []
+            return ["instance", "--", folder] if folder else []
         if choice == "3":
             return ["bootstrap"]
         if choice == "4":
             return ["repair"]
         print("Saisissez 1, 2, 3, 4 ou 0.")
+
+
+def run_command(args):
+    if args.command == "instance":
+        build_instance(args.dossier)
+        return
+    with chdir(ROOT):
+        if args.command == "publish":
+            publish(args.remote, args.add)
+            print("Sur chaque instance, ouvrez Admin → Vérifier sur GitHub. "
+                  "Si une version est proposée, choisissez « Installer ».")
+        elif args.command == "bootstrap":
+            bootstrap(args)
+        elif args.command == "repair":
+            repair_hosted_updates()
 
 
 def main():
@@ -471,26 +488,23 @@ def main():
     first.add_argument("--access-file", type=Path, default=Path.home()/".config/informaticli/access/webe-li-tec.json")
     package = commands.add_parser("instance", help="préparer le logiciel local depuis le commit publié")
     package.add_argument("dossier", type=Path)
-    try:
-        arguments = sys.argv[1:] or menu()
-    except (EOFError, KeyboardInterrupt):
-        print()
+    if len(sys.argv) > 1:
+        run_command(parser.parse_args())
         return
-    if not arguments:
-        return
-    args = parser.parse_args(arguments)
-    if args.command == "instance":
-        build_instance(args.dossier)
-        return
-    os.chdir(ROOT)
-    if args.command == "publish":
-        publish(args.remote, args.add)
-        print("Sur chaque instance, ouvrez Admin → Vérifier sur GitHub. "
-              "Si une version est proposée, choisissez « Installer ».")
-    elif args.command == "bootstrap":
-        bootstrap(args)
-    elif args.command == "repair":
-        repair_hosted_updates()
+    while True:
+        try:
+            arguments = menu()
+            if arguments is None:
+                return
+            if arguments:
+                run_command(parser.parse_args(arguments))
+        except EOFError:
+            print()
+            return
+        except KeyboardInterrupt:
+            print("\nOpération annulée.")
+        except OPERATION_ERRORS as error:
+            print(f"Opération impossible : {error}", file=sys.stderr)
 
 
 if __name__ == "__main__":
@@ -498,5 +512,5 @@ if __name__ == "__main__":
         main()
     except (EOFError, KeyboardInterrupt):
         sys.exit("Opération interrompue.")
-    except (OSError, ValueError, release.ReleaseError, error_perm, subprocess.CalledProcessError) as error:
+    except OPERATION_ERRORS as error:
         sys.exit(f"Publication TEC : {error}")
