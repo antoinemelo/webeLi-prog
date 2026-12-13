@@ -1,11 +1,11 @@
 {
   "application": "webeLi-tec",
-  "desktop_sources": "d108cfa2f36bca3929fac6311bc7a3d4e7daef37b6d5430352801da9c495e95a",
+  "desktop_sources": "40a4c46d759e44898d8ad70e5b045109ebe4261e0f2533cf32ac98160a73a874",
   "files": {
     "ServeurFTP_Fichiers.py": "14a8355b8658c69bae24aa2ea551f4c9bc9dd9a715efc9101e7084ce2265215c",
     "ServeurHTTP_Complet.py": "5085f2b37fdc9a5afeef82a173555fbe6060aebf39fed5a45ebd2cb0072fdd93",
     "ServeurHTTP_Fichiers.py": "f60018856e22a471e4710bf324a3efe6034ccae2097bb5303a51c0deae8708a1",
-    "ServeurHTTP_Web.py": "924df15944db4758bcaa4b2a78ab7de90b366b25f26475efb64569a4bc155317",
+    "ServeurHTTP_Web.py": "d100ff4c03d81bb35b5f95846670de3b4f86a40724a9a52e2e9a41de97660cce",
     "admin/.htaccess": "c1b33b40c17267d7cab1ae47146a093d0dc10b39af100b072e35d68749e82d16",
     "admin/hosted.py": "8869c6d4fd27bbc5019a886efaf6c5a9c8246f9d4dfbdf62e15f571e819dbde2",
     "admin/index.html": "df3c1cf4bc13de742ac0a58a44b008f1228e46876427175f6f6ec800cbd96580",
@@ -56,7 +56,7 @@
     "assets/index.html": "143ba0d0e5f579f07dba1913be2358a8e9740ebf9573cd66d00e6ae0e0243a99",
     "assets/js/app.js": "b956d42185d636f7d13b4074c056a867457eb635a1afd522a0a354f3ed8907ea",
     "assets/js/contact.js": "bd569777b5b0a79054975c5b034f42450b17c4cbc04b60b8d1552a8d771bfdb2",
-    "assets/js/dactylo.js": "64009d31ff998ce2ef10eab3ea04c333edcd69a902223620e2c59c2346f044e1",
+    "assets/js/dactylo.js": "7c9e65d3dbae0f911a946395df325843a166e377317b39c7870da6280a3e4686",
     "assets/js/dactylo_sync.js": "ce5f5d8cf9064c84d2135ef79cdde142fcbe0777f034e30050b9348d7c4d2418",
     "assets/js/dico.js": "054f990a0ba95c0860aaffb5ad1414b1e60df55a733c7fcba240ed3cd9c7bea0",
     "assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js": "d1505263b4c1ce5a31ea75152a32587042fc26c9cd48cb234bba098b84898eaa",
@@ -224,7 +224,7 @@
     "contact.html": "afcbfd4946911965c08909a01764f68a0010eca49d33c07841831224486e9825",
     "exam/index.html": "9627dffef1d29a57ad1004ccc8912c07b3dae4201ea7e420a04700e73fc8c313",
     "index.html": "9520865c60308ff99dca1d4ea898e8478b29d6f88381f04f05c2fcf55cc34e9d",
-    "labs/dactylo/index.html": "7653f78906f679cd8aa465e06e70628e4df05ae99768f6a711b84989d672c512",
+    "labs/dactylo/index.html": "a2fd82445a721b7daca43e1551b3fdf9cd7d1bf30c7249d4715cf2ab824eef4b",
     "labs/fonctionnalites.html": "fc5525881d7b56fe475d939bf2db4efbf6e158f61aefbc8ca585987774fe8d3b",
     "labs/html/index.html": "0cac49a31a01517478a87fe909ff9caf2e43d027faaa1208ccddccd4cf02bf22",
     "labs/index.html": "e4a06fff886afb0aa6fe9c59ff066f43bb839040ec5490084b622fd62600ce2b",
@@ -249,5 +249,5 @@
     "tec_release.py": "d60a58bb413907033059321ac8cb442995284a4517496773d4ff8982935104b3"
   },
   "format": 1,
-  "version": "2026Q4.13"
+  "version": "2026Q4.14"
 }

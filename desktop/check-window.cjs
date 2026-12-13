@@ -32,8 +32,19 @@ async function connect(page) {
   });
   let serial = 0;
   const pending = new Map();
+  const failures = [];
+  const requests = new Map();
   socket.onmessage = ({data}) => {
     const msg = JSON.parse(data);
+    if (msg.method === 'Network.requestWillBeSent') {
+      try { requests.set(msg.params.requestId, new URL(msg.params.request.url).pathname); } catch {}
+    } else if (msg.method === 'Network.loadingFailed' && !msg.params.canceled) {
+      failures.push([requests.get(msg.params.requestId), msg.params.errorText]);
+    } else if (msg.method === 'Network.responseReceived' && msg.params.response.status >= 400) {
+      failures.push([requests.get(msg.params.requestId), msg.params.response.status]);
+    } else if (msg.method === 'Runtime.exceptionThrown') {
+      failures.push(msg.params.exceptionDetails.exception?.description?.slice(0, 200));
+    }
     if (msg.method === 'Page.javascriptDialogOpening' && msg.params.type === 'beforeunload') {
       socket.send(JSON.stringify({id:++serial, method:'Page.handleJavaScriptDialog', params:{accept:true}}));
       return;
@@ -62,10 +73,11 @@ async function connect(page) {
       await sleep(200);
     }
     const state = await js("({page:location.pathname,ready:document.readyState,title:document.title,editor:!!document.querySelector('#code')})");
-    throw Error('Attente expirée : ' + expression + ' · ' + JSON.stringify(state));
+    const details = await js("({exercise:document.querySelector('#exerciseDisplay')?.textContent?.slice(0,120),cards:document.querySelectorAll('.exo-card').length,script:typeof onExerciseCardClick})");
+    throw Error('Attente expirée : ' + expression + ' · ' + JSON.stringify({state,details,failures:failures.slice(-10)}));
   };
   const closePage = () => socket.send(JSON.stringify({id:++serial, method:'Page.close'}));
-  await call('Page.enable');
+  await Promise.all(['Page.enable','Runtime.enable','Network.enable'].map(method => call(method)));
   return {socket, call, js, until, closePage};
 }
 
@@ -115,6 +127,9 @@ async function connect(page) {
       const ready=lab==='dactylo'?'document.querySelector("#btnStart")?.disabled === false':'!!document.querySelector("#code")?.tecView';
       await until("location.pathname === '/labs/"+lab+"/' && "+ready);
       if(lab==='dactylo'){
+        const first = await js("fetch('../../assets/js/exercices/' + technicalExercises[0].file).then(r => r.text())");
+        assert(first.trim().length > 0);
+        assert.equal(await js("referenceText.trim()"), first.replaceAll('\r\n','\n').trim());
         await js("loadCustomText('ab');startExercise();typingArea.value='a';onTypingInput();typingArea.value='ab';onTypingInput()");
         assert.equal(await js("typingArea.disabled"),true);
       }else{

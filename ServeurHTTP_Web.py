@@ -30,6 +30,11 @@ def get_local_ip():
         return HOST
 
 
+class WorkshopServer(ThreadingHTTPServer):
+    # Editors load scripts, fonts and the runtime in parallel at startup.
+    request_queue_size = 64
+
+
 class StaticHandler(AdminHandler, PythonBridgeHandler, SimpleHTTPRequestHandler):
     extensions_map = {
         **SimpleHTTPRequestHandler.extensions_map,
@@ -97,7 +102,7 @@ def create_server(host=HOST, port=PORT, *, root=ROOT_DIR, admin=None, cache_seco
     root = Path(root).resolve(strict=True)
     if not root.is_dir():
         raise NotADirectoryError(root)
-    server = ThreadingHTTPServer((host, port), partial(handler, directory=root))
+    server = WorkshopServer((host, port), partial(handler, directory=root))
     server.site_root = root
     server.site_admin = admin
     server.python_bridge = PythonBridge()

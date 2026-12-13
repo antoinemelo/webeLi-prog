@@ -1,14 +1,6 @@
 // Persist changes to this pupil's workspace, away from the editor input event.
 (() => {
   document.documentElement.dataset.tecDesktop = 'true';
-  const id = crypto.randomUUID().replaceAll('-', '');
-  const presence = '/_tecd/page/' + id + '/';
-  function opened() { fetch(presence + 'open', {method:'POST'}).catch(() => {}); }
-  window.addEventListener('pageshow', opened);
-  window.addEventListener('pagehide', () => navigator.sendBeacon(presence + 'close', ''));
-  setInterval(opened, 60000);
-  if (location.hostname === 'localhost') return;
-
   const marker = '_tecd_session';
   if (location.pathname === '/_tecd/start') {
     fetch('/_tecd/state', {cache:'no-store'}).then(async response => {
@@ -29,19 +21,42 @@
   }
   // A connection opened while editing drains queued frames on normal tab closure.
   // This also handles scripts and databases larger than the browser's beacon quota.
-  let writer;
+  const presence = '/_tecd/page/' + crypto.randomUUID().replaceAll('-', '') + '/';
+  let writer, fallbackTimer, closing = false;
+  function ping() { fetch(presence + 'open', {method:'POST'}).catch(() => {}); }
   function connectWriter() {
+    closing = false;
     if (writer && writer.readyState < WebSocket.CLOSING) return;
-    writer = new WebSocket('ws://127.0.0.1:__WRITER_PORT__/travaux');
-    writer.onopen = () => { document.documentElement.dataset.tecWriter = 'ready'; };
-    writer.onclose = () => { delete document.documentElement.dataset.tecWriter; };
+    writer = new WebSocket('ws://' + location.hostname + ':__WRITER_PORT__/travaux');
+    writer.onopen = () => {
+      document.documentElement.dataset.tecWriter = 'ready';
+      if (fallbackTimer) {
+        clearInterval(fallbackTimer);
+        fallbackTimer = null;
+        navigator.sendBeacon(presence + 'close', '');
+      }
+    };
+    writer.onclose = () => {
+      delete document.documentElement.dataset.tecWriter;
+      if (!closing && !fallbackTimer) {
+        ping();
+        fallbackTimer = setInterval(() => { ping(); connectWriter(); }, 60000);
+      }
+    };
   }
   connectWriter();
   window.addEventListener('pageshow', connectWriter);
+  window.addEventListener('pagehide', () => {
+    closing = true;
+    if (fallbackTimer) {
+      clearInterval(fallbackTimer);
+      fallbackTimer = null;
+      navigator.sendBeacon(presence + 'close', '');
+    }
+  }, true);
+  if (location.hostname === 'localhost') return;
   const changed = new Map();
-  let stamp = 0, timer, busy = false, closing = false;
-  window.addEventListener('pagehide', () => { closing = true; }, true);
-  window.addEventListener('pageshow', () => { closing = false; });
+  let stamp = 0, timer, busy = false;
   function record(key, value) {
     if (key === marker) return;
     stamp = Math.max(stamp + 1, Math.round((performance.timeOrigin + performance.now()) * 1000));

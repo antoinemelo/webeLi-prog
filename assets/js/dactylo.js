@@ -379,6 +379,20 @@ function renderExerciseGrid(list) {
 }
 
 // --- Clic sur un exercice ---
+async function readExercise(file) {
+  const url = "../../assets/js/exercices/" + file;
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    // A dropped browser connection can be retried before asking the pupil to act.
+    if (!(error instanceof TypeError)) throw error;
+    response = await fetch(url, {cache: "reload"});
+  }
+  if (!response.ok) throw new Error(String(response.status));
+  return response.text();
+}
+
 async function onExerciseCardClick(ex) {
 	currentExercise = ex;
 
@@ -393,9 +407,7 @@ async function onExerciseCardClick(ex) {
   btnStart.disabled = true;
   try {
     if (ex.text == null) {
-      const response = await fetch("../../assets/js/exercices/" + ex.file);
-      if (!response.ok) throw new Error(String(response.status));
-      ex.text = await response.text();
+      ex.text = await readExercise(ex.file);
     }
   } catch {
     if (currentExercise === ex) {
