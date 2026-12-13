@@ -50,7 +50,7 @@ jobs:
         run: python desktop/verify_package.py "dist/essai/${{ matrix.executable }}"
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: ${{ matrix.archive }}
+          archive: false
           path: dist/desktop/${{ matrix.archive }}
           if-no-files-found: error
 
@@ -65,6 +65,7 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           name: TECd-Debian-amd64.tar.gz
+          skip-decompress: true
       - name: Vérifier les bibliothèques du bureau Debian
         shell: bash
         run: |
@@ -88,6 +89,7 @@ jobs:
         with:
           path: archives
           merge-multiple: true
+          skip-decompress: true
       - name: Publier ensemble les quatre archives validées
         env:
           GH_TOKEN: ${{ github.token }}
