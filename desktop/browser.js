@@ -1,6 +1,30 @@
 // Persist changes to this pupil's workspace, away from the editor input event.
 (() => {
   document.documentElement.dataset.tecDesktop = 'true';
+  // Keep bundled guides, exercises and account pages inside the application window.
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href]');
+    if (!link || link.hasAttribute('download')) return;
+    const url = new URL(link.href, location.href);
+    if (url.origin === location.origin && link.target === '_blank') link.target = '_self';
+    else if ((url.protocol === 'https:' || url.protocol === 'http:') && url.origin !== location.origin) {
+      link.target = '_blank';
+      link.relList.add('noopener', 'noreferrer');
+    }
+  }, true);
+  if (/Firefox\//.test(navigator.userAgent)) {
+    document.addEventListener('DOMContentLoaded', () => {
+      const footer = document.querySelector('footer nav') || document.querySelector('header nav');
+      if (!footer) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = '×';
+      button.title = 'Quitter TECd';
+      button.setAttribute('aria-label', button.title);
+      button.addEventListener('click', () => window.close());
+      footer.append(button);
+    });
+  }
   const marker = '_tecd_session';
   if (location.pathname === '/_tecd/start') {
     fetch('/_tecd/state', {cache:'no-store'}).then(async response => {

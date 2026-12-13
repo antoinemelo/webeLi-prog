@@ -98,29 +98,22 @@ async function connect(page) {
       assert((await js("Object.keys(localStorage)")).some(key=>key.includes('sql_editor')));
       assert.equal(await js("localStorage.getItem('tec-long')?.length"), 180000);
       await js(`document.querySelector('footer a[href="admin/"]').click()`);
-      const login = await connect(await findPage(p => p.url === page.url.replace('127.0.0.1','localhost') + 'admin/'));
-      try {
-        await login.until("!!document.querySelector('input[value=login]')");
-        assert.equal(await login.js("!!document.querySelector('input[value=activate]')"), false);
-        login.closePage();
-      } finally { login.socket.close(); }
+      await until("location.hostname === 'localhost' && !!document.querySelector('input[value=login]')");
+      assert.equal(await js("!!document.querySelector('input[value=activate]')"), false);
       console.log("Travaux restaurés et compte Admin conservé à la réouverture.");
       closePage();
       return;
     }
     console.log('Ouverture du compte Admin.');
     await js(`document.querySelector('footer a[href="admin/"]').click()`);
-    const admin = await connect(await findPage(p => p.url === page.url.replace('127.0.0.1','localhost') + 'admin/'));
-    try {
-      await admin.until("!!document.querySelector('#password')");
-      assert.equal(await admin.js("!!document.querySelector('input[value=activate]')"), true);
-      await admin.js("document.querySelector('#password').value=document.querySelector('#confirmation').value=" +
-        JSON.stringify(process.env.TEC_TEST_PASSWORD) + ";document.querySelector('#password').form.requestSubmit()");
-      await admin.until("!!document.querySelector('input[value=check_release]')");
-      assert.equal(await js("fetch('/admin/').then(r=>r.status===403)"), true);
-      admin.closePage();
-      console.log('Activation à la demande et connexion Admin vérifiées.');
-    } finally { admin.socket.close(); }
+    await until("location.hostname === 'localhost' && !!document.querySelector('input[value=activate]')");
+    await js("document.querySelector('#password').value=document.querySelector('#confirmation').value=" +
+      JSON.stringify(process.env.TEC_TEST_PASSWORD) + ";document.querySelector('#password').form.requestSubmit()");
+    await until("!!document.querySelector('input[value=check_release]')");
+    await js("document.querySelector('header .wordmark').click()");
+    await until("location.hostname === '127.0.0.1' && document.querySelectorAll('.tool-grid a').length === 6");
+    assert.equal(await js("fetch('/admin/').then(r=>r.status===403)"), true);
+    console.log('Activation et retour aux ateliers dans la même fenêtre vérifiés.');
     await js("localStorage.setItem('tec-smoke','travail local de l’élève')");
     for(const lab of ['html','javascript','markdown','sql','python','dactylo']){
       await call('Page.navigate',{url:page.url+'labs/'+lab+'/'});

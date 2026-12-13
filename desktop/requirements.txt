@@ -3,3 +3,4 @@ cryptography==46.0.6
 websockets==15.0.1
 certifi==2026.11.20
 Pillow==12.2.0; sys_platform == "darwin"
+pywebview==6.2.1; sys_platform == "darwin" or sys_platform == "win32"

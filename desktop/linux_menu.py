@@ -2,9 +2,10 @@
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 
-from tec_release import write, version_key
+from tec_release import ReleaseError, installed, write, version_key
 
 
 def exec_argument(path):
@@ -34,6 +35,49 @@ def install(program, version, data_home):
     entry = data_home / "applications/li.webe.tecd.desktop"
     text = ("[Desktop Entry]\nVersion=1.0\nType=Application\nName=TECd\n"
             "Comment=Ateliers de programmation, de rédaction et de dactylographie\n"
-            f"Exec={exec_argument(app)}\nIcon=li.webe.tecd\nTerminal=false\nCategories=Education;Development;\n")
+            f"Exec={exec_argument(app)}\nIcon=li.webe.tecd\nStartupWMClass=li.webe.tecd\nTerminal=false\nCategories=Education;Development;\n"
+            "Actions=Uninstall;\n\n[Desktop Action Uninstall]\nName=Désinstaller TECd\n"
+            f"Exec={exec_argument(app)} --desinstaller-menu\n")
     write(entry, text.encode(), 0o644)
     return entry
+
+
+def uninstall(data_home):
+    base = data_home / "tecd-programmes"
+    targets = []
+    folders = []
+    if base.is_dir() and not base.is_symlink():
+        for version in base.iterdir():
+            folder = version / "TECd"
+            if version.is_symlink() or folder.is_symlink() or not folder.is_dir():
+                continue
+            try:
+                version_key(version.name)
+                manifest = installed(folder / "_internal/site")
+                if not manifest or manifest["version"] != version.name:
+                    continue
+            except (OSError, ValueError, KeyError, ReleaseError):
+                continue
+            # Only the three distribution entries installed by this menu. Other
+            # files, portable workspaces and station settings stay where they are.
+            targets.extend(p for p in (folder / "TECd", folder / "_internal", folder / "Installer-TECd.sh")
+                           if p.exists())
+            folders.extend([folder, version])
+    for process in Path("/proc").iterdir():
+        if not process.name.isdecimal() or int(process.name) in {os.getpid(), os.getppid()}:
+            continue
+        try:
+            if Path(os.readlink(process / "exe")) in targets:
+                raise ValueError("Fermez TECd avant de le désinstaller.")
+        except OSError:
+            continue
+    targets.extend(p for p in (data_home / "applications/li.webe.tecd.desktop",
+                               data_home / "icons/hicolor/192x192/apps/li.webe.tecd.png") if p.is_file())
+    if targets:
+        from desktop.system_browser import system_environment
+        subprocess.run(["gio", "trash", "--", *map(str, targets)], env=system_environment(), check=True)
+    for directory in [*folders, base]:
+        try:
+            directory.rmdir()
+        except OSError:
+            pass  # Preserve nonempty directories, e.g. an individual pupil's workspace.

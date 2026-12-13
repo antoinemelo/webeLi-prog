@@ -48,6 +48,14 @@ def verify(program):
         policies = base / "comptes"
         policies.mkdir()
         password = secrets.token_urlsafe(18)
+        receipt = base / "fenetre.json"
+        env = dict(os.environ, TEC_SESSION_DIR=str(base / "session fenêtre"))
+        subprocess.run([str(program), "--donnees", str(base / "travaux fenêtre"), "--postes", str(policies),
+                        "--verifier-fenetre", str(receipt)], env=env, check=True, timeout=215)
+        report = json.loads(receipt.read_text(encoding="utf-8"))
+        if not report["ok"]:
+            raise RuntimeError(f"Fenêtre native : {report}")
+        print("Fenêtre TECd vérifiée : accueil, cadenas, Dactylo et SQL · " + report["engine"], flush=True)
         for turn in (1, 2):
             data = base / f"Élève {turn}" / "TEC-Données"
             if turn == 2:

@@ -39,6 +39,7 @@ class Runtime:
         self.reopen_key = secrets.token_urlsafe(32)
         self.session_id = secrets.token_hex(16)
         self.setup_csrf = secrets.token_urlsafe(32)
+        self.window_check = None
         self.pages = {}
         self.connections = set()
         self.close_after = time.monotonic() + 180
@@ -230,9 +231,14 @@ class Handler(StaticHandler):
             value = value.replace("connect-src 'self';", f"connect-src 'self' ws://localhost:{self.rt.writer_port};")
         super().send_header(keyword, value)
 
+    def runtime_scripts(self):
+        scripts = '<script src="/_tecd/runtime.js"></script>'
+        if self.rt.window_check:
+            scripts += '<script defer src="/_tecd/check.js"></script>'
+        return scripts
+
     def admin_template(self):
-        return super().admin_template().replace("TECw", "TECd").replace(
-            "<head>", '<head><script defer src="/_tecd/runtime.js"></script>', 1)
+        return super().admin_template().replace("TECw", "TECd").replace("<head>", "<head>" + self.runtime_scripts(), 1)
 
     def translate_path(self, path):
         candidate = Path(super().translate_path(path))
@@ -252,10 +258,7 @@ class Handler(StaticHandler):
                 filename = Path(self.translate_path(path))
                 raw = filename.read_bytes().replace(b"TECw", b"TECd")
                 if path.endswith(".html") and self.host == "127.0.0.1":
-                    for prefix in (b"admin/", b"../admin/"):
-                        original = b'<a href="' + prefix + b'"'
-                        raw = raw.replace(original, original + b' target="_blank" rel="noopener"')
-                    raw = raw.replace(b"<head>", b'<head><script src="/_tecd/runtime.js"></script>', 1)
+                    raw = raw.replace(b"<head>", b"<head>" + self.runtime_scripts().encode(), 1)
                 self.send_response(200)
                 self.send_header("Content-Type", self.guess_type(str(filename)))
                 self.send_header("Content-Length", str(len(raw)))
@@ -272,6 +275,8 @@ class Handler(StaticHandler):
                 return self.send_error(403)
             cookie = f"{self.rt.cookie}={self.rt.tokens[self.host]}; Path=/; HttpOnly; SameSite=Lax"
             return self.redirect("/admin/" if self.host == "localhost" else "/_tecd/start", cookie)
+        if self.route == "/_tecd/check.js" and self.rt.window_check:
+            return self.reply(Path(__file__).with_name("window-check.js").read_bytes(), "text/javascript; charset=utf-8")
         if self.route == "/_tecd/runtime.js":
             script = Path(__file__).with_name("browser.js").read_bytes()
             return self.reply(script.replace(b"__WRITER_PORT__", str(self.rt.writer_port).encode()), "text/javascript; charset=utf-8")
@@ -355,6 +360,12 @@ class Handler(StaticHandler):
             return self.reply(json.dumps({"seed": seed}).encode(), "application/json")
         if self.headers.get("Origin") != "http://" + self.headers["Host"]:
             return self.send_error(403)
+        if self.route == "/_tecd/check" and self.rt.window_check:
+            size = int(self.headers.get("Content-Length", "-1"))
+            if not 0 < size <= 2048:
+                return self.send_error(400)
+            tec_release.write(self.rt.window_check, self.rfile.read(size), 0o600)
+            return self.reply(b"{}", "application/json")
         if self.route.startswith("/_tecd/page/"):
             resource = self.route.removeprefix("/_tecd/page/").split("/")
             if len(resource) != 2 or resource[1] not in {"open", "close"}:
