@@ -180,6 +180,7 @@
   }
 
   function download(blob, name) {
+    if (window.tecDesktopFiles?.download) return window.tecDesktopFiles.download(name, blob);
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -250,8 +251,12 @@
     }
   });
 
-  document.getElementById('exportTextFile').addEventListener('click', () => {
-    if (selected !== null) download(new Blob([files.get(selected)], {type: 'text/plain;charset=utf-8'}), selected);
+  document.getElementById('exportTextFile').addEventListener('click', async () => {
+    try {
+      if (selected !== null) await download(new Blob([files.get(selected)], {type: 'text/plain;charset=utf-8'}), selected);
+    } catch (error) {
+      if (error?.name !== 'AbortError') await TecDialog.alert(error.message);
+    }
   });
   document.getElementById('exportPythonProject').addEventListener('click', async () => {
     try {
@@ -263,7 +268,7 @@
       }
       await WorkshopProject.download({scripts, files: data, extension: 'py', filename: 'atelier-python.zip'});
     } catch (error) {
-      await TecDialog.alert(error.message);
+      if (error?.name !== 'AbortError') await TecDialog.alert(error.message);
     }
   });
   document.getElementById('deleteTextFile').addEventListener('click', async () => {

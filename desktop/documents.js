@@ -1,8 +1,13 @@
 // Native dialogs are provided only to top-level editors of the desktop application.
 (() => {
   if (window.top !== window || location.hostname !== '127.0.0.1') return;
+  let controller = new AbortController();
+  window.addEventListener('pagehide', () => controller.abort());
+  window.addEventListener('pageshow', () => {
+    if (controller.signal.aborted) controller = new AbortController();
+  });
   async function request(action, body, headers = {}) {
-    const response = await fetch('/_tecd/files/' + action, {method:'POST', body, headers});
+    const response = await fetch('/_tecd/files/' + action, {method:'POST', body, headers, signal:controller.signal});
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}));
       throw new Error(detail.error || 'Le fichier est inaccessible.');
@@ -48,4 +53,15 @@
   window.tecDesktopFiles = {async document(id) {
     return handle(await (await request('info/' + id)).json());
   }};
+  if (/Mac/.test(navigator.platform)) {
+    let downloading = false;
+    window.tecDesktopFiles.download = async (name, blob) => {
+      if (downloading) throw new DOMException('Téléchargement en cours.', 'AbortError');
+      downloading = true;
+      try {
+        const response = await request('download', blob, {'X-TEC-Filename':encodeURIComponent(name)});
+        if (!await response.json()) throw new DOMException('Choix annulé.', 'AbortError');
+      } finally { downloading = false; }
+    };
+  }
 })();

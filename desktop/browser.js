@@ -1,6 +1,22 @@
 // Persist changes to this pupil's workspace, away from the editor input event.
 (() => {
   document.documentElement.dataset.tecDesktop = 'true';
+  document.addEventListener('DOMContentLoaded', () => {
+    const links = Array.from(document.querySelectorAll('a[href$="contact.html"]')).filter(link => {
+      const url = new URL(link.getAttribute('href'), document.baseURI);
+      return url.origin === location.origin && url.pathname === '/contact.html';
+    });
+    function updateContactLinks() {
+      for (const link of links) {
+        link.href = navigator.onLine ? 'https://webe.li/tec/contact.html' : '/contact.html';
+        link.target = navigator.onLine ? '_blank' : '_self';
+        link.relList.add('noopener', 'noreferrer');
+      }
+    }
+    updateContactLinks();
+    window.addEventListener('online', updateContactLinks);
+    window.addEventListener('offline', updateContactLinks);
+  });
   // Keep bundled guides, exercises and account pages inside the application window.
   document.addEventListener('click', event => {
     const link = event.target.closest?.('a[href]');

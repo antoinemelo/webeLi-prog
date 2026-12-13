@@ -379,7 +379,7 @@
 
   async function downloadFile(event) {
     event?.preventDefault();
-    if (window.tecDesktopFiles) {
+    if (window.tecDesktopFiles && !window.tecDesktopFiles.download) {
       document.getElementById('saveAsLocal').click();
       return;
     }
@@ -388,6 +388,10 @@
     const text = ta.value;
     const filename = computeFilename();
     try {
+      if (window.tecDesktopFiles?.download) {
+        await window.tecDesktopFiles.download(workspace.current().name || filename, new Blob([text], {type:'text/plain;charset=utf-8'}));
+        return;
+      }
       const ua = navigator.userAgent;
       const isiPadOS = ua.includes('Macintosh') && 'ontouchend' in document;
       const isIOS = /iPad|iPhone|iPod/.test(ua) || isiPadOS;
@@ -408,7 +412,7 @@
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       workspace.saved(text, filename);
     } catch (error) {
-      await TecDialog.alert(error.message);
+      if (error?.name !== 'AbortError') await TecDialog.alert(error.message);
     } finally {
       workspace.endFileOperation();
     }

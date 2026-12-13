@@ -29,6 +29,7 @@
       zip.file(uniqueName(name, used), script.code);
     });
     const blob = await zip.generateAsync({type: 'blob'});
+    if (window.tecDesktopFiles?.download) return window.tecDesktopFiles.download(filename, blob);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob); link.download = filename;
     document.body.append(link); link.click(); link.remove();

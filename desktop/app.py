@@ -190,8 +190,7 @@ def main():
             args.document = args.document.absolute()
             if args.document.suffix.lower() != ".py" or not args.document.is_file():
                 raise ValueError("Choisissez un fichier Python (.py) existant.")
-        updates = Updates(bundle, Path(os.environ.get("TEC_VERSIONS") or origin / "TEC-Versions"),
-                          local / "versions", bundle / tec_release.PUBLIC_KEY)
+        updates = Updates.for_installation(bundle, origin, local)
         newer = updates.installed_launcher()
         if newer and frozen:
             options = ["--installation-origine", str(origin)]
@@ -203,7 +202,10 @@ def main():
                 options.append("--reglages")
             if args.document:
                 options.extend(["--", str(args.document)])
-            subprocess.Popen([str(newer), *options], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
+            env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+            if sys.platform == "darwin":
+                os.execve(newer, [str(newer), *options], env)
+            subprocess.Popen([str(newer), *options], env=env)
             return 0
         if frozen and args.installation_origine and sys.platform.startswith("linux"):
             data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
@@ -239,6 +241,8 @@ def main():
             else:
                 url = runtime.open_python(args.document, reuse=False) if args.document else runtime.invitation()
                 launch(url, args.session_file, local, args.verifier_fenetre, runtime.open_python)
+                if sys.platform == "darwin" and not args.session_file:
+                    runtime.native_windows_closed()
                 if args.verifier_fenetre and not args.verifier_fenetre.is_file():
                     raise OSError("La fenêtre a quitté avant la fin du contrôle.")
                 while not args.verifier_fenetre and not runtime.finished():

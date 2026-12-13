@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import plistlib
 import secrets
 import shutil
 import socket
@@ -80,6 +81,15 @@ def verify_documents(program, base):
 
 
 def verify(program):
+    if sys.platform == "darwin":
+        contents = program.parents[1]
+        resources = contents / "Resources"
+        version = json.loads((resources / "site/RELEASE.json").read_bytes())["version"]
+        plist = plistlib.loads((contents / "Info.plist").read_bytes())
+        if (plist.get("CFBundleDisplayName") != "TECd" or not plist.get("CFBundleShortVersionString")
+                or version not in (resources / "Credits.html").read_text(encoding="utf-8")
+                or not (resources / "desktop/mac-file-panel.js").is_file()):
+            raise RuntimeError("Le panneau de fichiers ou les informations À propos de TECd sont incomplets.")
     browser = test_browser()
     if sys.platform.startswith("linux"):
         for script in ("Installer-TECd.sh", "Desinstaller-TECd.sh"):

@@ -17,12 +17,35 @@ Theme.init({canWrite: true});
 
 const releaseNumber = document.querySelector('[data-release]');
 if (releaseNumber) {
+  const versionParts = version => /^(\d{4})Q([1-4])\.([1-9]\d{0,7})$/.exec(version)?.slice(1).map(Number);
+  async function checkForUpdate(current) {
+    const desktop = !!document.documentElement.dataset.tecDesktop;
+    if (!desktop && !navigator.onLine) return;
+    const url = desktop ? '/_tecd/update-status' : 'https://raw.githubusercontent.com/antoinemelo/webeLi-prog/main/RELEASE.json';
+    const response = await fetch(url, {cache:'no-cache', credentials:desktop ? 'same-origin' : 'omit', referrerPolicy:'no-referrer'});
+    if (!response.ok) return;
+    const latest = await response.json();
+    if (!desktop && latest.application !== 'webeLi-tec') return;
+    const local = versionParts(current), remote = versionParts(latest.version);
+    if (!local || !remote) return;
+    const index = remote.findIndex((part, i) => part !== local[i]);
+    if (index < 0 || remote[index] <= local[index]) return;
+    releaseNumber.classList.add('update-available');
+    function describeUpdate() {
+      const label = (translations[document.documentElement.lang] || translations.fr).portalUpdateAvailable;
+      releaseNumber.title = label + ' ' + latest.version;
+      releaseNumber.querySelector('.sr-only').textContent = releaseNumber.title + '. Version ';
+    }
+    describeUpdate();
+    document.addEventListener('tec-language-change', describeUpdate);
+  }
   fetch(releaseNumber.dataset.release, {cache:'no-cache'})
     .then(response => response.ok ? response.json() : null)
     .then(manifest => {
       if (manifest?.application !== 'webeLi-tec' || typeof manifest.version !== 'string') return;
       releaseNumber.lastElementChild.textContent = manifest.version;
       releaseNumber.hidden = false;
+      return checkForUpdate(manifest.version);
     })
     .catch(() => {}); // An incomplete local copy still provides navigation.
 

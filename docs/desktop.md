@@ -31,6 +31,8 @@ Le choix de l’application par défaut se fait une fois par utilisateur.
 
 ## Bibliothèques dans l’atelier Python
 
+Sur Mac, **Enregistrer sous** propose un emplacement dans le panneau macOS. **Télécharger** crée une copie du script et propose le dossier Téléchargements. Le script ouvert garde son fichier d’origine pour le prochain **⌘S**. Le même panneau permet de télécharger un fichier de l’exercice ou le ZIP du projet.
+
 L’atelier embarque Brython 3.15.1, tabulate 0.10.0 et more-itertools 10.5.0.
 Les scripts peuvent importer `tabulate` pour afficher un tableau de texte et
 `more_itertools` pour regrouper des éléments avec `chunked()`.
@@ -60,7 +62,7 @@ TECd enregistre automatiquement les travaux dans `Documents/TEC-Données`. Il re
 
 Fermez les onglets TECd avant de copier ce dossier. Le fichier `travaux.tec.json` réunit les données des ateliers et les modifications apportées aux lexiques et aux explications. Une écriture interrompue sur le partage conserve une copie de secours dans le profil du système.
 
-Les ateliers s’exécutent sur le poste. Aucune vérification de version au démarrage ni pendant la saisie. Les partages montés restent accessibles avec les droits de la session. Une évaluation qui exige la coupure d’Internet s’appuie sur les règles réseau de l’établissement.
+Les ateliers s’exécutent sur le poste. Au démarrage, TECd vérifie en arrière-plan si GitHub propose une version plus récente pour le poste. Le numéro de version de l’accueil passe alors en rouge. Les ateliers restent accessibles hors ligne. Les partages montés restent accessibles avec les droits de la session. Une évaluation qui exige la coupure d’Internet s’appuie sur les règles réseau de l’établissement.
 
 ## Administrer un poste
 
@@ -70,7 +72,7 @@ Pour partager le compte d’un poste entre les sessions, fournir le même dossie
 
 **Secours hors ligne**. Dans les réglages avancés (option `--reglages` du lanceur), le responsable crée une clé de secours sur son propre appareil et protège sa clé privée par une phrase de passe. Copier la valeur publique affichée dans la fiche de chaque poste à sa configuration. En cas d’oubli, le poste affiche un défi valable dix minutes. Le responsable choisit **Répondre à un défi**, puis transmet la réponse. Saisir cette réponse et le nouveau mot de passe dans une session autorisée à écrire dans le dossier des comptes. Le changement invalide le défi et les connexions existantes. La clé privée reste chez son détenteur.
 
-**Mise à jour**. Avec Internet, ouvrir **Admin → Vérifier sur GitHub** et installer la version proposée. Le tableau de bord indique la version en cours et celle qui est prête pour la prochaine ouverture. Fermer toutes les fenêtres ou tous les onglets de TECd, y compris Admin, puis relancer le raccourci habituel. Si l’ancienne session enregistre encore les travaux, la nouvelle attend leur enregistrement avant d’ouvrir les six ateliers. Le téléchargement de la plateforme est contrôlé par son empreinte SHA-256 GitHub et par la signature du manifeste TEC embarqué. L’installation écrit dans `TEC-Versions` à côté de la distribution, ou dans `TEC_VERSIONS` si configuré. Un dossier commun en lecture seule pour la session entraîne l’utilisation du dossier de versions personnel. Une installation interrompue laisse la version précédemment sélectionnée disponible. Les travaux restent dans le dossier de l’élève.
+**Mise à jour**. Avec Internet, ouvrir **Admin → Vérifier sur GitHub** et installer la version proposée. La barre affiche la quantité téléchargée et le pourcentage, puis la vérification et l’installation. Le tableau de bord indique la version en cours et celle qui est prête pour la prochaine ouverture. Fermer toutes les fenêtres ou tous les onglets de TECd, y compris Admin, puis relancer le raccourci habituel. Si l’ancienne session enregistre encore les travaux, la nouvelle attend leur enregistrement avant d’ouvrir les six ateliers. Le téléchargement de la plateforme est contrôlé par son empreinte SHA-256 GitHub et par la signature du manifeste TEC embarqué. Sur Mac, les mises à jour sont installées par défaut dans `~/Library/Application Support/TEC/TEC/versions`. TECd reconnaît aussi les versions déjà présentes dans l’ancien dossier `TEC-Versions` à côté de l’application. Sur Debian et Windows, ce dossier voisin reste l’emplacement par défaut. Sur les trois systèmes, `TEC_VERSIONS` permet de choisir un dossier de déploiement. Un dossier commun en lecture seule pour la session entraîne l’utilisation du dossier de versions personnel. Une installation interrompue laisse la version précédemment sélectionnée disponible. Les travaux restent dans le dossier de l’élève.
 
 ## Construire et publier
 

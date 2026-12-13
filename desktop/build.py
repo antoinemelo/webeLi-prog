@@ -61,7 +61,8 @@ def build(output, preview):
         if sys.platform == "win32":
             options.extend(["--hidden-import", "webview.platforms.winforms", "--hidden-import", "webview.platforms.edgechromium"])
         elif sys.platform == "darwin":
-            options.extend(["--hidden-import", "webview.platforms.cocoa"])
+            options.extend(["--hidden-import", "webview.platforms.cocoa",
+                            "--add-data", f"{ROOT / 'desktop/mac-file-panel.js'}:desktop"])
         licenses = work / "Licences"
         licenses.mkdir()
         python_license = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
@@ -99,7 +100,15 @@ def build(output, preview):
             # WKWebView connects to the two loopback origins of this signed app.
             app = output / "TECd.app"
             plist = app / "Contents/Info.plist"
+            version = info["version"]
             info = plistlib.loads(plist.read_bytes())
+            number = ".".join(map(str, tec_release.version_key(version)))
+            info.update(CFBundleName="TECd", CFBundleDisplayName="TECd", CFBundleShortVersionString=number,
+                        CFBundleVersion=number)
+            credits = app / "Contents/Resources/Credits.html"
+            credits.write_text(f'<!doctype html><meta charset="utf-8"><p>Les ateliers de WebeLi pour la classe.</p>'
+                              f'<p>Édition {version}</p><p><a href="https://webe.li/tec/">webe.li/tec</a></p>',
+                              encoding="utf-8")
             info["CFBundleDocumentTypes"] = [{"CFBundleTypeName": "Script Python", "CFBundleTypeRole": "Editor",
                 "LSHandlerRank": "Alternate", "LSItemContentTypes": ["public.python-script"],
                 "CFBundleTypeExtensions": ["py"]}]

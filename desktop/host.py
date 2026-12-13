@@ -4,12 +4,14 @@ from io import BytesIO
 import json
 from pathlib import Path
 import secrets
+import select
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
 import time
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import tec_release
 from ServeurHTTP_Web import StaticHandler, create_server
@@ -27,6 +29,8 @@ class Runtime:
         self.site = Path(self.temp.name)
         self.local, self.workspace, self.updates = local, workspace, updates
         self.manifest = tec_release.installed(bundle)
+        self.available_version = None
+        self.release_checked = threading.Event()
         for name in (*REFERENCES, "RELEASE.json"):
             target = self.site / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -46,6 +50,7 @@ class Runtime:
         self.window_check = None
         self.pages = {}
         self.connections = set()
+        self.close_grace = 12
         self.close_after = time.monotonic() + 180
         self.server = create_server(port=0, root=bundle, cache_seconds=0, handler=Handler)
         self.server.runtime = self
@@ -61,6 +66,20 @@ class Runtime:
         self.writer_thread.start()
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
+        if updates:
+            threading.Thread(target=self.check_startup_release, daemon=True).start()
+        else:
+            self.release_checked.set()
+
+    def check_startup_release(self):
+        try:
+            _, candidate = self.updates.check()
+            if tec_release.version_key(candidate["version"]) > tec_release.version_key(self.manifest["version"]):
+                self.available_version = candidate["version"]
+        except (tec_release.ReleaseError, ValueError, TypeError, KeyError, OSError):
+            pass  # The workshops open normally during an offline evaluation.
+        finally:
+            self.release_checked.set()
 
     def check_stage(self, stage):
         if self.window_check:
@@ -105,7 +124,7 @@ class Runtime:
             with self.lock:
                 self.connections.discard(connection)
                 self.editors.pop(connection, None)
-                self.close_after = time.monotonic() + 12
+                self.close_after = time.monotonic() + self.close_grace
 
     def set_policy_folder(self, directory):
         path = accounts.account_path(directory)
@@ -153,9 +172,19 @@ class Runtime:
                 self.pages[page] = now
             else:
                 self.pages.pop(page, None)
-            self.close_after = now + 12
+            self.close_after = now + self.close_grace
+
+    def native_windows_closed(self):
+        # Cocoa has already closed the last native window. Allow final writes to
+        # drain, keeping the session alive for any other connected editors.
+        with self.lock:
+            self.close_grace = 2
+            if not self.seeds:
+                self.close_after = time.monotonic() + self.close_grace
 
     def finished(self):
+        if self.updates and self.updates.installing.locked():
+            return False
         with self.lock:
             now = time.monotonic()
             return not self.connections and now > self.close_after and all(now - active > 180 for active in self.pages.values())
@@ -195,6 +224,7 @@ class Runtime:
                 raise
 
     def close(self):
+        self.files.closing.set()
         self.writer.shutdown()
         self.writer_thread.join()
         self.server.shutdown()
@@ -324,6 +354,9 @@ class Handler(StaticHandler):
                 script = b"globalThis.tecInitialStorage=" + json.dumps(initial, separators=(",", ":")).encode() + b";\n" + script
             return self.reply(script.replace(b"__WRITER_PORT__", str(self.rt.writer_port).encode()), "text/javascript; charset=utf-8")
         if self.host == "127.0.0.1":
+            if self.route == "/_tecd/update-status":
+                self.rt.release_checked.wait(32)
+                return self.admin_json({"version": self.rt.available_version})
             if self.route == "/_tecd/documents.js":
                 return self.reply(Path(__file__).with_name("documents.js").read_bytes(), "text/javascript; charset=utf-8")
             if self.is_admin_path():
@@ -453,10 +486,16 @@ class Handler(StaticHandler):
         action, _, key = self.route.removeprefix("/_tecd/files/").partition("/")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 <= size <= (MAX_BYTES if action == "write" else 16384):
+            if not 0 <= size <= (MAX_BYTES if action in {"write", "download"} else 16384):
                 return self.send_error(413)
             if action == "pick" and not key:
-                result = files.pick(json.loads(self.rfile.read(size)))
+                result = files.pick(json.loads(self.rfile.read(size)), self.file_request_closed)
+            elif action == "download" and not key:
+                content = self.rfile.read(size)
+                if len(content) != size:
+                    raise ValueError("Le transfert du fichier est incomplet.")
+                result = files.download(unquote(self.headers.get("X-TEC-Filename", ""), errors="strict"),
+                                        content, self.file_request_closed)
             elif action == "info":
                 result = dict(files.describe(key), lastModified=files.paths[key].stat().st_mtime_ns // 1_000_000)
             elif action == "read":
@@ -477,3 +516,11 @@ class Handler(StaticHandler):
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
             return self.reply(json.dumps({"error": str(exc)}).encode(), "application/json", 409)
         return self.reply(json.dumps(result).encode(), "application/json")
+
+    def file_request_closed(self):
+        # While the native panel is open, closing the editor aborts its fetch.
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            return bool(readable) and not self.connection.recv(1, socket.MSG_PEEK)
+        except (OSError, ValueError):
+            return True

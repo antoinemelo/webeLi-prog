@@ -10,8 +10,18 @@ function showFeedback(key) {
   feedback.textContent = translations[document.documentElement.lang][key];
 }
 
+function describeLocalContact() {
+  const text = localContact.querySelector('span');
+  const key = navigator.onLine ? 'contactInternet' : 'contactOffline';
+  text.dataset.i18n = key;
+  text.textContent = translations[document.documentElement.lang]?.[key] || translations.fr[key];
+}
+
 async function openContact() {
   if (location.protocol !== "https:") {
+    describeLocalContact();
+    window.addEventListener('online', describeLocalContact);
+    window.addEventListener('offline', describeLocalContact);
     localContact.hidden = false;
     return;
   }
@@ -25,6 +35,7 @@ async function openContact() {
     if (!response.ok || (await response.json()).available !== true) throw new Error();
     form.hidden = false;
   } catch {
+    describeLocalContact();
     localContact.hidden = false;
   }
 }

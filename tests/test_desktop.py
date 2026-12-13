@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -113,6 +114,44 @@ class DesktopFileTests(unittest.TestCase):
             self.files.write(item["id"], b"replacement", revision)
         self.assertEqual(target.read_bytes(), b"# modification externe")
 
+    def test_download_is_one_copy_and_cancellation_preserves_it(self):
+        target = self.folder / "données.zip"
+        with patch("desktop.documents.choose_files", return_value=[target]):
+            self.assertTrue(self.files.download(target.name, bytes(range(256))))
+        with patch("desktop.documents.choose_files", return_value=[]):
+            self.assertFalse(self.files.download(target.name, b"autre contenu"))
+        self.assertEqual(target.read_bytes(), bytes(range(256)))
+        self.assertFalse(self.files.paths)
+        script = self.folder / "élève.py"
+        source = "# coding: latin-1\nnom = 'Zoé'\n"
+        with patch("desktop.documents.choose_files", return_value=[script]):
+            self.files.download(script.name, source.encode())
+        self.assertEqual(script.read_bytes(), source.encode("latin-1"))
+
+    def test_mac_panel_stops_when_the_request_closes(self):
+        from desktop.documents import choose_files
+        with patch("sys.platform", "darwin"), patch("desktop.documents.subprocess.Popen") as start:
+            proc = start.return_value.__enter__.return_value
+            proc.communicate.side_effect = [subprocess.TimeoutExpired("osascript", .25), ("", "")]
+            self.assertEqual(choose_files(self.folder, {"save": True}, iter([False, True]).__next__), [])
+            self.assertEqual(start.call_args.args[0][0], "/usr/bin/osascript")
+            proc.kill.assert_called_once()
+
+    @unittest.skipUnless(sys.platform == "darwin", "Panneau AppKit de macOS")
+    def test_native_mac_save_panel_configuration(self):
+        # Exercise the actual JXA/AppKit bridge without presenting an interactive panel.
+        script = (ROOT / "desktop/mac-file-panel.js").read_text()
+        script += """
+function run() {
+  const panel = makePanel({save:true, name:'Élève.py', extensions:['.py'], download:true});
+  return JSON.stringify([ObjC.unwrap(panel.nameFieldStringValue), ObjC.unwrap(panel.title),
+    ObjC.unwrap(panel.directoryURL.path), $.NSApplication.sharedApplication.activationPolicy]);
+}"""
+        reply = subprocess.check_output(["/usr/bin/osascript", "-l", "JavaScript", "-e", script], timeout=30)
+        name, title, directory, policy = json.loads(reply)
+        self.assertEqual((name, title, policy), ("Élève.py", "Télécharger", 1))
+        self.assertTrue(Path(directory).is_absolute())
+
     def test_python_text_preserves_declared_encoding_and_line_endings(self):
         target = self.folder / "élève.py"
         original = '# coding: latin-1\r\nprint("été")\r\n'
@@ -152,6 +191,21 @@ class DesktopStartTests(unittest.TestCase):
         marker.write_text(json.dumps([self.runtime.port, "invalid"]))
         self.assertIsNone(existing_session(marker, version))
         self.assertFalse((self.base / "comptes").exists())
+
+    def test_startup_release_check_is_optional_offline_and_compares_versions(self):
+        from unittest.mock import Mock
+        self.runtime.updates = service = Mock()
+        self.runtime.manifest["version"] = "2026Q4.9"
+        service.check.side_effect = release.ReleaseError("hors ligne")
+        self.runtime.release_checked.clear()
+        self.runtime.check_startup_release()
+        self.assertTrue(self.runtime.release_checked.is_set())
+        self.assertIsNone(self.runtime.available_version)
+        service.check.side_effect = None
+        for version, expected in [("2026Q4.8", None), ("2026Q4.9", None), ("2026Q4.10", "2026Q4.10")]:
+            service.check.return_value = ("digest", {"version": version})
+            self.runtime.check_startup_release()
+            self.assertEqual(self.runtime.available_version, expected)
 
     def test_new_launcher_waits_for_old_workspace_to_save_and_unlock(self):
         from types import SimpleNamespace
@@ -313,6 +367,32 @@ class DesktopAccountTests(unittest.TestCase):
 
 
 class UpdateTests(unittest.TestCase):
+    def test_mac_installs_in_profile_and_reads_older_adjacent_versions(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("sys.platform", "darwin"), patch.dict(os.environ, TEC_VERSIONS=""):
+            origin, local = Path(tmp) / "Applications", Path(tmp) / "profil"
+            service = updates.Updates.for_installation(ROOT, origin, local)
+            self.assertEqual(service.shared.parent, local / "versions")
+            self.assertFalse(origin.exists())
+            service.current = "2000Q1.1"
+            version = release.installed(ROOT)["version"]
+            def install(base):
+                folder = base / version
+                program = updates.executable(folder)
+                program.parent.mkdir(parents=True)
+                program.touch()
+                site = folder / "TECd.app/Contents/Resources/site"
+                site.mkdir(parents=True)
+                for name in ("RELEASE.json", "RELEASE.sig"):
+                    shutil.copyfile(ROOT / name, site / name)
+                return program
+            legacy = install(origin / "TEC-Versions" / service.local.name)
+            self.assertEqual(service.installed_launcher(), legacy)
+            personal = install(service.local)
+            self.assertEqual(service.installed_launcher(), personal)
+            with patch.dict(os.environ, TEC_VERSIONS=str(Path(tmp) / "école")):
+                managed = updates.Updates.for_installation(ROOT, origin, local)
+                self.assertEqual(managed.shared.parent, Path(tmp) / "école")
+
     def test_asset_names_match_web_downloads_and_builds(self):
         portal = (ROOT / "assets/js/portal.js").read_text()
         pipeline = (ROOT / ".github/workflows/desktop.yml").read_text()
@@ -351,7 +431,10 @@ class UpdateTests(unittest.TestCase):
                         service.install(digest)
                 self.assertIsNone(service.installed_launcher())
                 with patch.object(updates, "urlopen", return_value=io.BytesIO(raw)):
-                    service.install(digest)
+                    events = []
+                    service.install(digest, lambda *event: events.append(event))
+            self.assertEqual(events[0], ("download", 0, len(raw)))
+            self.assertEqual(events[-3:], [("download", len(raw), len(raw)), ("verify",), ("install",)])
             chosen = service.installed_launcher()
             self.assertEqual(chosen, updates.executable(service.shared / version))
             self.assertEqual(service.installed_update(), (version, chosen))

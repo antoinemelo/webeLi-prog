@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
 
@@ -101,15 +102,27 @@ def extract_linux(package, destination):
 
 
 class Updates:
-    def __init__(self, root, shared, local, public_key):
+    def __init__(self, root, shared, local, public_key, legacy=None):
         self.current = release.installed(root)["version"]
-        self.shared = shared / package_name().split(".")[0]
-        self.local = local / package_name().split(".")[0]
+        package = package_name().split(".")[0]
+        self.shared = shared / package
+        self.local = local / package
+        self.search_dirs = list(dict.fromkeys([self.shared, self.local] + ([legacy / package] if legacy else [])))
         self.key = public_key
+        self.installing = threading.Lock()
+
+    @classmethod
+    def for_installation(cls, bundle, origin, local):
+        personal = local / "versions"
+        adjacent = origin / "TEC-Versions"
+        configured = os.environ.get("TEC_VERSIONS")
+        mac_default = sys.platform == "darwin" and not configured
+        shared = personal if mac_default else Path(configured or adjacent)
+        return cls(bundle, shared, personal, bundle / release.PUBLIC_KEY, legacy=adjacent if mac_default else None)
 
     def installed_update(self):
         choices = []
-        for base in (self.shared, self.local):
+        for base in self.search_dirs:
             try:
                 folders = list(base.iterdir())
             except OSError:
@@ -128,7 +141,7 @@ class Updates:
                             choices.append((version, folder.name, app))
                     except (OSError, release.ReleaseError):
                         continue
-        return max(choices)[1:] if choices else None
+        return max(choices, key=lambda item: item[0])[1:] if choices else None
 
     def installed_launcher(self):
         ready = self.installed_update()
@@ -138,13 +151,17 @@ class Updates:
         version, digest, _ = latest()
         return digest, {"version": version}
 
-    def install(self, chosen):
+    def install(self, chosen, report=None):
+        if not self.installing.acquire(blocking=False):
+            raise release.ReleaseError("Une installation est déjà en cours.")
         try:
-            self._install(chosen)
+            self._install(chosen, report or (lambda *args: None))
         except (BadZipFile, tarfile.TarError, subprocess.SubprocessError, OSError, ValueError, KeyError) as exc:
             raise release.ReleaseError("L’archive n’a pas pu être installée. Vérifiez la connexion et le dossier des versions.") from exc
+        finally:
+            self.installing.release()
 
-    def _install(self, chosen):
+    def _install(self, chosen, report):
         version, digest, asset = latest()
         if digest != chosen or release.version_key(version) <= release.version_key(self.current):
             raise release.ReleaseError("La version proposée a changé. Vérifiez-la à nouveau.")
@@ -167,6 +184,7 @@ class Updates:
                 raise release.ReleaseError("Métadonnées de distribution inattendues.")
             hasher = hashlib.sha256()
             total = 0
+            report("download", 0, asset["size"])
             with urlopen(Request(url, headers={"User-Agent": "TEC-desktop"}), timeout=60) as src, package.open("wb") as out:
                 while chunk := src.read(1024 * 1024):
                     total += len(chunk)
@@ -174,10 +192,13 @@ class Updates:
                         raise release.ReleaseError("Taille de téléchargement incorrecte.")
                     hasher.update(chunk)
                     out.write(chunk)
+                    report("download", total, asset["size"])
+            report("verify")
             if total != asset["size"] or hasher.hexdigest() != digest:
                 raise release.ReleaseError("Téléchargement incomplet ou empreinte incorrecte.")
             stage = folder / "installation"
             stage.mkdir()
+            report("install")
             if filename.endswith(".tar.gz"):
                 extract_linux(package, stage)
             else:

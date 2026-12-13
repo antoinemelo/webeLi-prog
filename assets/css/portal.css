@@ -55,6 +55,8 @@ button, select { cursor:pointer }
 .site-footer { border-top:1px solid var(--line); font-size:.9rem; color:var(--muted) }
 .footer-inner { justify-content:space-between; gap:1rem; padding-block:.75rem }
 .release-number { font-variant-numeric:tabular-nums }
+.release-number.update-available { color:#ff9a9f; font-weight:700 }
+:root[data-theme="light"] .release-number.update-available { color:#ae1826 }
 .site-footer nav { margin-inline-start:auto; gap:.25rem }
 .site-footer a { display:grid; place-items:center; width:44px; height:44px; border-radius:.5rem; font-size:1.15rem; text-decoration:none }
 .site-footer a:hover, .site-footer a:focus-visible { color:var(--accent); background:var(--tint) }
@@ -104,6 +106,9 @@ button, select { cursor:pointer }
 .admin .session-bar { justify-content:space-between; border-bottom:1px solid var(--line); padding-block:.5rem 1rem }
 .admin pre, .admin code, .admin label { overflow-wrap:anywhere; white-space:normal }
 .admin .notice { padding:.8rem 1rem; border-left:3px solid var(--accent); background:var(--tint) }
+.admin #update-progress { margin-top:1rem }
+.admin #update-status { margin:0 }
+.admin #update-progress progress { width:100%; height:1rem; margin-top:.5rem; accent-color:var(--accent) }
 .admin .error { color:#862f27; background:#fff0ed; border-color:#ad493e }
 
 .admin select { display:block; width:100%; padding:.6rem; color:var(--ink); background:var(--surface); border:1px solid var(--muted); border-radius:6px }

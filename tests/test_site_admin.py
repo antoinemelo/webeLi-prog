@@ -15,7 +15,7 @@ from html.parser import HTMLParser
 from http.client import HTTPConnection
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 from ServeurHTTP_Web import StaticHandler
@@ -75,8 +75,10 @@ class AdminTests(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.cookie = ""
 
-    def request(self, path="/admin/", data=None, origin=None):
+    def request(self, path="/admin/", data=None, origin=None, accept=None):
         headers = {"Cookie": self.cookie}
+        if accept:
+            headers["Accept"] = accept
         method, body = "GET", None
         if data is not None:
             method, body = "POST", urlencode(data)
@@ -274,6 +276,30 @@ class AdminTests(unittest.TestCase):
             status, _, _ = self.request(data={"action": "install_release", "commit": "a"*40, "csrf": csrf})
             self.assertEqual(status, 303)
             install.assert_called_once_with(self.root, self.admin.state, "a"*40)
+
+    def test_desktop_installer_streams_progress_after_authorization(self):
+        self.admin.updates = service = Mock()
+        service.installed_update.return_value = None
+        service.check.return_value = ("a" * 64, {"version": "2026Q4.1"})
+        def install(digest, report):
+            self.assertEqual(digest, "a" * 64)
+            report("download", 10, 20)
+            report("verify")
+            report("install")
+        service.install.side_effect = install
+        form = {"action":"install_release", "commit":"a" * 64}
+        self.assertEqual(self.request(data=form, accept="application/x-ndjson")[0], 403)
+        service.install.assert_not_called()
+        self.login()
+        form["csrf"] = Form(self.request()[2]).inputs["csrf"]
+        _, _, page = self.request(data={"action":"check_release", "csrf":form["csrf"]})
+        self.assertIn('id="desktop-update"', page)
+        status, headers, body = self.request(data=form, accept="application/x-ndjson")
+        self.assertEqual(status, 200)
+        self.assertIn("application/x-ndjson", headers["Content-Type"])
+        events = [json.loads(line) for line in body.splitlines()]
+        self.assertEqual([e["stage"] for e in events], ["prepare", "download", "verify", "install", "done"])
+        self.assertEqual((events[1]["received"], events[1]["total"]), (10, 20))
 
     def test_insecure_network_and_untrusted_proxy(self):
         check = self.admin.request_origin

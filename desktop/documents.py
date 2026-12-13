@@ -42,8 +42,27 @@ def python_encoding(content):
         raise ValueError("Encodage Python inconnu. Vérifiez le début du script.") from exc
 
 
-def choose_files(local, options):
-    # Tk runs on the main thread of a short-lived process, including in Cocoa.
+def choose_files(local, options, cancelled=lambda: False):
+    if sys.platform == "darwin":
+        if cancelled():
+            return []
+        # The system helper is accessory-only. Never relaunch TECd for a file panel.
+        script = Path(__file__).with_name("mac-file-panel.js")
+        with subprocess.Popen(["/usr/bin/osascript", "-l", "JavaScript", str(script), json.dumps(options)],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+            while True:
+                try:
+                    output, error = proc.communicate(timeout=.25)
+                    break
+                except subprocess.TimeoutExpired:
+                    if cancelled():
+                        proc.kill()
+                        proc.communicate()
+                        return []
+            if proc.returncode:
+                raise OSError(error.strip() or "Le panneau de fichiers macOS est indisponible.")
+            return [Path(item) for item in json.loads(output)]
+    # Tk runs on the main thread of a short-lived process.
     with tempfile.TemporaryDirectory(dir=local) as temp:
         exchange = Path(temp) / "choix.json"
         exchange.write_text(json.dumps(options), encoding="utf-8")
@@ -85,6 +104,7 @@ class DesktopFiles:
         self.identifiers = {}
         self.lock = threading.Lock()
         self.dialog = threading.Lock()
+        self.closing = threading.Event()
 
     def grant(self, path):
         path = path.resolve()
@@ -111,7 +131,7 @@ class DesktopFiles:
             raise ValueError("Le fichier dépasse 32 Mio.")
         return self.grant(path)
 
-    def pick(self, options):
+    def pick(self, options, disconnected=lambda: False):
         if not isinstance(options, dict) or not isinstance(options.get("extensions", []), list):
             raise ValueError("Options de sélection de fichier invalides.")
         name = str(options.get("name", "")).replace("\\", "/").rsplit("/", 1)[-1]
@@ -121,7 +141,8 @@ class DesktopFiles:
             raise ValueError("Nom de fichier invalide.")
         with self.dialog:
             paths = choose_files(self.local, dict(save=save, multiple=options.get("multiple") is True,
-                                                  name=name, extensions=extensions))
+                                                  name=name, extensions=extensions),
+                                 lambda: self.closing.is_set() or disconnected())
         result = []
         for path in paths:
             if save and path.suffix.lower() not in EXTENSIONS:
@@ -130,6 +151,26 @@ class DesktopFiles:
             revision = self.revision(path) if save else None
             result.append(dict(self.describe(key), revision=revision))
         return result
+
+    def download(self, name, content, disconnected=lambda: False):
+        # A download grants one write to the user's selection, never a reusable handle.
+        if not name or name in {".", ".."} or any(c in "/\\" or ord(c) < 32 for c in name):
+            raise ValueError("Nom de téléchargement invalide.")
+        if Path(name).suffix.lower() == ".py":
+            # The editor sends Unicode text as UTF-8, even for a script with a coding cookie.
+            content = content.decode("utf-8").encode(python_encoding(content))
+        with self.dialog:
+            paths = choose_files(self.local, dict(save=True, name=name, extensions=[], download=True),
+                                 lambda: self.closing.is_set() or disconnected())
+            if not paths:
+                return False
+            path = paths[0]
+            with self.lock:
+                if path.is_symlink() or (path.exists() and not path.is_file()):
+                    raise ValueError("Cette destination ne peut pas être modifiée.")
+                mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
+                tec_release.write(path, content, mode)
+        return True
 
     @staticmethod
     def revision(path):

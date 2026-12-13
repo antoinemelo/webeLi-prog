@@ -474,9 +474,14 @@ def versions_panel(admin, csrf, candidate=None):
         elif info and tec_release.version_key(release["version"]) <= tec_release.version_key(info["version"]):
             panel += "<p>La branche Git ne propose aucune version plus récente.</p>"
         else:
+            progress_id = ' id="desktop-update"' if desktop else ''
             panel += f'''<p>Version disponible : <strong>{version}</strong> · <code>{commit[:12]}</code></p>
-<form action="./" method="post">{hidden("action", "install_release")}{hidden("csrf", csrf)}{hidden("commit", commit)}
+<form{progress_id} action="./" method="post">{hidden("action", "install_release")}{hidden("csrf", csrf)}{hidden("commit", commit)}
 <button class="primary">Installer la version {version}</button></form>'''
+            if desktop:
+                panel += '''<div id="update-progress" class="notice" hidden>
+<p role="status" id="update-status"></p><progress aria-label="Progression du téléchargement"></progress></div>
+<script defer src="../assets/js/desktop-update.js"></script>'''
     return panel + """</section><section class="admin-card"><h2>Lexiques</h2><a href="./?lexicon=edit">Gérer et mettre à jour les lexiques</a></section>
 <section class="admin-card"><h2>Explications des erreurs</h2><a href="./?diagnostics=edit">Gérer les explications des ateliers</a></section>"""
 
@@ -519,6 +524,33 @@ class AdminHandler:
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def desktop_install_stream(self, updates, digest):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        connected = True
+
+        def report(stage, received=0, total=0, error=""):
+            nonlocal connected
+            if connected:
+                try:
+                    data = dict(stage=stage, received=received, total=total, error=error)
+                    self.wfile.write((json.dumps(data) + "\n").encode())
+                    self.wfile.flush()
+                except OSError:
+                    connected = False  # Finish installing even if the settings window closes.
+        report("prepare")
+        try:
+            updates.install(digest, report)
+        except tec_release.ReleaseError as exc:
+            report("error", error=str(exc))
+        else:
+            report("done")
 
     def admin_redirect(self, destination, cookie=None):
         self.send_response(303)
@@ -592,6 +624,8 @@ class AdminHandler:
                         if not admin.session(token):
                             raise AdminError(403, "Session expirée. Reconnectez-vous.")
                         if hasattr(admin, "updates"):
+                            if self.headers.get("Accept") == "application/x-ndjson":
+                                return self.desktop_install_stream(admin.updates, data.get("commit", ""))
                             admin.updates.install(data.get("commit", ""))
                             return self.admin_page(200, versions_panel(admin, csrf), "Mise à jour installée.")
                         restart = tec_release.apply_latest(admin.root, admin.state, data.get("commit", ""))
