@@ -58,6 +58,10 @@ class Runtime:
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
+    def check_stage(self, stage):
+        if self.window_check:
+            tec_release.write(self.window_check.with_suffix(".etape"), stage.encode(), 0o600)
+
     def authorize_writer(self, connection, request):
         host = request.headers.get("Host", "").partition(":")[0]
         if (request.path != "/travaux" or host not in self.tokens
@@ -231,8 +235,9 @@ class Handler(StaticHandler):
             value = value.replace("connect-src 'self';", f"connect-src 'self' ws://localhost:{self.rt.writer_port};")
         super().send_header(keyword, value)
 
-    def runtime_scripts(self):
-        scripts = '<script src="/_tecd/runtime.js"></script>'
+    def runtime_scripts(self, restore=False):
+        resource = "/_tecd/runtime.js?ouvrir" if restore else "/_tecd/runtime.js"
+        scripts = f'<script src="{resource}"></script>'
         if self.rt.window_check:
             scripts += '<script defer src="/_tecd/check.js"></script>'
         return scripts
@@ -258,7 +263,8 @@ class Handler(StaticHandler):
                 filename = Path(self.translate_path(path))
                 raw = filename.read_bytes().replace(b"TECw", b"TECd")
                 if path.endswith(".html") and self.host == "127.0.0.1":
-                    raw = raw.replace(b"<head>", b"<head>" + self.runtime_scripts().encode(), 1)
+                    restore = path == "/index.html" and urlsplit(self.path).query == "ouvrir"
+                    raw = raw.replace(b"<head>", b"<head>" + self.runtime_scripts(restore).encode(), 1)
                 self.send_response(200)
                 self.send_header("Content-Type", self.guess_type(str(filename)))
                 self.send_header("Content-Length", str(len(raw)))
@@ -270,15 +276,21 @@ class Handler(StaticHandler):
         return super().send_head()
 
     def do_GET(self):
+        if self.rt.window_check and self.route in {"/", "/admin/", "/labs/dactylo/", "/labs/sql/"}:
+            self.rt.check_stage("Affichage de " + self.route)
         if self.route.startswith("/_tecd/open/"):
             if not self.rt.redeem(self.host, self.route.rsplit("/",1)[-1]):
                 return self.send_error(403)
             cookie = f"{self.rt.cookie}={self.rt.tokens[self.host]}; Path=/; HttpOnly; SameSite=Lax"
-            return self.redirect("/admin/" if self.host == "localhost" else "/_tecd/start", cookie)
+            return self.redirect("/admin/" if self.host == "localhost" else "/?ouvrir", cookie)
         if self.route == "/_tecd/check.js" and self.rt.window_check:
             return self.reply(Path(__file__).with_name("window-check.js").read_bytes(), "text/javascript; charset=utf-8")
         if self.route == "/_tecd/runtime.js":
             script = Path(__file__).with_name("browser.js").read_bytes()
+            if self.host == "127.0.0.1" and urlsplit(self.path).query == "ouvrir":
+                with self.rt.lock:
+                    initial = [self.rt.session_id, list(self.rt.values.items())]
+                script = b"globalThis.tecInitialStorage=" + json.dumps(initial, separators=(",", ":")).encode() + b";\n" + script
             return self.reply(script.replace(b"__WRITER_PORT__", str(self.rt.writer_port).encode()), "text/javascript; charset=utf-8")
         if self.host == "127.0.0.1":
             if self.is_admin_path():
@@ -286,8 +298,6 @@ class Handler(StaticHandler):
                 if mode != "navigate" and (mode is not None or "text/html" not in self.headers.get("Accept", "")):
                     return self.send_error(403)
                 return self.redirect(self.rt.invitation(admin=True))
-            if self.route == "/_tecd/start":
-                return self.reply(b'<!doctype html><html><head><meta charset="utf-8"><title>TECd</title><script src="/_tecd/runtime.js" defer></script></head><body>TECd</body></html>', "text/html; charset=utf-8")
             if self.route == "/tec-workspace-worker.js":
                 return self.reply(Path(__file__).with_name("worker.js").read_bytes(), "text/javascript; charset=utf-8")
             if self.route == "/_tecd/state":

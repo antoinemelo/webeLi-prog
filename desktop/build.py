@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -89,6 +90,16 @@ def build(output, preview):
             options.extend(["--add-data", f"{ROOT / 'desktop' / script}:desktop"])
         options.append(str(ROOT / "desktop/app.py"))
         subprocess.run(options, cwd=ROOT, check=True)
+        if sys.platform == "darwin":
+            # WKWebView connects to the two loopback origins of this signed app.
+            app = output / "TECd.app"
+            plist = app / "Contents/Info.plist"
+            info = plistlib.loads(plist.read_bytes())
+            info["NSAppTransportSecurity"] = {"NSExceptionDomains": {
+                host: {"NSExceptionAllowsInsecureHTTPLoads": True} for host in ("127.0.0.1", "localhost")}}
+            plist.write_bytes(plistlib.dumps(info))
+            subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", str(app)], check=True)
+            subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(app)], check=True)
         if sys.platform.startswith("linux"):
             shutil.copy2(ROOT / "desktop/Installer-TECd.sh", output / "TECd/Installer-TECd.sh")
 

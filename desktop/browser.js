@@ -26,22 +26,19 @@
     });
   }
   const marker = '_tecd_session';
-  if (location.pathname === '/_tecd/start') {
-    fetch('/_tecd/state', {cache:'no-store'}).then(async response => {
-      if (!response.ok) throw Error('Dossier des travaux inaccessible');
-      const session = response.headers.get('X-TEC-Session');
-      if (localStorage.getItem(marker) !== session) {
-        const values = await response.json();
-        localStorage.clear();
-        for (const [key, value] of Object.entries(values)) localStorage.setItem(key, value);
-        localStorage.setItem(marker, session);
-      }
-      if ('serviceWorker' in navigator) {
-        try { await navigator.serviceWorker.register('/tec-workspace-worker.js'); } catch {}
-      }
-      location.replace('/');
-    }).catch(error => { document.body.textContent = error.message; });
-    return;
+  if (globalThis.tecInitialStorage) {
+    const [session, values] = globalThis.tecInitialStorage;
+    delete globalThis.tecInitialStorage;
+    if (localStorage.getItem(marker) !== session) {
+      localStorage.clear();
+      for (const [key, value] of values) localStorage.setItem(key, value);
+      localStorage.setItem(marker, session);
+    }
+    history.replaceState(history.state, '', '/');
+    // The fallback writer can start in the background once the tiles are visible.
+    window.addEventListener('load', () => {
+      navigator.serviceWorker?.register('/tec-workspace-worker.js').catch(() => {});
+    }, {once:true});
   }
   // A connection opened while editing drains queued frames on normal tab closure.
   // This also handles scripts and databases larger than the browser's beacon quota.

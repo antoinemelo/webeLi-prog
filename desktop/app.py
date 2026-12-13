@@ -61,6 +61,14 @@ def existing_session(marker):
 def launch(url, receipt, local, result=None):
     if receipt:
         tec_release.write(receipt, url.encode(), 0o600)
+    elif result and sys.platform == "darwin":
+        import faulthandler
+        with result.with_suffix(".trace").open("w") as trace:
+            faulthandler.dump_traceback_later(45, repeat=True, file=trace)
+            try:
+                system_browser.open_url(url, local, result)
+            finally:
+                faulthandler.cancel_dump_traceback_later()
     else:
         system_browser.open_url(url, local, result)
 
@@ -146,6 +154,7 @@ def main():
         runtime = Runtime(local, bundle, workspace, policies, updates)
         try:
             runtime.window_check = args.verifier_fenetre
+            runtime.check_stage("Ouverture du moteur du poste")
             tec_release.write(marker, json.dumps([runtime.port, runtime.reopen_key]).encode(), 0o600)
             if args.reglages:
                 runtime.set_policy_folder(policies)
@@ -156,7 +165,9 @@ def main():
                 root.mainloop()
             else:
                 launch(runtime.invitation(), args.session_file, local, args.verifier_fenetre)
-                while not runtime.finished():
+                if args.verifier_fenetre and not args.verifier_fenetre.is_file():
+                    raise OSError("La fenêtre a quitté avant la fin du contrôle.")
+                while not args.verifier_fenetre and not runtime.finished():
                     time.sleep(1)
         finally:
             marker.unlink(missing_ok=True)
