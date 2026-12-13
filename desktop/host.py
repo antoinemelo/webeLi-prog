@@ -40,6 +40,7 @@ class Runtime:
         self.session_id = secrets.token_hex(16)
         self.setup_csrf = secrets.token_urlsafe(32)
         self.pages = {}
+        self.connections = set()
         self.close_after = time.monotonic() + 180
         self.server = create_server(port=0, root=bundle, cache_seconds=0, handler=Handler)
         self.server.runtime = self
@@ -48,7 +49,7 @@ class Runtime:
         self.cookie = f"TECd_{self.port}"
         self.policies = policies
         self.writer = serve(self.receive_final_edits, "127.0.0.1", 0, max_size=MAX_BYTES,
-                            origins=[f"http://127.0.0.1:{self.port}"], compression=None,
+                            origins=[f"http://{host}:{self.port}" for host in self.tokens], compression=None,
                             process_request=self.authorize_writer)
         self.writer_port = self.writer.socket.getsockname()[1]
         self.writer_thread = threading.Thread(target=self.writer.serve_forever, daemon=True)
@@ -57,8 +58,11 @@ class Runtime:
         self.thread.start()
 
     def authorize_writer(self, connection, request):
-        if (request.path != "/travaux" or request.headers.get("Host") != f"127.0.0.1:{self.writer_port}"
-                or not self.has_session(request.headers.get("Cookie", ""), "127.0.0.1")):
+        host = request.headers.get("Host", "").partition(":")[0]
+        if (request.path != "/travaux" or host not in self.tokens
+                or request.headers.get("Host") != f"{host}:{self.writer_port}"
+                or request.headers.get("Origin") != f"http://{host}:{self.port}"
+                or not self.has_session(request.headers.get("Cookie", ""), host)):
             return connection.respond(403, "Session inconnue.")
 
     def has_session(self, cookie, host):
@@ -71,13 +75,22 @@ class Runtime:
             return False
 
     def receive_final_edits(self, connection):
+        with self.lock:
+            self.connections.add(connection)
         try:
             for message in connection:
+                if connection.request.headers["Origin"] != f"http://127.0.0.1:{self.port}":
+                    connection.close(1008)
+                    return
                 self.sync(json.loads(message))
         except ConnectionClosed:
             pass
         except (ValueError, OSError):
             connection.close(1011, "Enregistrement impossible")
+        finally:
+            with self.lock:
+                self.connections.discard(connection)
+                self.close_after = time.monotonic() + 12
 
     def set_policy_folder(self, directory):
         path = accounts.account_path(directory)
@@ -114,7 +127,7 @@ class Runtime:
     def finished(self):
         with self.lock:
             now = time.monotonic()
-            return now > self.close_after and all(now - active > 86400 for active in self.pages.values())
+            return not self.connections and now > self.close_after and all(now - active > 180 for active in self.pages.values())
 
     def redeem(self, host, seed):
         with self.lock:
@@ -164,6 +177,8 @@ class Runtime:
 
 
 class Handler(StaticHandler):
+    protocol_version = "HTTP/1.1"
+
     def log_message(self, fmt, *args):
         pass
 
@@ -209,6 +224,11 @@ class Handler(StaticHandler):
         if cookie:
             self.send_header("Set-Cookie", cookie)
         self.end_headers()
+
+    def send_header(self, keyword, value):
+        if keyword == "Content-Security-Policy" and self.host == "localhost":
+            value = value.replace("connect-src 'self';", f"connect-src 'self' ws://localhost:{self.rt.writer_port};")
+        super().send_header(keyword, value)
 
     def admin_template(self):
         return super().admin_template().replace("TECw", "TECd").replace(
