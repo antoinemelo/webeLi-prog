@@ -35,7 +35,9 @@
 
   function capture() {
     if (!active || changing) return;
-    Object.assign(active, {code: editor.value, start: editor.selectionStart,
+    const code = editor.value;
+    if (active.code !== code) active.editedAt = Date.now();
+    Object.assign(active, {code, start: editor.selectionStart,
       end: editor.selectionEnd, scrollTop: editor.scrollTop, scrollLeft: editor.scrollLeft,
       history: editor.editorHistory?.capture() ?? null});
   }
@@ -183,6 +185,7 @@
             end: Number.isInteger(state.end) ? state.end : state.code.length,
             scrollTop: Number.isFinite(state.scrollTop) ? state.scrollTop : 0,
             scrollLeft: Number.isFinite(state.scrollLeft) ? state.scrollLeft : 0,
+            source: state.source || null, editedAt: Number(state.editedAt) || null,
             handle: null, history: null});
         }
         active = scripts.find(script => script.id === stored.activeId) || scripts[0];
@@ -208,34 +211,58 @@
       }
       else if (scripts.length < 3) { active = create(linked); scripts.push(active); }
       else if (window.confirm(message('pyReplaceSharedScript'))) {
-        Object.assign(active, {code: linked, savedCode: linked, name: null, handle: null,
+        Object.assign(active, {code: linked, savedCode: linked, name: null, handle: null, source:null, editedAt:null,
           start: linked.length, end: linked.length, scrollTop: 0, scrollLeft: 0, history: null});
       }
     }
     show(false);
   }
 
-  function loaded(text, name = null, handle = null) {
-    Object.assign(active, {code: text, savedCode: text, name, handle,
+  function loaded(text, name = null, handle = null, source = null) {
+    Object.assign(active, {code: text, savedCode: text, name, handle, source, editedAt:null,
       start: text.length, end: text.length, scrollTop: 0, scrollLeft: 0, history: null});
     show();
+  }
+
+  async function openFile(file, handle = null, fromDesktop = false) {
+    capture();
+    const versions = window.workshopFileVersions;
+    const existing = await versions.find(scripts, file, handle);
+    let addScript = false;
+    if (existing) {
+      const choice = await versions.action(existing, file, handle, dirty(existing));
+      if (choice !== 'reload') {
+        const switched = active !== existing;
+        active = existing;
+        if (choice === 'same') {
+          active.source = versions.source(file, handle, active.source);
+          if (handle && !/\.zip$/i.test(file.name)) active.handle = handle;
+        }
+        if (switched) show(); else editor.focus();
+        return;
+      }
+    } else if (fromDesktop && (active.name || dirty(active) || active.code !== template)) {
+      addScript = scripts.length < 3;
+      if (!addScript && !window.confirm(message('docReplace'))) return;
+    } else if (dirty(active) && !window.confirm(message('docReplace'))) return;
+    let name = file.name, text;
+    if (/\.zip$/i.test(name)) {
+      const zip = await JSZip.loadAsync(await file.arrayBuffer());
+      name = Object.keys(zip.files).find(key => !zip.files[key].dir && /\.py$/i.test(key));
+      if (!name) throw new Error('Aucun fichier .py trouvé dans ce fichier ZIP.');
+      text = await zip.files[name].async('string');
+    } else text = await file.text();
+    if (existing) active = existing;
+    else if (addScript) { active = create(); scripts.push(active); }
+    loaded(text, name, /\.zip$/i.test(file.name) ? null : handle, versions.source(file, handle));
   }
 
   async function openDesktopDocument(id) {
     while (!active || busyNow()) await new Promise(resolve => setTimeout(resolve, 100));
     fileOperation = true;
     try {
-      capture();
       const handle = await window.tecDesktopFiles.document(id);
-      const existing = scripts.find(script => script.handle?.id === id);
-      if (existing && dirty(existing)) { active = existing; show(); return; }
-      const text = await (await handle.getFile()).text();
-      if (existing) active = existing;
-      else if (active.name || dirty(active) || active.code !== template) {
-        if (scripts.length < 3) { active = create(); scripts.push(active); }
-        else if (!window.confirm(message('pyReplaceSharedScript'))) return;
-      }
-      loaded(text, handle.name, handle);
+      await openFile(await handle.getFile(), handle, true);
     } catch (error) { window.alert(error.message); }
     finally { fileOperation = false; render(); }
   }
@@ -260,7 +287,7 @@
   window.addEventListener('pagehide', save);
   new MutationObserver(render).observe(document.documentElement, {attributes: true, attributeFilter: ['lang']});
   window.pythonScripts = {
-    restore, save, loaded,
+    restore, save, loaded, openFile,
     snapshot: () => { capture(); return scripts.map(({id, name, code}) => ({id, name, code})); },
     current: () => { capture(); return active; },
     busy: busyNow,
@@ -272,7 +299,9 @@
       return true;
     },
     endFileOperation() { fileOperation = false; save(); },
-    saved(text, name, handle = active.handle) {
+    saved(text, name, handle = active.handle, source = active.source) {
+      active.source = source;
+      active.editedAt = null;
       active.savedCode = text;
       active.name = name;
       active.handle = handle;

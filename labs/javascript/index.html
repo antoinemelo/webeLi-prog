@@ -12,6 +12,7 @@
 
 	<script src="../../assets/js/visits.js" defer></script>
   <script src="../../assets/js/dist/codemirror/editor.js?v=tec-diagnostics-3"></script>
+  <script src="../../assets/js/workshop-file-versions.js"></script>
   <script src="../../assets/js/tec-editor.js?v=tec-workspace-2"></script>
   <script src="../../assets/js/app.js?v=tec-workspace-2"></script>
 	<script src="../../assets/js/dist/jszip@3.10.1/jszip_min.js"></script>
@@ -251,7 +252,7 @@
 	</div>
   
 	<!-- Logic -->
-	<script src="../../assets/js/javascript.js?v=tec-ide-1"></script>
+	<script src="../../assets/js/javascript.js?v=tec-file-versions-1"></script>
 
 	<!-- Bootstrap JS (modal) -->
 	<script src="../../assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js" defer></script>
@@ -302,16 +303,7 @@
 			const file = e.dataTransfer.files[0];
 			if (!file) return;
 
-			const reader = new FileReader();
-			reader.onload = () => {
-			  ta.value = reader.result;
-			  ta.dispatchEvent(new Event('input'));   // renumérotation + coloration
-			  if (typeof syncHighlight === "function") syncHighlight();
-
-			  try { localStorage.setItem('js_editor_code_v1', ta.value); } catch(_) {}
-			  window._htmlDirty?.setJustLoaded();   // badge “●” retiré
-			};
-			reader.readAsText(file);
+			window.EditorFS.open(file).catch(error => alert(error.message));
 		  });
 		})();
 

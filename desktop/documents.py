@@ -1,5 +1,6 @@
 """Fichiers choisis dans le bureau, accessibles au moyen d’identifiants de session."""
 import codecs
+import hashlib
 import io
 import json
 import os
@@ -11,6 +12,7 @@ import sys
 import tempfile
 import threading
 import tokenize
+import unicodedata
 
 import tec_release
 from desktop.workspace import MAX_BYTES
@@ -23,13 +25,14 @@ def read_file(path):
     if not path.is_file():
         raise ValueError("Le fichier choisi n’est plus disponible.")
     with path.open("rb") as stream:
-        size = os.fstat(stream.fileno()).st_size
+        info = os.fstat(stream.fileno())
+        size = info.st_size
         if size > MAX_BYTES:
             raise ValueError("Le fichier dépasse 32 Mio.")
         content = stream.read(size + 1)
-        if len(content) > size:
+        if len(content) != size or os.fstat(stream.fileno()).st_mtime_ns != info.st_mtime_ns:
             raise ValueError("Le fichier a changé pendant la lecture. Rouvrez-le.")
-    return content
+    return content, info.st_mtime_ns // 1_000_000
 
 
 def python_encoding(content):
@@ -92,6 +95,14 @@ class DesktopFiles:
                 self.paths[key] = path
             return self.identifiers[path]
 
+    def describe(self, key):
+        path = self.paths[key]
+        canonical = os.path.normcase(str(path))
+        if sys.platform == "darwin":
+            canonical = unicodedata.normalize("NFC", canonical)
+        identity = hashlib.sha256(os.fsencode(canonical)).hexdigest()
+        return {"id": key, "fileKey": identity, "name": path.name}
+
     def python_document(self, name):
         path = Path(name).absolute()
         if path.suffix.lower() != ".py" or not path.is_file():
@@ -117,18 +128,18 @@ class DesktopFiles:
                 raise ValueError("Choisissez une extension de document de l’atelier.")
             key = self.grant(path)
             revision = self.revision(path) if save else None
-            result.append(dict(id=key, name=path.name, revision=revision))
+            result.append(dict(self.describe(key), revision=revision))
         return result
 
     @staticmethod
     def revision(path):
-        return tec_release.sha(read_file(path)) if path.exists() else "new"
+        return tec_release.sha(read_file(path)[0]) if path.exists() else "new"
 
     def read(self, key):
         path = self.paths[key]
-        raw = read_file(path)
+        raw, modified = read_file(path)
         content = raw.decode(python_encoding(raw)).encode("utf-8") if path.suffix.lower() == ".py" else raw
-        return content, tec_release.sha(raw)
+        return content, tec_release.sha(raw), modified
 
     def write(self, key, content, revision):
         # Reject concurrent edits, including a change made by a second editor.
@@ -136,7 +147,7 @@ class DesktopFiles:
             path = self.paths[key]
             if path.is_symlink() or path.suffix.lower() not in EXTENSIONS:
                 raise ValueError("Cette destination ne peut pas être modifiée.")
-            original = read_file(path) if path.exists() else None
+            original = read_file(path)[0] if path.exists() else None
             if (tec_release.sha(original) if original is not None else "new") != revision:
                 raise ValueError("Le fichier a changé sur le poste. Rouvrez-le ou utilisez Enregistrer sous.")
             if path.suffix.lower() == ".py":

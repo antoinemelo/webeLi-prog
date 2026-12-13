@@ -714,17 +714,7 @@
             file = await handle.getFile();
           } else file = await pickFileFallback();
           if (!file) return;
-          let name = file.name, text;
-          if (/\.zip$/i.test(name)) {
-            const zip = await JSZip.loadAsync(await file.arrayBuffer());
-            name = Object.keys(zip.files).find(name => !zip.files[name].dir && /\.py$/i.test(name));
-            if (!name) throw new Error('Aucun fichier .py trouvé dans ce fichier ZIP.');
-            text = await zip.files[name].async('string');
-          } else text = await file.text();
-          const current = workspace.current();
-          if (current.code !== current.savedCode && current.code !== text &&
-              !window.confirm('Remplacer les modifications non enregistrées du script actif ?')) return;
-          workspace.loaded(text, name, /\.zip$/i.test(file.name) ? null : handle);
+          await workspace.openFile(file, handle);
         } catch (error) {
           if (error?.name !== 'AbortError') window.alert(error.message);
         } finally {
@@ -747,10 +737,11 @@
             handle = await window.showSaveFilePicker({suggestedName: (window.tecDesktopFiles && current.name) || expected,
               types: [{description: 'Python', accept: {'text/x-python': ['.py']}}]});
           }
+          if (!saveAs && handle === current.handle && !await workshopFileVersions.mayWrite(handle, current)) return;
           const writable = await handle.createWritable();
           await writable.write(text);
           await writable.close();
-          workspace.saved(text, handle.name, handle);
+          workspace.saved(text, handle.name, handle, await workshopFileVersions.afterWrite(handle));
         } catch (error) {
           if (error?.name !== 'AbortError') window.alert('Échec de l’enregistrement : ' + error.message);
         } finally {

@@ -338,6 +338,7 @@ function highlightHTMLLike(raw){
 			  // 1) Priorité au lien partagé
 			  const linked = readCodeFromURL?.();
 			  if (linked !== null) {
+                window.EditorFS?.clear();
 				ta.value = linked;
 				ta.setSelectionRange(ta.value.length, ta.value.length);
 				ta.scrollTop = 0;
@@ -1165,6 +1166,57 @@ function highlightHTMLLike(raw){
   let fileHandle = null;     // poignée FS Access (Chromium/Edge)
   let fileName   = null;     // nom du fichier ouvert (indicatif)
 
+  const versions = window.workshopFileVersions;
+  const storage = 'js_open_file_v1';
+  let record = {};
+  try { record = JSON.parse(localStorage.getItem(storage)) || {}; } catch (_) {}
+  fileName = record.name || null;
+  let editedAt = Number(localStorage.getItem(storage + '_edited')) || null;
+  function remember(source, text) {
+    record = {name:fileName, source, savedCode:text};
+    editedAt = null;
+    try {
+      localStorage.setItem(storage, JSON.stringify(record));
+      localStorage.removeItem(storage + '_edited');
+    } catch (_) {}
+  }
+  window.addEventListener('load', () => ta.addEventListener('input', () => {
+    if (!fileName) return;
+    editedAt = Date.now();
+    try { localStorage.setItem(storage + '_edited', String(editedAt)); } catch (_) {}
+  }));
+
+  async function importLocal(file, handle = null) {
+    const current = {...record, handle:fileHandle, editedAt};
+    if (await versions.find([current], file, handle)) {
+      const choice = await versions.action(current, file, handle, ta.value !== record.savedCode);
+      if (choice !== 'reload') {
+        if (choice === 'same' && handle && !/\.zip$/i.test(file.name)) fileHandle = handle;
+        ta.focus();
+        return;
+      }
+    }
+    let text, name = file.name;
+    if (/\.zip$/i.test(name)) {
+      const zip = await JSZip.loadAsync(await file.arrayBuffer());
+      const names = Object.keys(zip.files).filter(key => !zip.files[key].dir && /\.html?$/i.test(key));
+      if (!names.length) throw new Error('Aucun fichier HTML dans ce ZIP.');
+      name = names.length === 1 ? names[0] : prompt('Fichier HTML à ouvrir :', names[0]);
+      if (name === null) return;
+      if (!names.includes(name)) throw new Error('Fichier HTML introuvable.');
+      text = await zip.files[name].async('string');
+      handle = null;
+    } else text = await file.text();
+    fileHandle = handle;
+    fileName = name;
+    ta.value = text;
+    ta.setSelectionRange(text.length, text.length);
+    ta.scrollTop = 0;
+    ta.dispatchEvent(new Event('input'));
+    remember(versions.source(file, handle), text);
+    window._htmlDirty?.setJustLoaded();
+    setDocTitle(); updateBadge(); setSaveEnabled(true);
+  }
   const supportsFS = ('showOpenFilePicker' in window) && ('showSaveFilePicker' in window);
 
   function setDocTitle(){
@@ -1184,9 +1236,11 @@ function highlightHTMLLike(raw){
 
 	// --- Mini API publique pour le reset global ---
 	window.EditorFS = {
+      open:importLocal,
 	  clear(){
 		fileHandle = null;
 		fileName   = null;
+        remember(null, null);
 		setDocTitle();
 		updateBadge();
 	  }
@@ -1219,26 +1273,18 @@ function highlightHTMLLike(raw){
         excludeAcceptAllOption: false,
         multiple: false
       });
-      const file = await handle.getFile();
-      const text = await file.text();
-      fileHandle = handle;
-      fileName   = file.name;
-      ta.value   = text;
-      ta.setSelectionRange(text.length, text.length);
-      ta.scrollTop = 0;
-      ta.dispatchEvent(new Event('input'));
-      (window.syncHighlight||(()=>{}))();
-      setDocTitle();
-      updateBadge();
-      setSaveEnabled(true);
-    }catch(e){ /* cancel */ }
+      await importLocal(await handle.getFile(), handle);
+    } catch (error) { if (error.name !== 'AbortError') alert(error.message); }
   }
 
   async function saveToExistingHandle(){
     if(!fileHandle){ throw new Error('no-handle'); }
+    if (!await versions.mayWrite(fileHandle, record)) return;
     const writable = await fileHandle.createWritable();
-    await writable.write(ta.value);
+    const text = ta.value;
+    await writable.write(text);
     await writable.close();
+    remember(await versions.afterWrite(fileHandle), text);
     window._htmlDirty?.markJustSaved();
   }
 
@@ -1256,12 +1302,13 @@ function highlightHTMLLike(raw){
 		  types: [{ description: 'HTML', accept: { 'text/html': ['.html', '.htm'] } }],
 		});
 
-		fileHandle = handle;
-		fileName   = handle.name;
-
-		const writable = await handle.createWritable();
-		await writable.write(ta.value);
-		await writable.close();
+        const text = ta.value;
+        const writable = await handle.createWritable();
+        await writable.write(text);
+        await writable.close();
+        fileHandle = handle;
+        fileName = handle.name;
+        remember(await versions.afterWrite(handle), text);
 
 		setDocTitle();
 		updateBadge();
@@ -1277,78 +1324,15 @@ function highlightHTMLLike(raw){
 	}
 
 // ---- Fallback (iOS / Safari) avec support ZIP ----
-function pickFileFallback(){
-  return new Promise((resolve,reject)=>{
-    const inp = document.createElement('input');
-    inp.type = 'file';
-    inp.accept = '.html,.htm,.css,.txt,.zip,text/html,text/css,text/plain,application/zip';
-    inp.addEventListener('change', async ()=>{
-      if(!inp.files || !inp.files[0]) { reject(new Error('cancel')); return; }
-      const f = inp.files[0];
-
-      // Cas ZIP (iOS / Safari)
-      if(f.name.toLowerCase().endsWith(".zip")){
-        const reader = new FileReader();
-        reader.onload = async ()=>{
-          try {
-            const zip = await JSZip.loadAsync(reader.result);
-
-            // cherche tous les .html dans l’archive
-            const htmlFiles = Object.keys(zip.files).filter(n => n.toLowerCase().endsWith(".html") || n.toLowerCase().endsWith(".htm"));
-
-            if(htmlFiles.length === 0){
-              alert("Aucun fichier HTML trouvé dans ce ZIP.");
-              reject(new Error("no-html-in-zip"));
-              return;
-            }
-
-            let chosen = htmlFiles[0];
-            if(htmlFiles.length > 1){
-              chosen = prompt("Le ZIP contient plusieurs fichiers HTML. Entrez le nom du fichier à ouvrir :", htmlFiles[0]) || htmlFiles[0];
-            }
-
-            const text = await zip.files[chosen].async("string");
-            fileHandle = null;
-            fileName   = chosen;
-            ta.value   = text;
-            ta.setSelectionRange(text.length, text.length);
-            ta.scrollTop = 0;
-            ta.dispatchEvent(new Event('input'));
-            (window.syncHighlight||(()=>{}))();
-            setDocTitle();
-            updateBadge();
-            setSaveEnabled(true);
-            resolve();
-          } catch(err){
-            alert("Erreur lors de la lecture du ZIP.");
-            reject(err);
-          }
-        };
-        reader.readAsArrayBuffer(f);
-      } else {
-        // Cas normal (html / css / txt)
-        const reader = new FileReader();
-        reader.onload = ()=>{
-          fileHandle = null;
-          fileName   = f.name || null;
-          ta.value   = reader.result || '';
-          ta.setSelectionRange(ta.value.length, ta.value.length);
-          ta.scrollTop = 0;
-          ta.dispatchEvent(new Event('input'));
-          (window.syncHighlight||(()=>{}))();
-          setDocTitle();
-          updateBadge();
-          setSaveEnabled(true);
-          resolve();
-        };
-        reader.onerror = ()=> reject(reader.error || new Error('read-error'));
-        reader.readAsText(f);
-      }
-    }, { once:true });
-    inp.click();
-  });
-}
-
+function pickFileFallback() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.html,.htm,.css,.txt,.zip';
+    input.addEventListener('change', () => {
+      if (input.files[0]) importLocal(input.files[0]).catch(error => alert(error.message));
+    }, {once:true});
+    input.click();
+  }
 
   function saveAsFallback(){
     // Utilise votre "Télécharger" existant (ne peut pas écraser le fichier ouvert).
@@ -1388,8 +1372,6 @@ function pickFileFallback(){
 	});
 
 	  btnSaveAs?.addEventListener('click', async ()=>{
-		const expected = computeFilename();   // nom basé sur la 1ère ligne
-		fileName = expected;
 		try{
 		  if(supportsFS) await saveAsWithFSAccess();
 		  else saveAsFallback();

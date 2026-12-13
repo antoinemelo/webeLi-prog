@@ -30,6 +30,9 @@
         document.getElementById('saveLocal').click();
         await wait(() => window.pythonScripts.current().savedCode === editor.value, 'enregistrement direct');
       }
+      await wait(() => window.pythonScripts.current()?.name === 'Élève A.py', 'Retour au premier fichier');
+      if (document.querySelectorAll('#scriptBadges [role="tab"]').length !== 2 ||
+          window.pythonScripts.current().code !== '# Élève A.py\n# enregistré') throw Error('Fichier ouvert en double');
       await report({ok:true});
       return;
     }

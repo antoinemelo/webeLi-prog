@@ -17,6 +17,7 @@
 
 	<script src="../../assets/js/visits.js" defer></script>
   <script src="../../assets/js/dist/codemirror/editor.js?v=tec-diagnostics-3"></script>
+  <script src="../../assets/js/workshop-file-versions.js"></script>
   <script src="../../assets/js/tec-editor.js?v=tec-workspace-2"></script>
   <script src="../../assets/js/app.js?v=tec-workspace-2"></script>
 	<script src="../../assets/js/dist/jszip@3.10.1/jszip_min.js"></script>
@@ -376,7 +377,7 @@ turtle.done()</code></pre>
 
 	<!-- Logic -->
 	<script src="../../assets/js/workshop-project.js?v=20261111-projects"></script>
-	<script src="../../assets/js/python.js?v=tec-fichiers-1"></script>
+	<script src="../../assets/js/python.js?v=tec-file-versions-1"></script>
 
 	<!-- Brython: fichiers texte locaux et exécution -->
 	<script type="text/python" src="runner.py"></script>
@@ -384,7 +385,7 @@ turtle.done()</code></pre>
 	<!-- Bootstrap JS (modal) -->
 	<script src="../../assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js" defer></script>
 	<script src="../../assets/js/dico.js?v=tec-guides-2"></script>
-	<script src="../../assets/js/python-scripts.js?v=tec-fichiers-1"></script>
+	<script src="../../assets/js/python-scripts.js?v=tec-file-versions-1"></script>
 	<script src="../../assets/js/python-files.js?v=20261111-projects"></script>
 	<script src="../../assets/js/python-turtle.js"></script>
 	<script src="../../assets/js/python-execution.js?v=tec-fichiers-1"></script>
@@ -432,11 +433,7 @@ turtle.done()</code></pre>
 			const workspace = window.pythonScripts;
 			if (!file || !workspace.beginFileOperation()) return;
 			try {
-			  const text = await file.text();
-			  const current = workspace.current();
-			  if (current.code !== current.savedCode && current.code !== text &&
-			      !window.confirm('Remplacer les modifications non enregistrées du script actif ?')) return;
-			  workspace.loaded(text, file.name);
+			  await workspace.openFile(file);
 			} catch (error) {
 			  window.alert(error.message);
 			} finally {

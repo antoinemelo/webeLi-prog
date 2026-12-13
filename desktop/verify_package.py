@@ -51,12 +51,12 @@ def verify_documents(program, base):
         path.write_bytes(("# " + unicodedata.normalize("NFC", path.name)).encode())
     env = dict(os.environ, TEC_SESSION_DIR=str(base / "profil documents"), TEC_DONNEES=str(base / "données documents"))
     cold = [str(program), "--verifier-fenetre", str(receipt), "--", str(first)]
-    warm = [str(program), "--", str(second)]
+    warm = [str(program), "--"]
     if sys.platform == "darwin":
         app = str(program.parents[2])
         cold = ["/usr/bin/open", "-n", "-W", "-a", app, str(first), "--env", "TEC_SESSION_DIR=" + env["TEC_SESSION_DIR"],
                 "--args", "--donnees", env["TEC_DONNEES"], "--verifier-fenetre", str(receipt)]
-        warm = ["/usr/bin/open", "-a", app, str(second)]
+        warm = ["/usr/bin/open", "-a", app]
     start = time.monotonic()
     process = subprocess.Popen(cold, env=env)
     try:
@@ -71,9 +71,8 @@ def verify_documents(program, base):
                 details = receipt.read_text() if receipt.is_file() else "Le document n’a pas été enregistré."
                 raise RuntimeError(f"{path.name} · {details}")
             print(f"{unicodedata.normalize('NFC', path.name)} ouvert et enregistré en {time.monotonic() - start:.2f} s", flush=True)
-            if path == first:
-                start = time.monotonic()
-                subprocess.run(warm, env=env, check=True, timeout=30)
+            start = time.monotonic()
+            subprocess.run([*warm, str(second if path == first else first)], env=env, check=True, timeout=30)
         if process.wait(timeout=40) or not json.loads(receipt.read_bytes())["ok"]:
             raise RuntimeError("Échec du contrôle des fichiers Python.")
     finally:

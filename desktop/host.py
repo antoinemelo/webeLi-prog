@@ -458,18 +458,20 @@ class Handler(StaticHandler):
             if action == "pick" and not key:
                 result = files.pick(json.loads(self.rfile.read(size)))
             elif action == "info":
-                result = {"id": key, "name": files.paths[key].name}
+                result = dict(files.describe(key), lastModified=files.paths[key].stat().st_mtime_ns // 1_000_000)
             elif action == "read":
-                content, revision = files.read(key)
+                content, revision, modified = files.read(key)
                 self.send_response(200)
                 self.send_header("Content-Type", self.guess_type(str(files.paths[key])))
                 self.send_header("X-TEC-Revision", revision)
+                self.send_header("X-TEC-Modified", str(modified))
                 self.send_header("Content-Length", str(len(content)))
                 self.end_headers()
                 self.wfile.write(content)
                 return
             elif action == "write":
-                result = {"revision": files.write(key, self.rfile.read(size), self.headers.get("If-Match"))}
+                result = {"revision": files.write(key, self.rfile.read(size), self.headers.get("If-Match")),
+                          "modified": files.paths[key].stat().st_mtime_ns // 1_000_000}
             else:
                 return self.send_error(404)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:

@@ -106,7 +106,7 @@ class DesktopFileTests(unittest.TestCase):
         self.assertFalse(target.exists())
         content = 'print("réussi")'.encode()
         revision = self.files.write(item["id"], content, item["revision"])
-        self.assertEqual(self.files.read(item["id"]), (content, revision))
+        self.assertEqual(self.files.read(item["id"]), (content, revision, target.stat().st_mtime_ns // 1_000_000))
         self.assertEqual(self.files.python_document(target), item["id"])
         target.write_bytes(b"# modification externe")
         with self.assertRaises(ValueError):
@@ -118,7 +118,7 @@ class DesktopFileTests(unittest.TestCase):
         original = '# coding: latin-1\r\nprint("été")\r\n'
         target.write_bytes(original.encode("latin-1"))
         key = self.files.python_document(target)
-        text, revision = self.files.read(key)
+        text, revision, _ = self.files.read(key)
         self.assertEqual(text.decode(), original)
         edited = original.replace("été", "après")
         self.files.write(key, edited.replace("\r\n", "\n").encode(), revision)

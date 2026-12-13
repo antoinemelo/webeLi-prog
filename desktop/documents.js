@@ -9,14 +9,17 @@
     }
     return response;
   }
-  function handle({id, name, revision}) {
+  function handle({id, fileKey, name, revision}) {
     // Finder may send a decomposed name. Keep the exact path behind the opaque ID.
     name = name.normalize('NFC');
-    return {id, name, kind:'file',
+    let modified;
+    return {id, name, fileKey, kind:'file', get lastModified() { return modified; },
+      async inspect() { return (await request('info/' + id)).json(); },
       async getFile() {
         const response = await request('read/' + id);
         revision = response.headers.get('X-TEC-Revision');
-        return new File([await response.blob()], name, {type:response.headers.get('Content-Type')});
+        modified = Number(response.headers.get('X-TEC-Modified'));
+        return new File([await response.blob()], name, {lastModified:modified, type:response.headers.get('Content-Type')});
       },
       async createWritable() {
         const parts = [];
@@ -24,7 +27,9 @@
           async write(data) { parts.push(data); },
           async close() {
             const response = await request('write/' + id, new Blob(parts), {'If-Match':revision});
-            revision = (await response.json()).revision;
+            const saved = await response.json();
+            revision = saved.revision;
+            modified = saved.modified;
           }
         };
       }

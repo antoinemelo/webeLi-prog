@@ -43,7 +43,9 @@
     const dirty = doc => doc.code !== doc.savedCode || extraSignature(doc.extras) !== doc.savedExtras;
     function capture() {
       if (!active || changing) return;
-      Object.assign(active, {code: editor.value, start: editor.selectionStart, end: editor.selectionEnd,
+      const code = editor.value;
+      if (active.code !== code) active.editedAt = Date.now();
+      Object.assign(active, {code, start: editor.selectionStart, end: editor.selectionEnd,
         scrollTop: editor.scrollTop, scrollLeft: editor.scrollLeft, history: editor.editorHistory?.capture() || null});
       options.capture?.(active);
     }
@@ -147,7 +149,7 @@
       capture(); active = doc; show();
     }
     function loaded(code, name = null, handle = null, extras = options.empty?.() || {}) {
-      Object.assign(active, {code, savedCode: code, name, handle, extras, savedExtras: extraSignature(extras),
+      Object.assign(active, {code, savedCode: code, name, handle, source:null, editedAt:null, extras, savedExtras: extraSignature(extras),
         start: code.length, end: code.length, scrollTop: 0, scrollLeft: 0, history: null, runtime: {}});
       show();
     }
@@ -171,10 +173,12 @@
         let name = active.name || options.filename();
         if (typeof window.showSaveFilePicker === 'function') {
           if (!handle || saveAs) handle = await window.showSaveFilePicker({suggestedName: name, types: options.types});
+          if (!saveAs && handle === active.handle && !await workshopFileVersions.mayWrite(handle, active)) return;
           const writable = await handle.createWritable();
           await writable.write(snapshot.code); await writable.close();
           // Commit the HTML/Markdown identity only after the write succeeds.
           active.handle = handle; active.name = handle.name; active.savedCode = snapshot.code;
+          active.source = await workshopFileVersions.afterWrite(handle);
           await options.saveExtras?.(snapshot.extras, active, saveAs);
           active.savedExtras = extraSignature(snapshot.extras);
           options.savedExtras?.(snapshot.extras);
@@ -190,9 +194,27 @@
       else workshopDownload(name, snapshot.code, options.mime);
     }
     async function importFile(file, handle = null) {
-      if (dirty(active) && !confirm(msg('docReplace'))) return;
-      if (options.importFile) await options.importFile(file, handle, loaded);
-      else loaded(await file.text(), file.name, handle);
+      capture();
+      const versions = window.workshopFileVersions;
+      const existing = await versions.find(documents, file, handle);
+      if (existing) {
+        const choice = await versions.action(existing, file, handle, dirty(existing));
+        if (existing !== active) { active = existing; show(false); }
+        if (choice !== 'reload') {
+          if (choice === 'same') {
+            active.source = versions.source(file, handle, active.source);
+            if (handle && !/\.zip$/i.test(file.name)) active.handle = handle;
+          }
+          editor.focus();
+          return;
+        }
+      } else if (dirty(active) && !confirm(msg('docReplace'))) return;
+      const accept = (...args) => {
+        loaded(...args);
+        active.source = versions.source(file, handle);
+      };
+      if (options.importFile) await options.importFile(file, handle, accept);
+      else accept(await file.text(), file.name, handle);
     }
     document.getElementById(options.openId || 'openLocal').addEventListener('click', event => {
       event.preventDefault();
@@ -268,6 +290,8 @@
           if (Number.isFinite(state[key])) doc[key] = state[key];
         }
         for (const key of ['name', 'savedCode', 'savedExtras']) if (typeof state[key] === 'string') doc[key] = state[key];
+        doc.source = state.source || null;
+        doc.editedAt = Number(state.editedAt) || null;
         doc.extras = options.validate?.(state.extras) || {};
         documents.push(doc);
       }

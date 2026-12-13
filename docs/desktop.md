@@ -21,6 +21,8 @@ Un double-clic sur un fichier `.py` ouvre son code dans l’atelier Python, mêm
 
 **Enregistrer** (`Ctrl+S` ou `⌘S`) écrit directement dans le fichier ouvert, dès la première frappe du raccourci. Pour un nouveau script, choisissez son nom et son emplacement dans la boîte de dialogue du poste. **Enregistrer sous** permet d’en créer une autre copie.
 
+Dans TECd et TECw, rouvrir un script déjà présent avec la même date de modification ramène à son onglet et conserve la sélection et les modifications en cours. Si les dates diffèrent, l’atelier affiche les deux dates. On peut charger la version du fichier dans le même onglet ou garder le travail en cours. Cette comparaison fonctionne aussi après la restauration de la session.
+
 Le choix de l’application par défaut se fait une fois par utilisateur.
 
 - **Debian** — Lancez `Installer-TECd.sh`, puis choisissez TECd dans **Ouvrir avec** si une autre application ouvre les scripts.
