@@ -1,0 +1,331 @@
+"""Serve les ateliers à un navigateur local et synchronise le dossier de l’élève."""
+from http.cookies import CookieError, SimpleCookie
+from io import BytesIO
+import json
+from pathlib import Path
+import secrets
+import shutil
+import tempfile
+import threading
+import time
+from urllib.parse import urlsplit
+
+import tec_release
+from ServeurHTTP_Web import StaticHandler, create_server
+from desktop import accounts
+from site_admin import AdminError, MIN_PASSWORD_LENGTH, hidden
+from desktop.workspace import MAX_BYTES, REFERENCES
+
+
+class Runtime:
+    def __init__(self, local, bundle, workspace, policies, updates):
+        self.temp = tempfile.TemporaryDirectory(dir=local)
+        self.site = Path(self.temp.name)
+        self.local, self.workspace, self.updates = local, workspace, updates
+        self.manifest = tec_release.installed(bundle)
+        for name in (*REFERENCES, "RELEASE.json"):
+            target = self.site / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(bundle / name, target)
+        workspace.restore_references(self.site)
+        self.lock = threading.RLock()
+        self.disk_lock = threading.Lock()
+        self.last_error = ""
+        self.values = dict(workspace.storage)
+        self.revisions = {}
+        self.seeds = {}
+        self.reopen_key = secrets.token_urlsafe(32)
+        self.session_id = secrets.token_hex(16)
+        self.setup_csrf = secrets.token_urlsafe(32)
+        self.pages = {}
+        self.close_after = time.monotonic() + 180
+        self.server = create_server(port=0, root=bundle, cache_seconds=0, handler=Handler)
+        self.server.runtime = self
+        self.port = self.server.server_port
+        self.tokens = {host: secrets.token_urlsafe(32) for host in ("localhost", "127.0.0.1")}
+        self.cookie = f"TECd_{self.port}"
+        self.set_policy_folder(policies)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def set_policy_folder(self, directory):
+        path = accounts.account_path(directory)
+        state = self.local / "admin" / path.stem
+        admin = None
+        if path.is_file():
+            state.mkdir(mode=0o700, parents=True, exist_ok=True)
+            admin = accounts.DesktopAdmin(self.site, state, path)
+            admin.updates = self.updates
+        self.server.site_admin = admin
+        self.policies = directory
+
+    def invitation(self, admin=False):
+        host = "localhost" if admin else "127.0.0.1"
+        with self.lock:
+            now = time.monotonic()
+            self.close_after = max(self.close_after, now + 30)
+            self.seeds = {k: v for k, v in self.seeds.items() if v[1] > now}
+            seed = secrets.token_urlsafe(32)
+            self.seeds[seed] = (host, now + 180)
+        return f"http://{host}:{self.port}/_tecd/open/{seed}"
+
+    def presence(self, page, opened):
+        if len(page) != 32 or any(c not in "0123456789abcdef" for c in page):
+            raise ValueError("Page inconnue.")
+        with self.lock:
+            now = time.monotonic()
+            if opened:
+                self.pages[page] = now
+            else:
+                self.pages.pop(page, None)
+            self.close_after = now + 12
+
+    def finished(self):
+        with self.lock:
+            now = time.monotonic()
+            return now > self.close_after and all(now - active > 86400 for active in self.pages.values())
+
+    def redeem(self, host, seed):
+        with self.lock:
+            grant = self.seeds.pop(seed, None)
+            return bool(grant and grant[0] == host and grant[1] > time.monotonic())
+
+    def sync(self, updates):
+        if not isinstance(updates, dict):
+            raise ValueError("Enregistrement invalide.")
+        with self.lock:
+            for key, entry in updates.items():
+                if (not isinstance(entry, list) or len(entry) != 2 or not isinstance(entry[0], int)
+                        or not (entry[1] is None or isinstance(entry[1], str))):
+                    raise ValueError("Valeur de stockage invalide.")
+            for key, (revision, value) in updates.items():
+                if revision > self.revisions.get(key, -1):
+                    self.revisions[key] = revision
+                    if value is None:
+                        self.values.pop(key, None)
+                    else:
+                        self.values[key] = value
+        self.persist()
+
+    def persist(self):
+        # Request threads never hold the in-memory lock during USB/network I/O.
+        with self.disk_lock:
+            with self.lock:
+                values = self.values.copy()
+            try:
+                self.workspace.save(values, self.site, self.manifest)
+                self.last_error = ""
+            except (ValueError, OSError) as exc:
+                self.last_error = str(exc)
+                raise
+
+    def close(self):
+        self.server.shutdown()
+        self.thread.join()
+        self.server.server_close()
+        try:
+            self.persist()
+        finally:
+            self.workspace.lock.close()
+            self.temp.cleanup()
+
+
+class Handler(StaticHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        self.rt = self.server.runtime
+        self.host = self.headers.get("Host", "").partition(":")[0]
+        if self.host not in self.rt.tokens or self.headers["Host"] != f"{self.host}:{self.rt.port}":
+            self.send_error(403)
+            return False
+        self.route = urlsplit(self.path).path
+        if self.command == "POST" and self.route == "/_tecd/reopen" and self.host == "127.0.0.1":
+            if secrets.compare_digest(self.headers.get("Authorization", "").encode(), ("Bearer " + self.rt.reopen_key).encode()):
+                return True
+            self.send_error(403)
+            return False
+        if self.command == "GET" and self.route.startswith("/_tecd/open/"):
+            return True
+        try:
+            jar = SimpleCookie()
+            jar.load(self.headers.get("Cookie", ""))
+            entry = jar.get(self.rt.cookie)
+            valid = entry and secrets.compare_digest(entry.value.encode(), self.rt.tokens[self.host].encode())
+        except (CookieError, ValueError):
+            valid = False
+        if not valid:
+            self.send_error(403)
+            return False
+        return True
+
+    def reply(self, data, mime, status=200):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def redirect(self, url, cookie=None):
+        self.send_response(303)
+        self.send_header("Location", url)
+        self.send_header("Content-Length", "0")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+
+    def admin_template(self):
+        return super().admin_template().replace("TECw", "TECd").replace(
+            "<head>", '<head><script defer src="/_tecd/runtime.js"></script>', 1)
+
+    def translate_path(self, path):
+        candidate = Path(super().translate_path(path))
+        name = candidate.relative_to(self.directory).as_posix()
+        if self.host == "localhost" and (not name.startswith("assets/") or candidate.suffix.lower() in {".html", ".htm"}):
+            raise PermissionError
+        if name in REFERENCES:
+            return str(self.rt.site / name)
+        if name != "RELEASE.json" and name not in self.rt.manifest["files"]:
+            raise PermissionError
+        return str(candidate)
+
+    def send_head(self):
+        path = self.route + "index.html" if self.route.endswith("/") else self.route
+        if path.endswith(".html") or Path(path).name in {"dico.js", "tec-logo.svg", "manifest.json"}:
+            try:
+                filename = Path(self.translate_path(path))
+                raw = filename.read_bytes().replace(b"TECw", b"TECd")
+                if path.endswith(".html") and self.host == "127.0.0.1":
+                    for prefix in (b"admin/", b"../admin/"):
+                        original = b'<a href="' + prefix + b'"'
+                        raw = raw.replace(original, original + b' target="_blank" rel="noopener"')
+                    raw = raw.replace(b"<head>", b'<head><script src="/_tecd/runtime.js"></script>', 1)
+                self.send_response(200)
+                self.send_header("Content-Type", self.guess_type(str(filename)))
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                return BytesIO(raw)
+            except (OSError, ValueError):
+                self.send_error(404)
+                return None
+        return super().send_head()
+
+    def do_GET(self):
+        if self.route.startswith("/_tecd/open/"):
+            if not self.rt.redeem(self.host, self.route.rsplit("/",1)[-1]):
+                return self.send_error(403)
+            cookie = f"{self.rt.cookie}={self.rt.tokens[self.host]}; Path=/; HttpOnly; SameSite=Lax"
+            return self.redirect("/admin/" if self.host == "localhost" else "/_tecd/start", cookie)
+        if self.route == "/_tecd/runtime.js":
+            return self.reply(Path(__file__).with_name("browser.js").read_bytes(), "text/javascript; charset=utf-8")
+        if self.host == "127.0.0.1":
+            if self.is_admin_path():
+                mode = self.headers.get("Sec-Fetch-Mode")
+                if mode != "navigate" and (mode is not None or "text/html" not in self.headers.get("Accept", "")):
+                    return self.send_error(403)
+                return self.redirect(self.rt.invitation(admin=True))
+            if self.route == "/_tecd/start":
+                return self.reply(b'<!doctype html><html><head><meta charset="utf-8"><title>TECd</title><script src="/_tecd/runtime.js" defer></script></head><body>TECd</body></html>', "text/html; charset=utf-8")
+            if self.route == "/tec-workspace-worker.js":
+                return self.reply(Path(__file__).with_name("worker.js").read_bytes(), "text/javascript; charset=utf-8")
+            if self.route == "/_tecd/state":
+                with self.rt.lock:
+                    raw = json.dumps(self.rt.values).encode()
+                self.send_response(200)
+                self.send_header("X-TEC-Session", self.rt.session_id)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+        elif self.is_admin_path() and self.server.site_admin is None:
+            self.rt.set_policy_folder(self.rt.policies)
+            if self.server.site_admin is None:
+                return self.activation_form()
+        elif self.host == "localhost" and not self.is_admin_path() and not self.route.startswith(("/assets/", "/admin/")):
+            return self.redirect(self.rt.invitation())
+        return super().do_GET()
+
+    def activation_form(self, message="", status=200):
+        panel = f"""<section class="admin-card"><h2>Activer le compte Admin</h2>
+<form method="post" action="./">{hidden("action", "activate")}{hidden("csrf", self.rt.setup_csrf)}
+<label for="password">Choisissez un mot de passe (au moins {MIN_PASSWORD_LENGTH} caractères)</label>
+<input id="password" name="password" type="password" minlength="{MIN_PASSWORD_LENGTH}" autocomplete="new-password" required>
+<label for="confirmation">Confirmez le mot de passe</label>
+<input id="confirmation" name="confirmation" type="password" autocomplete="new-password" required>
+<div class="actions"><button class="primary">Activer et se connecter</button></div></form></section>"""
+        return self.admin_page(status, panel, message, error=bool(message))
+
+    def activate(self):
+        try:
+            form = self.admin_form(False)
+            if form.get("action") != "activate" or not secrets.compare_digest(
+                    form.get("csrf", "").encode(), self.rt.setup_csrf.encode()):
+                raise AdminError(403, "Rouvrez le cadenas pour activer le compte.")
+            password = form.get("password", "")
+            if password != form.get("confirmation"):
+                raise ValueError("Les deux mots de passe diffèrent.")
+            with self.rt.lock:
+                self.rt.policies.mkdir(mode=0o700, parents=True, exist_ok=True)
+                accounts.create_account(accounts.account_path(self.rt.policies), password)
+                self.rt.set_policy_folder(self.rt.policies)
+                token = self.server.site_admin.login("admin", password)
+            return self.admin_redirect("./", token)
+        except FileExistsError:
+            self.rt.set_policy_folder(self.rt.policies)
+            return self.admin_redirect("./")
+        except AdminError as exc:
+            return self.activation_form(str(exc), exc.status)
+        except ValueError as exc:
+            return self.activation_form(str(exc), 400)
+        except OSError:
+            return self.activation_form("Ce compte est géré par le responsable du poste.", 403)
+
+    def admin_json(self, value):
+        if isinstance(value, dict) and value.get("published"):
+            self.rt.persist()
+        return super().admin_json(value)
+
+    def do_POST(self):
+        if self.route == "/_tecd/reopen" and self.host == "127.0.0.1":
+            seed = self.rt.invitation().rsplit("/", 1)[1]
+            return self.reply(json.dumps({"seed": seed}).encode(), "application/json")
+        if self.headers.get("Origin") != "http://" + self.headers["Host"]:
+            return self.send_error(403)
+        if self.route.startswith("/_tecd/page/"):
+            resource = self.route.removeprefix("/_tecd/page/").split("/")
+            if len(resource) != 2 or resource[1] not in {"open", "close"}:
+                return self.send_error(400)
+            try:
+                self.rt.presence(resource[0], resource[1] == "open")
+            except ValueError:
+                return self.send_error(400)
+            return self.reply(b"{}", "application/json")
+        if self.host == "localhost":
+            if self.is_admin_path() and self.server.site_admin is None:
+                return self.activate()
+            if not self.is_admin_path():
+                return self.send_error(403)
+            return super().do_POST()
+        if self.route == "/_tecd/sync":
+            try:
+                size = int(self.headers.get("Content-Length", "-1"))
+                if not 0 <= size <= MAX_BYTES:
+                    return self.send_error(413)
+                self.rt.sync(json.loads(self.rfile.read(size)))
+                return self.reply(b"{}", "application/json")
+            except (OSError, ValueError) as exc:
+                return self.reply(json.dumps({"error":str(exc)}).encode(), "application/json", 409)
+        if self.is_admin_path():
+            return self.send_error(403)
+        return super().do_POST()

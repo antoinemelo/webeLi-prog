@@ -1,3 +1,4 @@
+from http.client import HTTPConnection
 import hashlib
 import importlib.util
 import io
@@ -34,6 +35,50 @@ class BuildTests(unittest.TestCase):
                 tec.git("config", "core.eol", "crlf")
                 with ZipFile(io.BytesIO(tec.git_archive(tree))) as archive:
                     self.assertEqual(archive.read("atelier.py"), source)
+
+
+@unittest.skipUnless(importlib.util.find_spec("cryptography"), "Dépendance du paquet TECd")
+class DesktopStartTests(unittest.TestCase):
+    def setUp(self):
+        from desktop.host import Runtime
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        workspace = Workspace(self.base / "documents", self.base / "local")
+        self.runtime = Runtime(self.base / "local", ROOT, workspace, self.base / "comptes", None)
+        self.addCleanup(self.runtime.close)
+
+    def test_reopening_running_workspace_issues_only_one_use_links(self):
+        from desktop.app import existing_session
+
+        marker = self.base / "session.json"
+        marker.write_text(json.dumps([self.runtime.port, self.runtime.reopen_key]))
+        invitation = existing_session(marker)
+        seed = invitation.split("/")[-1]
+        self.assertTrue(self.runtime.redeem("127.0.0.1", seed))
+        self.assertFalse(self.runtime.redeem("127.0.0.1", seed))
+        marker.write_text(json.dumps([self.runtime.port, "invalid"]))
+        self.assertIsNone(existing_session(marker))
+        self.assertFalse((self.base / "comptes").exists())
+
+    def test_admin_activation_requires_admin_origin_and_form_token(self):
+        from urllib.parse import urlencode
+
+        instance = self.runtime
+        connection = HTTPConnection("127.0.0.1", instance.port)
+        self.addCleanup(connection.close)
+        for host, origin, token in (("127.0.0.1", "127.0.0.1", instance.setup_csrf),
+                                    ("localhost", "127.0.0.1", instance.setup_csrf),
+                                    ("localhost", "localhost", "invalid")):
+            headers = {"Cookie": f"{instance.cookie}={instance.tokens[host]}", "Host": f"{host}:{instance.port}",
+                       "Origin": f"http://{origin}:{instance.port}", "Content-Type": "application/x-www-form-urlencoded"}
+            body = urlencode(dict(action="activate", csrf=token, password="classroom-password", confirmation="classroom-password"))
+            connection.request("POST", "/admin/", body, headers)
+            response = connection.getresponse()
+            response.read()
+            self.assertEqual(response.status, 403)
+        self.assertFalse((self.base / "comptes").exists())
 
 
 class PortableWorkTests(unittest.TestCase):

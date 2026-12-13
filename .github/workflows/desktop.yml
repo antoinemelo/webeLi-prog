@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: '24'
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxcb-cursor0 libxcb-keysyms1 libxcb-icccm4 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 libnss3 libgl1 libxi6 libatomic1 libegl1 libegl-mesa0 libgl1-mesa-dri xvfb xauth
+        run: sudo apt-get update && sudo apt-get install -y tk8.6 xvfb xauth
       - run: python -m pip install -r desktop/requirements.txt
       - run: python -m unittest discover -s tests -p test_desktop.py -v
       - run: python desktop/build.py
@@ -47,10 +47,6 @@ jobs:
       - if: runner.os == 'Linux'
         run: xvfb-run -a python desktop/verify_package.py "dist/essai/${{ matrix.executable }}"
       - if: runner.os != 'Linux'
-        env:
-          QTWEBENGINE_CHROMIUM_FLAGS: ${{ matrix.os == 'macos-26-intel' && '--disable-gpu' || '' }}
-          QT_QUICK_BACKEND: ${{ matrix.os == 'macos-26-intel' && 'software' || '' }}
-          QT_LOGGING_RULES: ${{ matrix.os == 'macos-26-intel' && 'qt.webenginecontext.debug=true' || '' }}
         run: python desktop/verify_package.py "dist/essai/${{ matrix.executable }}"
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -73,18 +69,8 @@ jobs:
         shell: bash
         run: |
           apt-get update
-          audio=libasound2
-          atspi=libatspi2.0-0
-          if [ "${{ matrix.version }}" = 13 ]; then audio=libasound2t64; atspi=libatspi2.0-0t64; fi
-          apt-get install -y --no-install-recommends libgl1 libegl1 libatomic1 libnss3 libdbus-1-3 libfontconfig1 libxkbcommon-x11-0 libxrandr2 libxcomposite1 libxdamage1 libxfixes3 libxext6 libxi6 libxrender1 libxshmfence1 libxtst6 libxss1 libdrm2 libgbm1 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 "$atspi" "$audio"
+          apt-get install -y --no-install-recommends libx11-6 libxft2 libxrender1 libfontconfig1 libxss1
           tar -xzf TECd-Debian-amd64.tar.gz
-          base="$PWD/TECd/_internal"
-          export LD_LIBRARY_PATH="$base:$base/PySide6/Qt/lib"
-          ldd "$base/PySide6/Qt/lib/libQt6WebEngineCore.so.6" > loader.txt
-          ldd "$base/PySide6/Qt/plugins/platforms/libqxcb.so" >> loader.txt
-          cat loader.txt
-          if grep -F 'not found' loader.txt; then exit 1; fi
-          unset LD_LIBRARY_PATH
           setpriv --reuid=65534 --regid=65534 --clear-groups -- ./TECd/TECd --help
 
   publish:

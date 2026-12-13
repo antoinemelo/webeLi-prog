@@ -36,7 +36,7 @@ def create_account(path, password, public=None):
         Ed25519PublicKey.from_public_bytes(bytes.fromhex(public))
     record = dict(verifier(password), machine=machine(), recovery=public)
     # Exclusive creation preserves an existing administrator.
-    with path.open("x", encoding="utf-8") as out:
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as out:
         json.dump(record, out)
 
 

@@ -1,11 +1,3 @@
-# Composants du logiciel TEC
+# Composants de TECd
 
-Cette distribution embarque CPython, PySide6, Qt 6.10.3 et Qt WebEngine, qui utilise Chromium.
-Les bibliothèques Qt et PySide6 sont distribuées sous forme de bibliothèques dynamiques.
-Les avis et textes des licences fournis par les paquets sont rassemblés dans le dossier Licences.
-Les avis propres aux ateliers accompagnent les bibliothèques dans le dossier site/assets.
-
-Les sources des composants Qt de cette version sont disponibles dans
-[les archives Qt 6.10.3](https://download.qt.io/archive/qt/6.10/6.10.3/submodules/).
-Les sources des liaisons Python sont disponibles dans [les archives PySide](https://download.qt.io/official_releases/QtForPython/pyside6/).
-Les licences des composants Chromium sont également consultables depuis la fenêtre TEC dans Aide → Crédits du moteur.
+TECd utilise le navigateur par défaut installé sur le poste. Les paquets incluent CPython, Tcl/Tk pour le lanceur, cryptography, cffi, certifi et les ressources hors ligne des six ateliers. Les avis de ces composants accompagnent la distribution dans le dossier Licences et les dossiers Tcl/Tk. Les licences des ressources web sont fournies avec le site.

@@ -6,7 +6,7 @@ premier exercice pour chacun et regroupe les ressources pour la classe.
 
 ## TECw et TECd
 
-**TECw** est la version web. **TECd** ouvre les mêmes six ateliers hors ligne dans une fenêtre dédiée. Sur TECw, l’icône de téléchargement se trouve à gauche du pied de page. Les distributions pour Windows, Mac et Debian incluent Python et le moteur d’affichage. [Installation, portabilité des travaux et administration de TECd](docs/desktop.md)
+**TECw** est la version web. **TECd** ouvre directement les mêmes six tuiles dans le navigateur par défaut du poste, y compris hors ligne. Sur TECw, l’icône de téléchargement se trouve à gauche du pied de page. Les distributions pour Windows, Mac et Debian incluent Python. Le cadenas permet de choisir le mot de passe Admin au premier usage. [Installation, portabilité des travaux et administration de TECd](docs/desktop.md)
 
 ## Demarrage rapide
 

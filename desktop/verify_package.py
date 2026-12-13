@@ -1,4 +1,4 @@
-"""Teste l’archive décompressée dans deux sessions élèves avec le réseau de TEC coupé."""
+"""Démarre le lanceur empaqueté et vérifie les ateliers dans un navigateur système."""
 import argparse
 import json
 import os
@@ -7,68 +7,84 @@ import secrets
 import shutil
 import socket
 import subprocess
-import tempfile
 import sys
+import tempfile
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from desktop.accounts import account_path, create_account
+from desktop.accounts import account_path
 
 
-def diagnose_mac(proc, base):
-    print(f"Processus TECd {proc.pid}, statut {proc.poll()}", flush=True)
+def test_browser():
+    options = [os.environ.get("CHROME_BIN"), os.environ.get("CHROMIUM_EXECUTABLE")]
+    if sys.platform == "win32":
+        for key in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            for path in ("Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"):
+                options.append(str(Path(os.environ.get(key, ".")) / path))
+    elif sys.platform == "darwin":
+        options.append("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    else:
+        options.extend(shutil.which(name) for name in ("google-chrome", "chromium", "chromium-browser"))
+    for path in options:
+        if path and Path(path).is_file():
+            return path
+    raise RuntimeError("Le test graphique nécessite Chrome ou Chromium installé sur la machine de validation.")
+
+
+def stop(proc):
     if proc.poll() is None:
-        report = base / "sample.txt"
-        subprocess.run(["/usr/bin/sample", str(proc.pid), "1", "-file", str(report)], check=False, timeout=20)
-        if report.is_file():
-            lines = report.read_text(errors="replace").splitlines()
-            first = next((n for n, line in enumerate(lines) if "Call graph:" in line), 0)
-            print("\n".join(lines[first:first + 90]), flush=True)
-    reports = Path.home() / "Library/Logs/DiagnosticReports"
-    for pattern in ("TECd*.ips", "QtWebEngineProcess*.ips"):
-        paths = sorted(reports.glob(pattern), key=lambda p: p.stat().st_mtime)
-        if paths:
-            with paths[-1].open(errors="replace") as stream:
-                stream.readline()
-                record = json.load(stream)
-            print(paths[-1].name, record.get("exception"), record.get("termination"), flush=True)
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
 
 
 def verify(program):
-    with tempfile.TemporaryDirectory() as tmp:
+    browser = test_browser()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
         policies = base / "comptes"
         policies.mkdir()
         password = secrets.token_urlsafe(18)
-        create_account(account_path(policies), password)
         for turn in (1, 2):
             data = base / f"Élève {turn}" / "TEC-Données"
             if turn == 2:
                 shutil.copytree(base / "Élève 1" / "TEC-Données", data)
+            receipt = base / f"start{turn}.url"
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
-            address = f"127.0.0.1:{port}"
-            env = dict(os.environ, TEC_SESSION_DIR=str(base / f"session {turn}"), TEC_TEST_CDP="http://"+address,
-                       QTWEBENGINE_REMOTE_DEBUGGING=address, TEC_EXPECT_RESTORE=str(turn == 2))
-            proc = subprocess.Popen([str(program), "--donnees", str(data), "--postes", str(base / "comptes")], env=env)
+            env = dict(os.environ, TEC_SESSION_DIR=str(base / f"session {turn}"), TEC_TEST_CDP=f"http://127.0.0.1:{port}",
+                       TEC_EXPECT_RESTORE=str(turn == 2))
+            proc = subprocess.Popen([str(program), "--donnees", str(data), "--postes", str(policies), "--session-file", str(receipt)], env=env)
             try:
-                subprocess.run(["node", str(Path(__file__).with_name("check-window.cjs"))], env=dict(env, TEC_TEST_PASSWORD=password), check=True, timeout=300)
-                if proc.wait(timeout=20) != 0:
-                    raise RuntimeError("La fenêtre TECd a quitté avec une erreur.")
-                record = json.loads((data / "travaux.tec.json").read_bytes())
-                if record["storage"].get("tec-smoke") != "travail local de l’élève":
-                    raise RuntimeError("Travaux absents du dossier personnel")
-            except (subprocess.SubprocessError, RuntimeError):
-                if sys.platform == "darwin":
-                    try:
-                        diagnose_mac(proc, base)
-                    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                        print(f"Diagnostic macOS indisponible : {exc}", flush=True)
-                raise
+                for _ in range(600):
+                    if receipt.exists():
+                        break
+                    if proc.poll() is not None:
+                        raise RuntimeError(f"Le lanceur a quitté avec le code {proc.returncode}")
+                    time.sleep(.2)
+                if turn == 1 and account_path(policies).exists():
+                    raise RuntimeError("Le démarrage a créé un compte Admin avant la demande.")
+                url = receipt.read_text()
+                chrome = subprocess.Popen([browser, "--headless=new", "--no-first-run", "--no-default-browser-check",
+                                           "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost",
+                                           f"--user-data-dir={base / f'profil{turn}'}",
+                                           f"--remote-debugging-port={port}", url], stderr=subprocess.DEVNULL)
+                try:
+                    subprocess.run(["node", str(Path(__file__).with_name("check-window.cjs"))],
+                                   env=dict(env, TEC_TEST_PASSWORD=password), check=True, timeout=240)
+                    if proc.wait(timeout=25) != 0:
+                        raise RuntimeError("Erreur de fermeture du lanceur.")
+                    record = json.loads((data / "travaux.tec.json").read_bytes())
+                    if record["storage"].get("tec-smoke") != "travail local de l’élève":
+                        raise RuntimeError("Travaux absents du dossier personnel")
+                finally:
+                    stop(chrome)
             finally:
-                if proc.poll() is None:
-                    proc.terminate()
-                    proc.wait(timeout=20)
+                stop(proc)
 
 
 if __name__ == "__main__":

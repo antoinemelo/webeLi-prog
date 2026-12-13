@@ -1,4 +1,4 @@
-// Exercise a running TEC window through Qt's local, explicitly enabled test port.
+// Exercise TECd in an installed browser using its test-only debugging port.
 const assert = require('node:assert/strict');
 const {setTimeout: sleep} = require('node:timers/promises');
 
@@ -48,7 +48,7 @@ async function connect(page) {
     socket.send(JSON.stringify({id, method, params}));
   });
   const js = async expression => {
-    const result = await call('Runtime.evaluate', {expression, returnByValue:true, awaitPromise:true});
+    const result = await call('Runtime.evaluate', {expression, returnByValue:true, awaitPromise:true, userGesture:true});
     if (result.result?.exceptionDetails) throw Error(result.result.exceptionDetails.exception?.description);
     return result.result?.result.value;
   };
@@ -73,26 +73,35 @@ async function connect(page) {
     assert.equal(await js('window.isSecureContext'),true);
     assert.equal(await js('document.title'), 'TECd');
     assert.equal(await js("document.querySelector('.desktop-downloads').hidden"), true);
-    assert.equal(await js("fetch('/admin/').then(()=>false,()=>true)"), true);
+    assert.equal(await js("fetch('/admin/').then(r=>r.status===403)"), true);
     if (process.env.TEC_EXPECT_RESTORE === 'True') {
       assert.equal(await js("localStorage.getItem('tec-smoke')"), 'travail local de l’élève');
       assert.equal(await js("localStorage.getItem('tec-fermeture')"), 'dernière frappe');
       assert((await js("Object.keys(localStorage)")).some(key=>key.includes('sql_editor')));
-      console.log("Travaux restaurés dans une autre session depuis le dossier copié.");
+      assert.equal(await js("localStorage.getItem('tec-long')?.length"), 180000);
+      await js(`document.querySelector('footer a[href="admin/"]').click()`);
+      const login = await connect(await findPage(p => p.url === page.url.replace('127.0.0.1','localhost') + 'admin/'));
+      try {
+        await login.until("!!document.querySelector('input[value=login]')");
+        assert.equal(await login.js("!!document.querySelector('input[value=activate]')"), false);
+        login.closePage();
+      } finally { login.socket.close(); }
+      console.log("Travaux restaurés et compte Admin conservé à la réouverture.");
       closePage();
       return;
     }
     console.log('Ouverture du compte Admin.');
-    await js("document.querySelector('footer a[href=\"admin/\"]').click()");
-    const admin = await connect(await findPage(p => p.url === page.url + 'admin/'));
+    await js(`document.querySelector('footer a[href="admin/"]').click()`);
+    const admin = await connect(await findPage(p => p.url === page.url.replace('127.0.0.1','localhost') + 'admin/'));
     try {
       await admin.until("!!document.querySelector('#password')");
-      await admin.js("document.querySelector('#password').value=" + JSON.stringify(process.env.TEC_TEST_PASSWORD) +
-        ";document.querySelector('#password').form.requestSubmit()");
+      assert.equal(await admin.js("!!document.querySelector('input[value=activate]')"), true);
+      await admin.js("document.querySelector('#password').value=document.querySelector('#confirmation').value=" +
+        JSON.stringify(process.env.TEC_TEST_PASSWORD) + ";document.querySelector('#password').form.requestSubmit()");
       await admin.until("!!document.querySelector('input[value=check_release]')");
-      assert.equal(await js("fetch('/admin/').then(()=>false,()=>true)"), true);
+      assert.equal(await js("fetch('/admin/').then(r=>r.status===403)"), true);
       admin.closePage();
-      console.log('Connexion Admin vérifiée dans un profil séparé.');
+      console.log('Activation à la demande et connexion Admin vérifiées.');
     } finally { admin.socket.close(); }
     await js("localStorage.setItem('tec-smoke','travail local de l’élève')");
     for(const lab of ['html','javascript','markdown','sql','python','dactylo']){
@@ -131,8 +140,9 @@ async function connect(page) {
         await js("window.workshopDocuments?.loaded(document.querySelector('#code').value)");
       }
     }
-    console.log('Six ateliers vérifiés dans la fenêtre native.');
-    await js("localStorage.setItem('tec-fermeture','dernière frappe')");
+    console.log('Six ateliers vérifiés dans le navigateur du poste.');
+    await until("!!navigator.serviceWorker.controller");
+    await js("addEventListener('pagehide', () => { localStorage.setItem('tec-fermeture','dernière frappe'); localStorage.setItem('tec-long','x'.repeat(180000)); })");
     closePage();
   }finally{socket.close();}
 })().catch(error=>{console.error(error);process.exit(1);});
