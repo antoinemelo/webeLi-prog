@@ -1,6 +1,6 @@
 {
   "application": "webeLi-tec",
-  "desktop_sources": "3550857123fedb21b0f8f317c50d49168cdd54c67bd585443e438e3f4ab10744",
+  "desktop_sources": "0d55408e259ecfdc1a378cd12f9863b203c37948a99dd0479eea9da27577c57b",
   "files": {
     "ServeurFTP_Fichiers.py": "14a8355b8658c69bae24aa2ea551f4c9bc9dd9a715efc9101e7084ce2265215c",
     "ServeurHTTP_Complet.py": "5085f2b37fdc9a5afeef82a173555fbe6060aebf39fed5a45ebd2cb0072fdd93",
@@ -24,7 +24,7 @@
     "assets/css/dist/bootstrap@5.3.8/bootstrap_min.css": "8ad217347cb17f4ccaaadf8e3dd97ca6a6e0afbf3601d1b1a5f9434307717d09",
     "assets/css/dist/highlight@11.11.1/github-dark_min.css": "f891e8a5a92635306fb08f5b989a3fdabcf1a96738daabc252585814d9b4e13f",
     "assets/css/dist/highlight@11.11.1/github_min.css": "3a9a5def8b9c311e5ae43abde85c63133185eed4f0d9f67fea4b00a8308cf066",
-    "assets/css/portal.css": "e67fffca166c9b20f5baac3b76f7cb74e838840818e5d9609882f399969ffe38",
+    "assets/css/portal.css": "4bfa2dfd5a4d8734f6d134b9ec2d9a71f18aeb3dcf862856063cddd9e8bb742d",
     "assets/css/references.css": "9449805c1804371b4bed81d85bb521e65d9fb84f695b4ef31dfeaf0c4e334e21",
     "assets/exemple/boxe/contact.html": "3c06c655d4f0cc47e2c35bb0dc04e19b165dceceb73826d37ef4d518740ca3ed",
     "assets/exemple/boxe/images/accueil.jpg": "aadc454bb8e785620e294e199118e28a470f19a26b77cc92952c8b29a1ffa361",
@@ -194,7 +194,7 @@
     "assets/js/html.js": "682f037cb96230e41d45ef8b20db57c1c7f1d8797ca5d6d7448618464740fb34",
     "assets/js/javascript.js": "a0967033a0c4d4ce6f3e821c714af11577c187a2442371dbaa61705035f6770e",
     "assets/js/markdown.js": "3d8f7c5dbab6de1213264c7bda1d0882d21941bb72bee20678e039292dbfd6ba",
-    "assets/js/portal.js": "249cece6fe5eee294c0522797773f3cf7df2475c8c104d2691c0554cfdd18092",
+    "assets/js/portal.js": "175ca6fe6d5cce415d11b9b3282ddedc1902cc53ee0d826b15387d9562059b75",
     "assets/js/python-execution.js": "f937e1f4adcc2baad74413e8fed326e1ba7e0e823e3b83d67ceb279c56dfa3f0",
     "assets/js/python-files.js": "26e7e03b16505351d05aafa6410ac3749c6c0d3c6db082fa24c5261582dbfbfa",
     "assets/js/python-scripts.js": "d4282c2f1e5d5e507aef191b8398b69278496c00b22bad8b7660ac563331ce3b",
@@ -221,13 +221,13 @@
     "blockchain/node/style.css": "5259f8f5089c7e8fd824e6ddf80b916942855f5b24f2849f825dc8208214d4c6",
     "blockchain/php.zip": "3c4cd57d93d5f57e7b21e138e460d9713d7e726bf8ee954936fc62899066468a",
     "blockchain/py.zip": "68c141bc833c4b5aa913c52a4ff1c47f28a2a6ee3c3b0fc6ff51dd9b19609f03",
-    "contact.html": "378419a78470c945f689bdacc63be7b1509f5c96819b3c6d382a384ddff82317",
+    "contact.html": "23732ab1e363ca66690aaa200bc8e9d7575d81a8be9f89232a2a60c41a177827",
     "exam/index.html": "9627dffef1d29a57ad1004ccc8912c07b3dae4201ea7e420a04700e73fc8c313",
-    "index.html": "036151a98ec44dccfd11165b8ccd350b16ea474e6e48153ca4ec1facffe1f2a1",
+    "index.html": "1ffa989c946992e0266686a58fabcc7346ce48e2a0998d87b23a4f2e763d3ae8",
     "labs/dactylo/index.html": "7653f78906f679cd8aa465e06e70628e4df05ae99768f6a711b84989d672c512",
     "labs/fonctionnalites.html": "fc5525881d7b56fe475d939bf2db4efbf6e158f61aefbc8ca585987774fe8d3b",
     "labs/html/index.html": "0cac49a31a01517478a87fe909ff9caf2e43d027faaa1208ccddccd4cf02bf22",
-    "labs/index.html": "fc1002e2eb28a98ebe02622c1b38ab462993bbd7162e0670198ab8a5f7864eaf",
+    "labs/index.html": "285874cb2d7abc5b25758e200c871e4a44d9c81b1d8e25709f13ddee505fc06a",
     "labs/javascript/index.html": "21d64af65851b802bb87567d9cded58d2715fe90f35fb1c750a2dcfc0bb55a99",
     "labs/langages.html": "d00c543e7b1f0b5d74da440c7994b8c0baf2212dfc606cf807af094ce5452005",
     "labs/markdown/index.html": "afbd7a31e65cd1e59e9876a6852b3536c66b69068de597aa0f519549dca110b2",
@@ -249,5 +249,5 @@
     "tec_release.py": "d60a58bb413907033059321ac8cb442995284a4517496773d4ff8982935104b3"
   },
   "format": 1,
-  "version": "2026Q4.8"
+  "version": "2026Q4.9"
 }

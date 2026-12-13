@@ -5,20 +5,27 @@ const {setTimeout: sleep} = require('node:timers/promises');
 const address = process.env.TEC_TEST_CDP;
 
 async function findPage(matches) {
-  for (let i = 0; i < 200; ++i) {
+  const deadline = Date.now() + 100_000;
+  let urls = [];
+  while (Date.now() < deadline) {
     try {
-      const pages = await (await fetch(address + '/json/list')).json();
+      const pages = await (await fetch(address + '/json/list', {signal:AbortSignal.timeout(3000)})).json();
+      urls = pages.map(p => p.url);
       const page = pages.find(matches);
       if (page) return page;
     } catch { /* The native application is still starting. */ }
     await sleep(200);
   }
-  throw Error('Onglet TECd introuvable');
+  throw Error('Onglet TECd introuvable. Pages ouvertes : ' + urls.join(', '));
 }
 
 async function connect(page) {
   const socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { socket.close(); reject(Error('Connexion à la fenêtre expirée')); }, 20000);
+    socket.onopen = () => { clearTimeout(timeout); resolve(); };
+    socket.onerror = () => { clearTimeout(timeout); reject(Error('Connexion à la fenêtre interrompue')); };
+  });
   let serial = 0;
   const pending = new Map();
   socket.onmessage = ({data}) => {
@@ -27,9 +34,13 @@ async function connect(page) {
     pending.get(msg.id)(msg);
     pending.delete(msg.id);
   };
-  const call = (method, params) => new Promise(resolve => {
+  const call = (method, params) => new Promise((resolve, reject) => {
     const id = ++serial;
-    pending.set(id, resolve);
+    const timeout = setTimeout(() => {
+      pending.delete(id);
+      reject(Error(method + ' sans réponse dans ' + page.url));
+    }, 30000);
+    pending.set(id, result => { clearTimeout(timeout); resolve(result); });
     socket.send(JSON.stringify({id, method, params}));
   });
   const js = async expression => {
@@ -49,9 +60,11 @@ async function connect(page) {
 }
 
 (async () => {
+  console.log('Ouverture de la fenêtre TECd.');
   const page = await findPage(p => /^http:\/\/127\.0\.0\.1:\d+\/$/.test(p.url));
   const {socket, call, js, until, closePage} = await connect(page);
   try {
+    console.log('Vérification de l’accueil.');
     await until("document.querySelectorAll('.tool-grid a').length === 6");
     assert.equal(await js('window.isSecureContext'),true);
     assert.equal(await js('document.title'), 'TECd');
@@ -65,6 +78,7 @@ async function connect(page) {
       closePage();
       return;
     }
+    console.log('Ouverture du compte Admin.');
     await js("document.querySelector('footer a[href=\"admin/\"]').click()");
     const admin = await connect(await findPage(p => p.url === page.url + 'admin/'));
     try {
@@ -117,4 +131,4 @@ async function connect(page) {
     await js("localStorage.setItem('tec-fermeture','dernière frappe')");
     closePage();
   }finally{socket.close();}
-})().catch(error=>{console.error(error);process.exitCode=1;});
+})().catch(error=>{console.error(error);process.exit(1);});

@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -14,8 +15,25 @@ from zipfile import ZipFile
 import tec_release as release
 from desktop import updates
 from desktop.workspace import REFERENCES, Workspace, unpack
+from scripts import tec
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class BuildTests(unittest.TestCase):
+    def test_archive_keeps_signed_bytes_with_windows_git_settings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            with patch.object(tec, "ROOT", root):
+                source = b"print(1)\nprint(2)\n"
+                (root / "atelier.py").write_bytes(source)
+                tec.git("-c", "core.autocrlf=false", "add", "atelier.py")
+                tree = tec.git("write-tree")
+                tec.git("config", "core.autocrlf", "true")
+                tec.git("config", "core.eol", "crlf")
+                with ZipFile(io.BytesIO(tec.git_archive(tree))) as archive:
+                    self.assertEqual(archive.read("atelier.py"), source)
 
 
 class PortableWorkTests(unittest.TestCase):

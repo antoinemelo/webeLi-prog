@@ -4,7 +4,7 @@ TECd ouvre les six ateliers de TECw dans sa propre fenêtre. Le moteur d’affic
 
 ## Télécharger et ouvrir
 
-Sur l’accueil ou le guide de TECw, ouvrir **Télécharger TECd** à gauche du pied de page. Les liens apparaissent pour les archives effectivement publiées. GitHub héberge également la [liste publique des versions](https://github.com/antoinemelo/webeLi-prog/releases).
+Sur l’accueil ou le guide de TECw, sélectionner l’icône de téléchargement à gauche du pied de page. Les liens apparaissent pour les archives effectivement publiées. GitHub héberge également la [liste publique des versions](https://github.com/antoinemelo/webeLi-prog/releases).
 
 | Poste | Archive à décompresser | Fichier à ouvrir |
 | --- | --- | --- |
