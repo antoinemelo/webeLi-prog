@@ -1,6 +1,29 @@
 // Run by macOS's osascript with one JSON argument, outside the WebKit event loop.
 ObjC.import('AppKit');
 
+function centerPanel(panel) {
+  // JXA invokes the no-argument NSWindow.center selector through property access.
+  panel.center;
+  const screens = $.NSScreen.screens;
+  if (!(screens?.count > 1)) return;
+
+  // Some AppKit panels have no frame until presentation. Keep native centering then.
+  const size = panel.frame?.size;
+  const pointer = $.NSEvent.mouseLocation;
+  if (!(size?.width > 0 && size.height > 0) || !pointer) return;
+  for (let i = 0; i < screens.count; i++) {
+    const screen = screens.objectAtIndex(i);
+    const frame = screen.frame;
+    if (!frame || !$.NSPointInRect(pointer, frame)) continue;
+    const area = screen.visibleFrame;
+    if (area?.origin && area.size?.width > 0 && area.size.height > 0) {
+      panel.setFrameOrigin($.NSMakePoint(area.origin.x + Math.max(0, area.size.width - size.width) / 2,
+                                         area.origin.y + Math.max(0, area.size.height - size.height) / 2));
+    }
+    break;
+  }
+}
+
 function makePanel(options, directoryURL) {
   const app = $.NSApplication.sharedApplication;
   app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
@@ -18,17 +41,7 @@ function makePanel(options, directoryURL) {
     panel.allowedFileTypes = options.extensions.map(ext => ext.slice(1));
     panel.allowsOtherFileTypes = true;
   }
-  // Cocoa coordinates may be negative on a second display. Exclude the Dock and menu bar.
-  const screens = $.NSScreen.screens;
-  const pointer = $.NSEvent.mouseLocation;
-  let screen = $.NSScreen.mainScreen;
-  for (let i = 0; i < screens.count; i++) {
-    const candidate = screens.objectAtIndex(i);
-    if ($.NSPointInRect(pointer, candidate.frame)) { screen = candidate; break; }
-  }
-  const area = screen.visibleFrame, size = panel.frame.size;
-  panel.setFrameOrigin($.NSMakePoint(area.origin.x + Math.max(0, area.size.width - size.width) / 2,
-                                     area.origin.y + Math.max(0, area.size.height - size.height) / 2));
+  centerPanel(panel);
   return panel;
 }
 

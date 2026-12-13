@@ -137,6 +137,31 @@ class DesktopFileTests(unittest.TestCase):
             self.assertEqual(start.call_args.args[0][0], "/usr/bin/osascript")
             proc.kill.assert_called_once()
 
+    @unittest.skipUnless(shutil.which("node"), "Node.js pour simuler la géométrie AppKit")
+    def test_mac_file_panel_centers_with_and_without_geometry(self):
+        script = """
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const screens = {count:1, objectAtIndex:i => displays[i]};
+const displays = [{frame:'main'}, {frame:'left', visibleFrame:{origin:{x:-1600,y:30}, size:{width:1600,height:900}}}];
+const appKit = {NSScreen:{screens}, NSEvent:{mouseLocation:{x:-800,y:500}},
+  NSPointInRect:(_, frame) => frame === 'left', NSMakePoint:(x,y) => [x,y]};
+const context = vm.createContext({ObjC:{import() {}}, $:appKit});
+vm.runInContext(require('node:fs').readFileSync(process.argv[1], 'utf8'), context);
+let nativeCenters = 0, position;
+const panel = {get center() { nativeCenters++; }, setFrameOrigin(point) { position = point; }};
+context.centerPanel(panel);
+assert.equal(nativeCenters, 1);
+screens.count = 2;
+context.centerPanel(panel); // Intel can return undefined for panel.frame.
+assert.equal(nativeCenters, 2);
+assert.equal(position, undefined);
+panel.frame = {size:{width:600,height:400}};
+context.centerPanel(panel);
+assert.deepEqual(position, [-1100,280]);
+"""
+        subprocess.run(["node", "-e", script, str(ROOT / "desktop/mac-file-panel.js")], check=True, timeout=10)
+
     @unittest.skipUnless(sys.platform == "darwin", "Panneau AppKit de macOS")
     def test_native_mac_save_panel_configuration(self):
         # Only the test entry point is visible to osascript. AppKit uses a private
