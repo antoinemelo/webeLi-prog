@@ -1,17 +1,14 @@
 // Run by macOS's osascript with one JSON argument, outside the WebKit event loop.
 ObjC.import('AppKit');
 
-function makePanel(options) {
+function makePanel(options, directoryURL) {
   const app = $.NSApplication.sharedApplication;
   app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
   const panel = options.save ? $.NSSavePanel.savePanel : $.NSOpenPanel.openPanel;
   if (options.save) {
     panel.title = options.download ? 'Télécharger' : 'Enregistrer sous';
     panel.nameFieldStringValue = options.name;
-    if (options.download) {
-      const urls = $.NSFileManager.defaultManager.URLsForDirectoryInDomains($.NSDownloadsDirectory, $.NSUserDomainMask);
-      if (urls.count) panel.directoryURL = urls.firstObject;
-    }
+    if (directoryURL) panel.directoryURL = directoryURL;
   } else {
     panel.title = 'Ouvrir';
     panel.canChooseDirectories = false;
@@ -37,9 +34,14 @@ function makePanel(options) {
 
 function run(argv) {
   const options = JSON.parse(argv[0]);
-  const panel = makePanel(options);
+  let directoryURL;
+  if (options.download) {
+    const urls = $.NSFileManager.defaultManager.URLsForDirectoryInDomains($.NSDownloadsDirectory, $.NSUserDomainMask);
+    if (Number(urls.count) > 0) directoryURL = urls.firstObject;
+  }
+  const panel = makePanel(options, directoryURL);
   $.NSApplication.sharedApplication.activateIgnoringOtherApps(true);
-  if (panel.runModal !== $.NSModalResponseOK) return '[]';
+  if (Number(panel.runModal) !== Number($.NSModalResponseOK)) return '[]';
   if (options.save) return JSON.stringify([ObjC.unwrap(panel.URL.path)]);
   const urls = panel.URLs;
   const paths = [];

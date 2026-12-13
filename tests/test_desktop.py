@@ -139,18 +139,29 @@ class DesktopFileTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "darwin", "Panneau AppKit de macOS")
     def test_native_mac_save_panel_configuration(self):
-        # Exercise the actual JXA/AppKit bridge without presenting an interactive panel.
-        script = (ROOT / "desktop/mac-file-panel.js").read_text()
-        script += """
-function run() {
-  const panel = makePanel({save:true, name:'Élève.py', extensions:['.py'], download:true});
+        # Only the test entry point is visible to osascript. AppKit uses a private
+        # destination, without opening a modal dialog or browsing the user's Downloads.
+        source = (ROOT / "desktop/mac-file-panel.js").read_text(encoding="utf-8")
+        script = "const testPanel = (() => {\n" + source + "\nreturn makePanel;\n})();\n" + """
+function run(argv) {
+  const directory = $.NSURL.fileURLWithPathIsDirectory(argv[0], true);
+  console.log('Création du panneau AppKit');
+  const panel = testPanel({save:true, name:'Élève.py', extensions:['.py'], download:true}, directory);
+  console.log('Lecture du panneau AppKit');
   return JSON.stringify([ObjC.unwrap(panel.nameFieldStringValue), ObjC.unwrap(panel.title),
-    ObjC.unwrap(panel.directoryURL.path), $.NSApplication.sharedApplication.activationPolicy]);
+    ObjC.unwrap(panel.directoryURL.path), Number($.NSApplication.sharedApplication.activationPolicy)]);
 }"""
-        reply = subprocess.check_output(["/usr/bin/osascript", "-l", "JavaScript", "-e", script], timeout=30)
-        name, title, directory, policy = json.loads(reply)
+        probe = self.folder / "panel.js"
+        probe.write_text(script, encoding="utf-8")
+        command = ["/usr/bin/osascript", "-l", "JavaScript", str(probe), str(self.folder)]
+        try:
+            reply = subprocess.run(command, capture_output=True, timeout=90)
+        except subprocess.TimeoutExpired as error:
+            self.fail(f"Le panneau macOS ne répond pas : {error.stderr!r}")
+        self.assertEqual(reply.returncode, 0, reply.stderr.decode(errors="replace"))
+        name, title, directory, policy = json.loads(reply.stdout)
         self.assertEqual((name, title, policy), ("Élève.py", "Télécharger", 1))
-        self.assertTrue(Path(directory).is_absolute())
+        self.assertTrue(self.folder.samefile(directory))
 
     def test_python_text_preserves_declared_encoding_and_line_endings(self):
         target = self.folder / "élève.py"

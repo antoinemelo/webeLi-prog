@@ -1,0 +1,3 @@
+# Release signatures cover the exact bytes in Git on every platform.
+/RELEASE.json text eol=lf
+/RELEASE.sig binary
