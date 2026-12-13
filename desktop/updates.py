@@ -165,6 +165,9 @@ class Updates:
         version, digest, asset = latest()
         if digest != chosen or release.version_key(version) <= release.version_key(self.current):
             raise release.ReleaseError("La version proposée a changé. Vérifiez-la à nouveau.")
+        ready = self.installed_update()
+        if ready and ready[0] == version:
+            return
         try:
             self.shared.mkdir(parents=True, exist_ok=True)
             temp = tempfile.TemporaryDirectory(dir=self.shared)

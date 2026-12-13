@@ -141,15 +141,25 @@
     const sent = new Map(changed);
     let retry = 250;
     try {
-      const response = await fetch('/_tecd/sync', {method:'POST', body:JSON.stringify(Object.fromEntries(sent))});
-      if (!response.ok) throw Error('Enregistrement différé');
-      for (const [key, item] of sent) if (changed.get(key) === item) changed.delete(key);
+      await saveChanges(sent);
     } catch { retry = 2000; }
     finally {
       busy = false;
       if (changed.size && !timer) timer = setTimeout(flush, retry);
     }
   }
+  async function saveChanges(sent) {
+    const response = await fetch('/_tecd/sync', {method:'POST', body:JSON.stringify(Object.fromEntries(sent))});
+    if (!response.ok) throw Error((await response.json()).error || 'Enregistrement impossible.');
+    for (const [key, item] of sent) if (changed.get(key) === item) changed.delete(key);
+  }
+  window.tecSaveBeforeClose = async () => {
+    try {
+      window.TecEditor?.flush();
+      window.pythonScripts?.save();
+      while (changed.size) await saveChanges(new Map(changed));
+    } catch (error) { return error.message; }
+  };
   function sendFinal(body) {
     if (writer?.readyState === WebSocket.OPEN) {
       writer.send(body);

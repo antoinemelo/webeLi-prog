@@ -444,6 +444,9 @@ class UpdateTests(unittest.TestCase):
                 with patch.object(updates, "urlopen", return_value=io.BytesIO(raw)):
                     events = []
                     service.install(digest, lambda *event: events.append(event))
+                with patch.object(updates, "urlopen") as download:
+                    service.install(digest)
+                    download.assert_not_called()
             self.assertEqual(events[0], ("download", 0, len(raw)))
             self.assertEqual(events[-3:], [("download", len(raw), len(raw)), ("verify",), ("install",)])
             chosen = service.installed_launcher()

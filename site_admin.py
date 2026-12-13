@@ -459,7 +459,10 @@ def versions_panel(admin, csrf, candidate=None):
     ready = desktop.installed_update() if desktop else None
     label = "Version en cours" if desktop else "Version installée"
     bar = account_bar(csrf, '<a href="./?account=password">Modifier mon mot de passe</a>')
-    panel = bar + f'''<section class="admin-card"><h2>Versions et mises à jour</h2>
+    panel = bar + f'''<section class="admin-card" id="release-updates"><h2>Versions et mises à jour</h2>
+<div id="update-progress" class="notice" hidden><p role="status" id="update-status"></p>
+<progress aria-label="Progression de la mise à jour"></progress></div>
+<script src="../assets/js/desktop-update.js?v=2"></script>
 <p>{label} : <strong>{current}</strong></p>
 <form action="./" method="post">{hidden("csrf", csrf)}{hidden("action", "check_release")}
 <button>Vérifier sur GitHub</button></form>'''
@@ -478,10 +481,6 @@ def versions_panel(admin, csrf, candidate=None):
             panel += f'''<p>Version disponible : <strong>{version}</strong> · <code>{commit[:12]}</code></p>
 <form{progress_id} action="./" method="post">{hidden("action", "install_release")}{hidden("csrf", csrf)}{hidden("commit", commit)}
 <button class="primary">Installer la version {version}</button></form>'''
-            if desktop:
-                panel += '''<div id="update-progress" class="notice" hidden>
-<p role="status" id="update-status"></p><progress aria-label="Progression du téléchargement"></progress></div>
-<script defer src="../assets/js/desktop-update.js"></script>'''
     return panel + """</section><section class="admin-card"><h2>Lexiques</h2><a href="./?lexicon=edit">Gérer et mettre à jour les lexiques</a></section>
 <section class="admin-card"><h2>Explications des erreurs</h2><a href="./?diagnostics=edit">Gérer les explications des ateliers</a></section>"""
 

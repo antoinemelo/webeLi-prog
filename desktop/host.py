@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 import tec_release
 from ServeurHTTP_Web import StaticHandler, create_server
@@ -297,8 +297,8 @@ class Handler(StaticHandler):
         if files:
             scripts += '<script src="/_tecd/documents.js"></script>'
         if self.rt.window_check:
-            query = "?documents" if self.rt.window_check.name == "documents.json" else ""
-            scripts += f'<script defer src="/_tecd/check.js{query}"></script>'
+            scenario = quote(self.rt.window_check.stem, safe="")
+            scripts += f'<script defer src="/_tecd/check.js?{scenario}"></script>'
         return scripts
 
     def admin_template(self):

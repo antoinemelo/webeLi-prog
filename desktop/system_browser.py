@@ -117,7 +117,7 @@ def open_linux(url, local, result=None):
     return proc
 
 
-def open_url(url, local, result=None, open_document=None):
+def open_url(url, local, result=None, open_document=None, close_session=None):
     if sys.platform.startswith("linux"):
         return open_linux(url, local, result)
     if result:
@@ -130,7 +130,7 @@ def open_url(url, local, result=None, open_document=None):
                                    text_select=True)
     if sys.platform == "darwin":
         from desktop.mac_documents import listen
-        listen(window, open_document)
+        listen(window, open_document, close_session)
     if result:
         result.with_suffix(".moteur").write_text("Fenêtre créée, démarrage de la boucle graphique", encoding="utf-8")
         def loaded():
@@ -148,7 +148,11 @@ def open_url(url, local, result=None, open_document=None):
             if result.is_file():
                 break
             time.sleep(.2)
-        window.destroy()
+        if sys.platform == "darwin":
+            from PyObjCTools import AppHelper
+            AppHelper.callAfter(window.native.performClose_, None)
+        else:
+            window.destroy()
 
     webview.start(finish_check if result else None, gui="edgechromium" if sys.platform == "win32" else "cocoa",
                   private_mode=sys.platform == "darwin", storage_path=str(local / "fenetre"))

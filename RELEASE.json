@@ -1,6 +1,6 @@
 {
   "application": "webeLi-tec",
-  "desktop_sources": "b0da16d4abbcbbbad4ea921f04a3c4137beb974ef63849001ad56e81406f0719",
+  "desktop_sources": "cf5316cedb84283be0c8915dbbb0ea74a12ba8e365390ea248a38f8a477d9183",
   "files": {
     "ServeurFTP_Fichiers.py": "14a8355b8658c69bae24aa2ea551f4c9bc9dd9a715efc9101e7084ce2265215c",
     "ServeurHTTP_Complet.py": "5085f2b37fdc9a5afeef82a173555fbe6060aebf39fed5a45ebd2cb0072fdd93",
@@ -24,7 +24,7 @@
     "assets/css/dist/bootstrap@5.3.8/bootstrap_min.css": "8ad217347cb17f4ccaaadf8e3dd97ca6a6e0afbf3601d1b1a5f9434307717d09",
     "assets/css/dist/highlight@11.11.1/github-dark_min.css": "f891e8a5a92635306fb08f5b989a3fdabcf1a96738daabc252585814d9b4e13f",
     "assets/css/dist/highlight@11.11.1/github_min.css": "3a9a5def8b9c311e5ae43abde85c63133185eed4f0d9f67fea4b00a8308cf066",
-    "assets/css/portal.css": "63290a950885136f7122c049ec9749079d165264e5c95785f9fb3601d7a0e1b8",
+    "assets/css/portal.css": "b14c44ea796ff5d23aa53160258510f761832212bf7316074a19daab02327394",
     "assets/css/references.css": "9449805c1804371b4bed81d85bb521e65d9fb84f695b4ef31dfeaf0c4e334e21",
     "assets/css/tec-dialog.css": "08b6bcd09f01f983150bea3a880fc137bb426f7e2232e480b1e79642a5941d2e",
     "assets/exemple/boxe/contact.html": "3c06c655d4f0cc47e2c35bb0dc04e19b165dceceb73826d37ef4d518740ca3ed",
@@ -59,7 +59,7 @@
     "assets/js/contact.js": "1573adc4bc7390b5d3aab544ef9645d344e565218312f9e9a02a9422f1f7da61",
     "assets/js/dactylo.js": "76062df32fcccc67d2339d4a1f9be85de7e92b83e9a4d634f5611340afa7997c",
     "assets/js/dactylo_sync.js": "b9e379c5f298b829a657cc4ad1796429dc74886d48e923bcf5f7da1a866dbb98",
-    "assets/js/desktop-update.js": "c14c8bc3b97e689fc452495cdc4559282da22b998d2ed4312142818ddd82f6ee",
+    "assets/js/desktop-update.js": "81529b6206c1484285faec8269ad635eb7269243bfd0b27a06e7edb1beb81997",
     "assets/js/dico.js": "e50c53c95cd8bbb90892cd589f15ce57f3756a4515b4c7aba8959ab428c2c5cf",
     "assets/js/dist/bootstrap@5.3.8/bootstrap-bundle_min.js": "d1505263b4c1ce5a31ea75152a32587042fc26c9cd48cb234bba098b84898eaa",
     "assets/js/dist/brython@3.15.1/LICENSE": "e3f7e1ea7ac06a4ddb92e476bba7a37e467d3c5937082279fcaf4fe6b73d00c8",
@@ -263,10 +263,10 @@
     "merci.html": "515dd532bcb147bf787853851068a3a48b4781b368cf8227dc2b4c2a56e09ecc",
     "python_bridge.py": "015cdd61c49a78de62ccb7115088895658e1e433edf81ab1b088b24d51c06be7",
     "requirements.txt": "9044e6ecd8360ea4cd405a2f479eb6befd8e9d8342ad548a27cb409eeeea90f9",
-    "site_admin.py": "20604632bc0828aab8bc826337ebc53cf7be4dc9f74f2c4a3f0d71fc822c4e0c",
+    "site_admin.py": "5988b3467e1690272fed33aad3971700e85b3916ee8775842d722775c82a544f",
     "stats.html": "d2c8dcdcbc34a42cf9b6498c80f56a91dd0e312eda8cb56f1fa62de2992211ca",
     "tec_release.py": "d60a58bb413907033059321ac8cb442995284a4517496773d4ff8982935104b3"
   },
   "format": 1,
-  "version": "2026Q4.26"
+  "version": "2026Q4.27"
 }

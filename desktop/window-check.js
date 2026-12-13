@@ -19,7 +19,43 @@
   window.addEventListener('error', event => { if (event.message) failures.push(event.message); });
   try {
     const path = location.pathname;
-    if (document.currentScript?.src.endsWith('?documents')) {
+    const scenario = new URL(document.currentScript.src).search.slice(1);
+    if (window !== window.top) return;
+    if (scenario === 'accueil') {
+      await wait(() => path === '/' && document.querySelectorAll('a.tool').length === 6, 'six tuiles à la fermeture');
+      // A missing page-close beacon must not hold the native application open.
+      const presence = '/_tecd/page/' + crypto.randomUUID().replaceAll('-', '') + '/open';
+      if (!(await fetch(presence, {method:'POST'})).ok) throw Error('Présence de la page');
+      await report({ok:true, path, tiles:document.querySelectorAll('a.tool').length});
+      return;
+    }
+    if (scenario.startsWith('fermer-')) {
+      const lab = scenario.slice('fermer-'.length);
+      const target = '/labs/' + lab + '/';
+      if (path === '/') {
+        const tile = Array.from(document.querySelectorAll('a.tool')).find(link => link.pathname === target);
+        if (!tile) throw Error('Tuile introuvable : ' + lab);
+        tile.click();
+        return;
+      }
+      if (path !== target) throw Error('Atelier inattendu : ' + path);
+      await wait(() => document.readyState === 'complete', lab);
+      if (lab === 'dactylo') {
+        await wait(() => document.querySelector('#btnStart')?.disabled === false, 'exercice disponible');
+        document.getElementById('btnStart').click();
+        const input = document.getElementById('typingArea');
+        input.value = referenceText;
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+        if (!input.disabled) throw Error('Exercice inachevé');
+      } else {
+        await wait(() => document.getElementById('code')?.tecView, 'éditeur ' + lab);
+        const editor = document.getElementById('code').tecView;
+        editor.dispatch({changes:{from:0, to:editor.state.doc.length, insert:'brouillon ' + lab}, userEvent:'input.type'});
+      }
+      await report({ok:true, path});
+      return;
+    }
+    if (scenario === 'documents') {
       if (path !== '/labs/python/') return;
       for (const name of ['Élève A.py', 'Élève B.py']) {
         await wait(() => window.pythonScripts?.current()?.name === name, name);
@@ -33,6 +69,10 @@
       await wait(() => window.pythonScripts.current()?.name === 'Élève A.py', 'Retour au premier fichier');
       if (document.querySelectorAll('#scriptBadges [role="tab"]').length !== 2 ||
           window.pythonScripts.current().code !== '# Élève A.py\n# enregistré') throw Error('Fichier ouvert en double');
+      if (navigator.userAgent.includes('Macintosh')) {
+        const editor = document.getElementById('code').tecView;
+        editor.dispatch({changes:{from:editor.state.doc.length, insert:'\n# brouillon à la fermeture'}});
+      }
       await report({ok:true});
       return;
     }

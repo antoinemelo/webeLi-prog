@@ -108,6 +108,7 @@ button, select { cursor:pointer }
 .admin .notice { padding:.8rem 1rem; border-left:3px solid var(--accent); background:var(--tint) }
 .admin #update-progress { margin-top:1rem }
 .admin #update-status { margin:0 }
+.admin #release-updates button:disabled { opacity:.7; cursor:progress }
 .admin #update-progress progress { width:100%; height:1rem; margin-top:.5rem; accent-color:var(--accent) }
 .admin .error { color:#862f27; background:#fff0ed; border-color:#ad493e }
 

@@ -1,24 +1,45 @@
-// Read progress on the same authenticated request that installs the selected release.
+// Listen before the buttons are parsed, including on a slow first load.
 (() => {
-  const form = document.getElementById('desktop-update');
-  const box = document.getElementById('update-progress');
-  const status = document.getElementById('update-status');
-  const bar = box.querySelector('progress');
-  const button = form.querySelector('button');
+  const panel = document.getElementById('release-updates');
   const number = new Intl.NumberFormat('fr-CH', {maximumFractionDigits:1});
+  let activeButton, originalLabel;
 
-  form.addEventListener('submit', async event => {
-    if (button.disabled) { event.preventDefault(); return; }
-    button.disabled = true;
+  function unlock() {
+    activeButton.textContent = originalLabel;
+    activeButton = null;
+    for (const button of panel.querySelectorAll('button')) button.disabled = false;
+  }
+
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && activeButton) {
+      unlock();
+      document.getElementById('update-progress').hidden = true;
+    }
+  });
+
+  panel.addEventListener('submit', async event => {
+    if (activeButton) { event.preventDefault(); return; }
+    const form = event.target;
+    const checking = form.elements.namedItem('action').value === 'check_release';
+    const box = document.getElementById('update-progress');
+    const status = document.getElementById('update-status');
+    const bar = box.querySelector('progress');
+    activeButton = form.querySelector('button');
+    originalLabel = activeButton.textContent;
+    activeButton.textContent = checking ? 'Recherche en cours…' : 'Installation en cours…';
+    for (const button of panel.querySelectorAll('button')) button.disabled = true;
+    form.after(box);
     box.hidden = false;
     box.classList.remove('error');
     bar.hidden = false;
     bar.removeAttribute('value');
-    status.textContent = 'Préparation du téléchargement…';
-    if (!window.ReadableStream || !window.TextDecoder) return;
+    status.textContent = checking ? 'Recherche de la version disponible sur GitHub…' : 'Préparation du téléchargement…';
+    if (form.id !== 'desktop-update' || !window.ReadableStream || !window.TextDecoder) return;
     event.preventDefault();
     try {
-      const response = await fetch(form.action, {method:'POST', headers:{Accept:'application/x-ndjson'},
+      // The hidden field named "action" shadows HTMLFormElement.action.
+      const url = new URL(form.getAttribute('action'), document.baseURI);
+      const response = await fetch(url, {method:'POST', headers:{Accept:'application/x-ndjson'},
         body:new URLSearchParams(new FormData(form))});
       if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/x-ndjson')) {
         throw Error('La demande a échoué. Vérifiez votre session Admin.');
@@ -36,10 +57,14 @@
           if (stage === 'error') throw Error(error);
           if (stage === 'done') {
             status.textContent = 'Mise à jour installée.';
-            location.replace(new URL('./?versions=1&installed=1', form.action));
+            location.replace(new URL('./?versions=1&installed=1', url));
             return;
           }
           if (stage === 'download') {
+            if (received === 0) {
+              status.textContent = 'Connexion au serveur de téléchargement…';
+              continue;
+            }
             bar.max = total;
             bar.value = received;
             const percent = Math.floor(received / total * 100);
@@ -55,7 +80,7 @@
       box.classList.add('error');
       bar.hidden = true;
       status.textContent = error.message;
-      button.disabled = false;
+      unlock();
     }
   });
 })();

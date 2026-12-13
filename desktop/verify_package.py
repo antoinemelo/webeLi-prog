@@ -43,14 +43,37 @@ def stop(proc):
             proc.wait()
 
 
-def verify_documents(program, base):
+def verify_mac_close_buttons(program, base):
+    local = base / "session bouton rouge"
+    data = base / "travaux bouton rouge"
+    keys = {"html": "html_editor_code_v1", "javascript": "js_editor_code_v1", "markdown": "md_editor_code_v1",
+            "python": "py_editor_code_v1", "sql": "sql_editor_code_v3", "dactylo": "typing_scores"}
+    for screen in ("accueil", *keys):
+        receipt = base / ("accueil.json" if screen == "accueil" else f"fermer-{screen}.json")
+        subprocess.run([str(program), "--donnees", str(data), "--verifier-fenetre", str(receipt)],
+                       env=dict(os.environ, TEC_SESSION_DIR=str(local)), check=True, timeout=60)
+        report = json.loads(receipt.read_bytes())
+        expected = {"ok": True, "path": "/", "tiles": 6} if screen == "accueil" else {"ok": True, "path": f"/labs/{screen}/"}
+        if report != expected or any(local.glob("session-*.json")):
+            raise RuntimeError(f"Fermeture incomplète depuis {screen} · {report}")
+        if screen != "accueil":
+            saved = json.loads((data / "travaux.tec.json").read_bytes())["storage"].get(keys[screen])
+            if screen == "dactylo":
+                if not any(score["rate"] == 0 for score in json.loads(saved or "{}").values()):
+                    raise RuntimeError("Score de Dactylo absent après fermeture.")
+            elif saved != f"brouillon {screen}":
+                raise RuntimeError(f"Brouillon de {screen} absent après fermeture.")
+        print(f"Bouton rouge vérifié depuis {screen}.", flush=True)
+
+
+def verify_documents(program, base, local, data):
     receipt = base / "documents.json"
     # Finder can supply decomposed characters even for a name created in NFC.
     first = base / unicodedata.normalize("NFD", "Élève A.py")
     second = base / "Élève B.py"
     for path in (first, second):
         path.write_bytes(("# " + unicodedata.normalize("NFC", path.name)).encode())
-    env = dict(os.environ, TEC_SESSION_DIR=str(base / "profil documents"), TEC_DONNEES=str(base / "données documents"))
+    env = dict(os.environ, TEC_SESSION_DIR=str(local), TEC_DONNEES=str(data))
     cold = [str(program), "--verifier-fenetre", str(receipt), "--", str(first)]
     warm = [str(program), "--"]
     if sys.platform == "darwin":
@@ -76,6 +99,12 @@ def verify_documents(program, base):
             subprocess.run([*warm, str(second if path == first else first)], env=env, check=True, timeout=30)
         if process.wait(timeout=40) or not json.loads(receipt.read_bytes())["ok"]:
             raise RuntimeError("Échec du contrôle des fichiers Python.")
+        if sys.platform == "darwin":
+            saved = json.loads((data / "travaux.tec.json").read_bytes())["storage"]
+            if (any(local.glob("session-*.json"))
+                    or not saved.get("py_editor_code_v1", "").endswith("# brouillon à la fermeture")
+                    or not first.read_bytes().endswith("# enregistré".encode())):
+                raise RuntimeError("La fermeture par le bouton rouge n’a pas libéré la session ou conservé le brouillon Python.")
     finally:
         stop(process)
 
@@ -98,18 +127,24 @@ def verify(program):
                 raise RuntimeError(f"Script Debian absent ou non exécutable : {script}")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         base = Path(tmp)
-        verify_documents(program, base)
+        local = base / "session fenêtre"
+        data = base / "travaux fenêtre"
+        if sys.platform == "darwin":
+            verify_mac_close_buttons(program, base)
+            verify_documents(program, base, local, data)
+        else:
+            verify_documents(program, base, base / "profil documents", base / "données documents")
         policies = base / "comptes"
         policies.mkdir()
         password = secrets.token_urlsafe(18)
         receipt = base / "fenetre.json"
-        env = dict(os.environ, TEC_SESSION_DIR=str(base / "session fenêtre"))
+        env = dict(os.environ, TEC_SESSION_DIR=str(local))
         command = [str(program)]
         if sys.platform == "darwin":
             command = ["/usr/bin/open", "-W", "-n", str(program.parents[2]), "--env",
                        "TEC_SESSION_DIR=" + env["TEC_SESSION_DIR"], "--args"]
         try:
-            subprocess.run([*command, "--donnees", str(base / "travaux fenêtre"), "--postes", str(policies),
+            subprocess.run([*command, "--donnees", str(data), "--postes", str(policies),
                             "--verifier-fenetre", str(receipt)], env=env, check=True, timeout=200)
         except subprocess.SubprocessError as error:
             stage = receipt.with_suffix(".etape")

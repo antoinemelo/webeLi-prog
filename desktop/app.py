@@ -1,5 +1,6 @@
 """Lance les ateliers dans le navigateur par défaut du poste."""
 import argparse
+from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ from pathlib import Path
 import ssl
 import subprocess
 import sys
+import threading
 import time
 from http.client import HTTPConnection, HTTPException
 
@@ -111,7 +113,7 @@ def open_workspace(folder, local, marker, version, args):
             notice.destroy()
 
 
-def launch(url, receipt, local, result=None, open_document=None):
+def launch(url, receipt, local, result=None, open_document=None, close_session=None):
     if receipt:
         tec_release.write(receipt, url.encode(), 0o600)
     elif result and sys.platform == "darwin":
@@ -119,11 +121,11 @@ def launch(url, receipt, local, result=None, open_document=None):
         with result.with_suffix(".trace").open("w") as trace:
             faulthandler.dump_traceback_later(45, repeat=True, file=trace)
             try:
-                system_browser.open_url(url, local, result, open_document)
+                system_browser.open_url(url, local, result, open_document, close_session)
             finally:
                 faulthandler.cancel_dump_traceback_later()
     else:
-        system_browser.open_url(url, local, result, open_document)
+        system_browser.open_url(url, local, result, open_document, close_session)
 
 
 def main():
@@ -227,7 +229,24 @@ def main():
         policies = Path(args.postes or os.environ.get("TEC_POSTES") or settings.get("policies") or
                         (shared if shared.is_dir() else local / "comptes"))
         runtime = Runtime(local, bundle, workspace, policies, updates)
-        try:
+        with ExitStack() as session:
+            session.callback(runtime.close)
+            session.callback(marker.unlink, missing_ok=True)
+
+            def close_session(retry):
+                if not updates.installing.acquire(blocking=False):
+                    def wait_for_update():
+                        with updates.installing:
+                            pass
+                        retry()
+                    threading.Thread(target=wait_for_update, daemon=True).start()
+                    return False
+                try:
+                    session.close()
+                finally:
+                    updates.installing.release()
+                return True
+
             runtime.window_check = args.verifier_fenetre
             runtime.check_stage("Ouverture du moteur du poste")
             tec_release.write(marker, json.dumps([runtime.port, runtime.reopen_key]).encode(), 0o600)
@@ -240,16 +259,14 @@ def main():
                 root.mainloop()
             else:
                 url = runtime.open_python(args.document, reuse=False) if args.document else runtime.invitation()
-                launch(url, args.session_file, local, args.verifier_fenetre, runtime.open_python)
-                if sys.platform == "darwin" and not args.session_file:
+                launch(url, args.session_file, local, args.verifier_fenetre, runtime.open_python, close_session)
+                native_mac = sys.platform == "darwin" and not args.session_file
+                if native_mac:
                     runtime.native_windows_closed()
                 if args.verifier_fenetre and not args.verifier_fenetre.is_file():
                     raise OSError("La fenêtre a quitté avant la fin du contrôle.")
-                while not args.verifier_fenetre and not runtime.finished():
+                while (native_mac or not args.verifier_fenetre) and not runtime.finished():
                     time.sleep(1)
-        finally:
-            marker.unlink(missing_ok=True)
-            runtime.close()
     except (OSError, ValueError, KeyError, subprocess.SubprocessError, tec_release.ReleaseError) as exc:
         if args.session_file or args.verifier_fenetre:
             raise

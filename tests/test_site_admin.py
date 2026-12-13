@@ -301,6 +301,49 @@ class AdminTests(unittest.TestCase):
         self.assertEqual([e["stage"] for e in events], ["prepare", "download", "verify", "install", "done"])
         self.assertEqual((events[1]["received"], events[1]["total"]), (10, 20))
 
+    @unittest.skipUnless(os.environ.get("PLAYWRIGHT_MODULE"), "Navigateur de validation Playwright")
+    def test_admin_gets_feedback_before_the_update_request_reaches_the_server(self):
+        self.admin.updates = service = Mock()
+        service.installed_update.return_value = None
+        service.check.return_value = ("a" * 64, {"version": "2026Q4.1"})
+        self.login()
+        script = """
+const assert = require('node:assert/strict');
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE);
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE});
+  try {
+    const context = await browser.newContext();
+    const [name, value] = process.env.TEC_TEST_COOKIE.split('=');
+    await context.addCookies([{url:process.env.TEC_TEST_ORIGIN, name, value}]);
+    const page = await context.newPage();
+    await page.goto(process.env.TEC_TEST_ORIGIN + '/admin/');
+    for (const action of ['check_release', 'install_release']) {
+      const form = page.locator('form').filter({has:page.locator('input[value="' + action + '"]')});
+      const request = page.waitForRequest(req => req.method() === 'POST'
+        && new URLSearchParams(req.postData()).get('action') === action);
+      const feedback = await form.evaluate(el => {
+        const button = el.querySelector('button');
+        button.click();
+        el.requestSubmit();
+        const bar = document.querySelector('#update-progress progress');
+        return {locked:button.disabled, waiting:bar.getBoundingClientRect().width > 0 && !bar.hasAttribute('value'),
+          message:document.getElementById('update-status').textContent};
+      });
+      assert(feedback.locked && feedback.waiting);
+      assert.match(feedback.message, action === 'check_release' ? /Recherche/ : /Préparation/);
+      assert.equal(new URL((await request).url()).pathname, '/admin/');
+      if (action === 'check_release') await page.locator('#desktop-update').waitFor();
+    }
+    await page.waitForURL('**/?versions=1&installed=1');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exit(1); });
+"""
+        env = dict(os.environ, TEC_TEST_ORIGIN=self.origin, TEC_TEST_COOKIE=self.cookie)
+        subprocess.run(["node", "-e", script], env=env, check=True, timeout=45)
+        service.check.assert_called_once()
+        service.install.assert_called_once()
+
     def test_insecure_network_and_untrusted_proxy(self):
         check = self.admin.request_origin
         self.assertIsNone(check("127.0.0.1", "192.168.1.7", None))
