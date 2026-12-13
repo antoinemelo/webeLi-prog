@@ -50,8 +50,26 @@ def verify(program):
         password = secrets.token_urlsafe(18)
         receipt = base / "fenetre.json"
         env = dict(os.environ, TEC_SESSION_DIR=str(base / "session fenêtre"))
-        subprocess.run([str(program), "--donnees", str(base / "travaux fenêtre"), "--postes", str(policies),
-                        "--verifier-fenetre", str(receipt)], env=env, check=True, timeout=215)
+        command = [str(program)]
+        if sys.platform == "darwin":
+            command = ["/usr/bin/open", "-W", "-n", str(program.parents[2]), "--env",
+                       "TEC_SESSION_DIR=" + env["TEC_SESSION_DIR"], "--args"]
+        try:
+            subprocess.run([*command, "--donnees", str(base / "travaux fenêtre"), "--postes", str(policies),
+                            "--verifier-fenetre", str(receipt)], env=env, check=True, timeout=200)
+        except subprocess.SubprocessError as error:
+            stage = receipt.with_suffix(".etape")
+            details = stage.read_text(encoding="utf-8") if stage.is_file() else "Initialisation du lanceur"
+            backend = receipt.with_suffix(".moteur")
+            if backend.is_file():
+                details += " · " + backend.read_text(encoding="utf-8")
+            trace = receipt.with_suffix(".trace")
+            if trace.is_file():
+                details += "\n" + trace.read_text(encoding="utf-8", errors="replace")[-3500:]
+            raise RuntimeError("Dernière étape de la fenêtre TECd : " + details) from error
+        if not receipt.is_file():
+            stage = receipt.with_suffix(".etape")
+            raise RuntimeError("Fenêtre fermée avant validation · " + (stage.read_text() if stage.is_file() else "démarrage"))
         report = json.loads(receipt.read_text(encoding="utf-8"))
         if not report["ok"]:
             raise RuntimeError(f"Fenêtre native : {report}")

@@ -120,18 +120,32 @@ def open_linux(url, local, result=None):
 def open_url(url, local, result=None):
     if sys.platform.startswith("linux"):
         return open_linux(url, local, result)
+    if result:
+        result.with_suffix(".moteur").write_text("Import de la fenêtre native", encoding="utf-8")
     import webview
 
     webview.settings["ALLOW_DOWNLOADS"] = True
     webview.settings["ALLOW_FILE_URLS"] = False
     window = webview.create_window("TECd", url, width=1100, height=760, min_size=(500, 400),
                                    text_select=True)
+    if result:
+        result.with_suffix(".moteur").write_text("Fenêtre créée, démarrage de la boucle graphique", encoding="utf-8")
+        def loaded():
+            try:
+                details = window.evaluate_js(
+                    "JSON.stringify({page:location.hostname+location.pathname.replace(/open.*/, 'open'),"
+                    "ready:document.readyState,title:document.title,tiles:document.querySelectorAll('a.tool').length})")
+                result.with_suffix(".moteur").write_text(str(details), encoding="utf-8")
+            except Exception:
+                pass  # A document may already be navigating when the notification arrives.
+        window.events.loaded += loaded
+
     def finish_check():
-        for _ in range(900):
+        for _ in range(500):
             if result.is_file():
                 break
             time.sleep(.2)
         window.destroy()
 
     webview.start(finish_check if result else None, gui="edgechromium" if sys.platform == "win32" else "cocoa",
-                  private_mode=False, storage_path=str(local / "fenetre"))
+                  private_mode=sys.platform == "darwin", storage_path=str(local / "fenetre"))
