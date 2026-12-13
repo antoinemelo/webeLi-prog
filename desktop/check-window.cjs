@@ -34,6 +34,10 @@ async function connect(page) {
   const pending = new Map();
   socket.onmessage = ({data}) => {
     const msg = JSON.parse(data);
+    if (msg.method === 'Page.javascriptDialogOpening' && msg.params.type === 'beforeunload') {
+      socket.send(JSON.stringify({id:++serial, method:'Page.handleJavaScriptDialog', params:{accept:true}}));
+      return;
+    }
     if (!pending.has(msg.id)) return;
     pending.get(msg.id)(msg);
     pending.delete(msg.id);
@@ -57,9 +61,11 @@ async function connect(page) {
       if (await js(expression)) return;
       await sleep(200);
     }
-    throw Error('Attente expirée : ' + expression);
+    const state = await js("({page:location.pathname,ready:document.readyState,title:document.title,editor:!!document.querySelector('#code')})");
+    throw Error('Attente expirée : ' + expression + ' · ' + JSON.stringify(state));
   };
   const closePage = () => socket.send(JSON.stringify({id:++serial, method:'Page.close'}));
+  await call('Page.enable');
   return {socket, call, js, until, closePage};
 }
 
@@ -141,7 +147,7 @@ async function connect(page) {
       }
     }
     console.log('Six ateliers vérifiés dans le navigateur du poste.');
-    await until("!!navigator.serviceWorker.controller");
+    await until("document.documentElement.dataset.tecWriter === 'ready'");
     await js("addEventListener('pagehide', () => { localStorage.setItem('tec-fermeture','dernière frappe'); localStorage.setItem('tec-long','x'.repeat(180000)); })");
     closePage();
   }finally{socket.close();}

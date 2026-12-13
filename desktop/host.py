@@ -15,6 +15,8 @@ from ServeurHTTP_Web import StaticHandler, create_server
 from desktop import accounts
 from site_admin import AdminError, MIN_PASSWORD_LENGTH, hidden
 from desktop.workspace import MAX_BYTES, REFERENCES
+from websockets.exceptions import ConnectionClosed
+from websockets.sync.server import serve
 
 
 class Runtime:
@@ -45,8 +47,37 @@ class Runtime:
         self.tokens = {host: secrets.token_urlsafe(32) for host in ("localhost", "127.0.0.1")}
         self.cookie = f"TECd_{self.port}"
         self.policies = policies
+        self.writer = serve(self.receive_final_edits, "127.0.0.1", 0, max_size=MAX_BYTES,
+                            origins=[f"http://127.0.0.1:{self.port}"], compression=None,
+                            process_request=self.authorize_writer)
+        self.writer_port = self.writer.socket.getsockname()[1]
+        self.writer_thread = threading.Thread(target=self.writer.serve_forever, daemon=True)
+        self.writer_thread.start()
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
+
+    def authorize_writer(self, connection, request):
+        if (request.path != "/travaux" or request.headers.get("Host") != f"127.0.0.1:{self.writer_port}"
+                or not self.has_session(request.headers.get("Cookie", ""), "127.0.0.1")):
+            return connection.respond(403, "Session inconnue.")
+
+    def has_session(self, cookie, host):
+        try:
+            jar = SimpleCookie()
+            jar.load(cookie)
+            entry = jar.get(self.cookie)
+            return entry and secrets.compare_digest(entry.value.encode(), self.tokens[host].encode())
+        except (CookieError, ValueError):
+            return False
+
+    def receive_final_edits(self, connection):
+        try:
+            for message in connection:
+                self.sync(json.loads(message))
+        except ConnectionClosed:
+            pass
+        except (ValueError, OSError):
+            connection.close(1011, "Enregistrement impossible")
 
     def set_policy_folder(self, directory):
         path = accounts.account_path(directory)
@@ -120,6 +151,8 @@ class Runtime:
                 raise
 
     def close(self):
+        self.writer.shutdown()
+        self.writer_thread.join()
         self.server.shutdown()
         self.thread.join()
         self.server.server_close()
@@ -156,14 +189,7 @@ class Handler(StaticHandler):
             return False
         if self.command == "GET" and self.route.startswith("/_tecd/open/"):
             return True
-        try:
-            jar = SimpleCookie()
-            jar.load(self.headers.get("Cookie", ""))
-            entry = jar.get(self.rt.cookie)
-            valid = entry and secrets.compare_digest(entry.value.encode(), self.rt.tokens[self.host].encode())
-        except (CookieError, ValueError):
-            valid = False
-        if not valid:
+        if not self.rt.has_session(self.headers.get("Cookie", ""), self.host):
             self.send_error(403)
             return False
         return True
@@ -227,7 +253,8 @@ class Handler(StaticHandler):
             cookie = f"{self.rt.cookie}={self.rt.tokens[self.host]}; Path=/; HttpOnly; SameSite=Lax"
             return self.redirect("/admin/" if self.host == "localhost" else "/_tecd/start", cookie)
         if self.route == "/_tecd/runtime.js":
-            return self.reply(Path(__file__).with_name("browser.js").read_bytes(), "text/javascript; charset=utf-8")
+            script = Path(__file__).with_name("browser.js").read_bytes()
+            return self.reply(script.replace(b"__WRITER_PORT__", str(self.rt.writer_port).encode()), "text/javascript; charset=utf-8")
         if self.host == "127.0.0.1":
             if self.is_admin_path():
                 mode = self.headers.get("Sec-Fetch-Mode")

@@ -60,7 +60,7 @@ def build(output, preview):
             if notice.is_file():
                 shutil.copyfile(notice, licenses / (component + ".txt"))
         import importlib.metadata
-        for package in ("cryptography", "cffi", "certifi", "PyInstaller"):
+        for package in ("cryptography", "cffi", "certifi", "websockets", "PyInstaller"):
             dist = importlib.metadata.distribution(package)
             for path in dist.files or []:
                 if not any(word in path.name.lower() for word in ("license", "copying", "notice", "credits", "attribution")):
