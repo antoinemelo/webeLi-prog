@@ -351,12 +351,12 @@
 		window.addEventListener('load', ()=>{ buildDict(); });
 
       function restore() {
-        window.pythonScripts.restore(initialTemplate(), readCodeFromURL());
+        return window.pythonScripts.restore(initialTemplate(), readCodeFromURL());
       }
 
-      function resetEditor() {
+      async function resetEditor() {
         if (window.pythonScripts.busy()) return;
-        if (!window.confirm('Réinitialiser le script actif ? Son contenu sera remplacé.')) return;
+        if (!await TecDialog.confirm('Réinitialiser le script actif ? Son contenu sera remplacé.')) return;
         window.pythonScripts.reset();
       }
 
@@ -408,7 +408,7 @@
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       workspace.saved(text, filename);
     } catch (error) {
-      window.alert(error.message);
+      await TecDialog.alert(error.message);
     } finally {
       workspace.endFileOperation();
     }
@@ -716,7 +716,7 @@
           if (!file) return;
           await workspace.openFile(file, handle);
         } catch (error) {
-          if (error?.name !== 'AbortError') window.alert(error.message);
+          if (error?.name !== 'AbortError') await TecDialog.alert(error.message);
         } finally {
           workspace.endFileOperation();
         }
@@ -743,7 +743,7 @@
           await writable.close();
           workspace.saved(text, handle.name, handle, await workshopFileVersions.afterWrite(handle));
         } catch (error) {
-          if (error?.name !== 'AbortError') window.alert('Échec de l’enregistrement : ' + error.message);
+          if (error?.name !== 'AbortError') await TecDialog.alert('Échec de l’enregistrement : ' + error.message);
         } finally {
           workspace.endFileOperation();
         }
@@ -758,7 +758,7 @@
 		  const url = makeShareURL(ta.value);
 
 		  if (url.length > 1800) {
-			const cont = confirm(
+			const cont = await TecDialog.confirm(
 			  "/!\\ Votre script est assez long; le lien sera volumineux et pourrait ne pas fonctionner dans tous les navigateurs.\n\n" +
 			  "Voulez-vous quand même créer le lien ?"
 			);
@@ -770,10 +770,10 @@
 		  try {
 		    if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
 		    await navigator.clipboard.writeText(text);
-		    alert(type === 'iframe' ? 'Code iframe copié dans le presse-papiers !' : 'Lien copié dans le presse-papiers !');
+		    await TecDialog.alert(type === 'iframe' ? 'Code iframe copié dans le presse-papiers !' : 'Lien copié dans le presse-papiers !');
 		  } catch (_) {
 		    // The school HTTP network may not expose the Clipboard API.
-		    window.prompt(type === 'iframe' ? 'Copiez ce code iframe :' : 'Copiez ce lien :', text);
+		    await TecDialog.prompt(type === 'iframe' ? 'Copiez ce code iframe :' : 'Copiez ce lien :', text);
 		  }
 		}
 
@@ -784,7 +784,7 @@
 		  const url = makeShareURL(ta.value);
 
 		  if (url.length > 1800) {
-			const cont = confirm(
+			const cont = await TecDialog.confirm(
 			  "/!\\ Votre script est assez long; le lien sera volumineux et pourrait ne pas fonctionner dans tous les navigateurs.\n\n" +
 			  "Voulez-vous quand même créer le lien ?"
 			);

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+  <link rel="stylesheet" href="../assets/css/tec-dialog.css">
+  <script src="../assets/js/tec-dialog.js"></script>
   <link rel="icon" href="../assets/images/tec-favicon.ico" sizes="16x16 32x32 48x48 64x64">
   <link rel="icon" href="../assets/images/tec-domino.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="../assets/images/tec-touch.png">
@@ -56,7 +58,7 @@ window.onload = function () {
     if (code.length === 4) {
       window.location.href = "?school=" + encodeURIComponent(code);
     } else {
-      alert("Le code est incorrect.");
+      TecDialog.alert("Le code est incorrect.");
     }
   };
 };

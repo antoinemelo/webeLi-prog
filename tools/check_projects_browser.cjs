@@ -1,3 +1,4 @@
+const tecDialogs = require('./tec-dialog-browser.cjs');
 const editor = require('./editor-browser.cjs');
 // Set WORKSHOP_BASE_URL to verify a deployment; profiles contain test data only.
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -15,7 +16,7 @@ const fs = require('node:fs/promises');
     const context = await browser.newContext({viewport: {width: 1365, height: 960}, locale: 'fr-CH'});
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(`${lab}: ${error.message}`));
-    page.on('dialog', dialog => dialog.accept(dialog.type() === 'prompt' ? 'style.css' : undefined));
+    await tecDialogs(page, dialog => dialog.accept(dialog.type() === 'prompt' ? 'style.css' : undefined));
     await page.route('**/*', route => new URL(route.request().url()).origin === origin
       ? route.continue() : route.fulfill({status: 200, body: '{}'}));
     // Exercise the portable import/download flow on HTTP and HTTPS alike.
@@ -81,7 +82,7 @@ const fs = require('node:fs/promises');
     await ht.first().click();
     assert.equal(await html.locator('#fileTabsCss [aria-selected="true"]').textContent(), 'style-2.css');
     assert.equal(await editor(html, '.tab-pane.active .css-text-file').inputValue(), 'h1 {color:purple}');
-    await click(html, 'reset');
+    await click(html, 'reset'); await tecDialogs.settled(html);
     assert.equal(await html.locator('#fileTabsCss [role="tab"]').count(), 2);
     // Restore two equal script filenames to exercise ZIP collisions.
     await html.evaluate(() => workshopDocuments.loaded('<h1>Premier actuel</h1>', 'same.html'));
@@ -224,7 +225,7 @@ const fs = require('node:fs/promises');
     await sql.screenshot({path: '/tmp/tec-sql-project-desktop.png', fullPage: true});
     await sql.setViewportSize({width: 390, height: 844});
     await sql.screenshot({path: '/tmp/tec-sql-project-mobile.png', fullPage: true});
-    await click(sql, 'resetDB'); await idle(sql);
+    await click(sql, 'resetDB'); await tecDialogs.settled(sql); await idle(sql);
     assert.equal(await st.count(), 3);
     assert.equal(await sql.evaluate(() => db.exec("SELECT name FROM sqlite_master WHERE name='test'").length), 0);
     const dbChooser = sql.waitForEvent('filechooser');

@@ -218,11 +218,11 @@
   new MutationObserver(refreshLabels).observe(document.documentElement, {attributes: true, attributeFilter: ['lang']});
   window.addEventListener('pagehide', save);
 
-  function newFile() {
-    const answer = window.prompt(message('pyNamePrompt'), 'essai.txt');
+  async function newFile() {
+    const answer = await TecDialog.prompt(message('pyNamePrompt'), 'essai.txt');
     if (answer === null) return;
     const name = answer.trim();
-    if (!validName(name)) return window.alert(message('pyInvalidName'));
+    if (!validName(name)) return TecDialog.alert(message('pyInvalidName'));
     if (files.has(name)) {
       openFile(name);
       return;
@@ -239,12 +239,12 @@
     try {
       for (const file of picker.files) {
         if (!validName(file.name)) throw new Error(message('pyInvalidName'));
-        if (files.has(file.name) && !window.confirm(`${message('pyReplaceFile')} ${file.name} ?`)) continue;
+        if (files.has(file.name) && !await TecDialog.confirm(`${message('pyReplaceFile')} ${file.name} ?`)) continue;
         const text = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
         put(file.name, text);
       }
     } catch (error) {
-      window.alert(`${message('pyImportError')}\n${error.message}`);
+      await TecDialog.alert(`${message('pyImportError')}\n${error.message}`);
     } finally {
       picker.value = '';
     }
@@ -259,12 +259,12 @@
       const data = [...files].map(([name, text]) => ({name, data: text}));
       await WorkshopProject.download({scripts, files: data, extension: 'py', filename: 'atelier-python.zip'});
     } catch (error) {
-      window.alert(error.message);
+      await TecDialog.alert(error.message);
     }
   });
-  document.getElementById('deleteTextFile').addEventListener('click', () => {
-    if (selected === null || !window.confirm(`${message('pyDeleteConfirm')} ${selected} ?`)) return;
+  document.getElementById('deleteTextFile').addEventListener('click', async () => {
     const name = selected;
+    if (name === null || !await TecDialog.confirm(`${message('pyDeleteConfirm')} ${name} ?`)) return;
     files.delete(name);
     closeFile(name);
   });

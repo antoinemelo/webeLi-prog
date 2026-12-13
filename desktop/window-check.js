@@ -48,6 +48,13 @@
       }
     } else if (path === '/labs/dactylo/') {
       await wait(() => document.querySelector('#btnStart')?.disabled === false, 'exercice 00a');
+      const notice = TecDialog.alert('TECd');
+      await wait(() => document.querySelector('.tec-dialog[open]'), 'message TEC');
+      const box = document.querySelector('.tec-dialog[open]');
+      const titles = {fr:'TEC nous dit :', en:'TEC tells us:', de:'TEC sagt uns:'};
+      if (box.querySelector('h2').textContent !== titles[document.documentElement.lang]) throw Error('Titre du message TEC');
+      box.querySelector('[type=submit]').click();
+      await notice;
       await databaseReady();
       location.assign('/labs/sql/');
     } else if (path === '/labs/sql/') {

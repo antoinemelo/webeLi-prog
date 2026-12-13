@@ -338,7 +338,7 @@ function syncHighlight(){ if (document.getElementById('code')?.tecView) return;
     function computeFilename(){ const first=(codeEl.value.split('\n')[0]||'').trim(); const m=first.match(/^\s*--\s*([^/]+?)\s*\/\s*(.+?)\s*$/); if(m){ const name=m[1].replace(/[^\p{L}\p{N}\-_. ]/gu,'').replace(/\s+/g,''); const subj=m[2].replace(/[^\p{L}\p{N}\-_. ]/gu,'').replace(/\s+/g,''); if(name&&subj) return `${name}_${subj}_${sqlformatDateYYYYMMDD(new Date())}.sql`; } return `TP_${sqlformatDateYYYYMMDD(new Date())}.sql`; }
     function persist(){ window.workshopDocuments?.save(); }
     function restore(){
-      createWorkshopDocuments({prefix: 'sql_editor', legacyVersion: 'v3', title: 'SQL', extension: 'sql',
+      return createWorkshopDocuments({prefix: 'sql_editor', legacyVersion: 'v3', title: 'SQL', extension: 'sql',
         template: initialTemplate(), filename: computeFilename, openId: 'openSQL', saveId: 'saveSQL',
         saveAsId: 'saveSQLAs', panelId: 'editorWrap', projectName: 'sql',
         accept: '.sql,.txt,text/sql,text/plain', mime: 'text/sql;charset=utf-8',
@@ -541,7 +541,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
           exportDB();
         }
       }catch(err){
-        if(String(err?.name||'')!=='AbortError') alert("Échec de l'enregistrement .sqlite");
+        if(String(err?.name||'')!=='AbortError') await TecDialog.alert("Échec de l'enregistrement .sqlite");
       }
     }
 
@@ -551,7 +551,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
         const handle=await chooseDBHandle(defaultDBFilename());
         await writeDBToHandle(handle);
       }catch(err){
-        if(String(err?.name||'')!=='AbortError') alert("Échec de l'enregistrement sous .sqlite");
+        if(String(err?.name||'')!=='AbortError') await TecDialog.alert("Échec de l'enregistrement sous .sqlite");
       }
     }
 
@@ -563,8 +563,8 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
     document.getElementById('exportDB').addEventListener('click', exportDB);
 
     // Bouton Charger base scolaire (remplace la base courante)
-	document.getElementById('seedSchool').addEventListener('click', () => workshopDocuments.operation(() => {
-	  if(!confirm('Remplacer la base actuelle par la base scolaire Th_Ex ? (les données non enregistrées seront perdues)'))
+	document.getElementById('seedSchool').addEventListener('click', () => workshopDocuments.operation(async () => {
+	  if(!await TecDialog.confirm('Remplacer la base actuelle par la base scolaire Th_Ex ? (les données non enregistrées seront perdues)'))
 		return;
 
 	  replaceDatabase(undefined, 'Base scolaire (Th_Ex)');
@@ -649,8 +649,8 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
     }));
 
     // Resetting a script leaves the shared database intact. Database reset is explicit.
-    document.getElementById('resetDB').addEventListener('click', () => workshopDocuments.operation(() => {
-      if (!confirm(workshopMessage('sqlResetDBConfirm'))) return;
+    document.getElementById('resetDB').addEventListener('click', () => workshopDocuments.operation(async () => {
+      if (!await TecDialog.confirm(workshopMessage('sqlResetDBConfirm'))) return;
       replaceDatabase(undefined, 'Session (base vide)');
     }));
 
@@ -826,7 +826,7 @@ INSERT INTO ABSENCES(eleve_id,date,motif) VALUES (2,'2024-09-18','Maladie'),(4,'
 
 function loadDB(dbKey, dbLabel, exampleSQL){
   return workshopDocuments.operation(async () => {
-  if(!confirm(`Remplacer la base actuelle par un snapshot de la base ${dbLabel} ? (les données non enregistrées seront perdues)`))
+  if(!await TecDialog.confirm(`Remplacer la base actuelle par un snapshot de la base ${dbLabel} ? (les données non enregistrées seront perdues)`))
     return;
 
   outEl.innerHTML = `<div class="text-secondary">>&nbsp;Téléchargement de ${dbLabel} en cours...</div>`;
@@ -896,7 +896,7 @@ document.getElementById('loadVisits').addEventListener('click', e=>{
     window.addEventListener('beforeunload', persist);
 
     // Init
-    window.addEventListener('load', async ()=>{ restore(); buildDict(); await workshopDocuments.operation(initDB); });
+    window.addEventListener('load', async ()=>{ await restore(); buildDict(); await workshopDocuments.operation(initDB); });
 
 
 

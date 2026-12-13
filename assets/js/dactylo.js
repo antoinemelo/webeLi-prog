@@ -958,7 +958,7 @@ document.getElementById("userFileInput").addEventListener("change", function() {
 
 function readUserFile(file) {
   if (!file || (file.type !== "text/plain" && !/\.txt$/i.test(file.name))) {
-    alert("Veuillez sélectionner un fichier .txt");
+    TecDialog.alert("Veuillez sélectionner un fichier .txt");
     return;
   }
 

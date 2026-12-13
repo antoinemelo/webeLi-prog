@@ -741,12 +741,20 @@ class FileWebHandler(SimpleHTTPRequestHandler):
         f.write("</div></div>")
 
         f.write(f"""
-<form id="actionForm" method="POST" enctype="multipart/form-data" action="{html.escape(enc_path)}" class="d-none">
+<dialog id="file-action" aria-labelledby="action-title" aria-describedby="action-message" class="rounded-3 border-0 p-4">
+<h2 id="action-title" class="h5">TEC nous dit :</h2>
+<form id="actionForm" method="POST" enctype="multipart/form-data" action="{html.escape(enc_path)}">
+  <label id="action-message" for="af_newname" class="d-block mb-2"></label>
   <input type="hidden" name="action" id="af_action" value="">
   <input type="hidden" name="rel" id="af_rel" value="">
-  <input type="hidden" name="newname" id="af_newname" value="">
+  <input type="text" name="newname" id="af_newname" class="form-control" autocomplete="off">
   <input type="hidden" name="u" id="af_u" value="">
+  <div class="d-flex justify-content-end gap-2 mt-3">
+    <button type="button" id="action-cancel" class="btn btn-outline-secondary">Annuler</button>
+    <button type="submit" class="btn btn-primary">OK</button>
+  </div>
 </form>
+</dialog>
 """)
 
         f.write("<div class='glass p-3'>")
@@ -981,26 +989,23 @@ class FileWebHandler(SimpleHTTPRequestHandler):
   const af_rel = document.getElementById("af_rel");
   const af_newname = document.getElementById("af_newname");
 
-  window.renameItem = function(rel){
-    const current = rel || "";
-    const nn = prompt("Nouveau nom pour : " + current, current);
-    if (!nn) return;
-    af_action.value = "rename";
-    af_rel.value = current;
-    af_newname.value = nn;
-    renderUser();
-    af.submit();
-  };
-
-  window.deleteItem = function(rel){
-    const current = rel || "";
-    if (!confirm("Supprimer : " + current + " ?")) return;
-    af_action.value = "delete";
-    af_rel.value = current;
-    af_newname.value = "";
-    renderUser();
-    af.submit();
-  };
+  const dialog = document.getElementById("file-action");
+  const cancel = document.getElementById("action-cancel");
+  cancel.onclick = () => dialog.close();
+  af.addEventListener("submit", renderUser);
+  function fileAction(rel, rename) {
+    af_action.value = rename ? "rename" : "delete";
+    af_rel.value = rel;
+    af_newname.value = rename ? rel : "";
+    af_newname.hidden = !rename;
+    af_newname.required = rename;
+    document.getElementById("action-message").textContent = rename ? "Nouveau nom pour " + rel : "Supprimer " + rel + " ?";
+    dialog.showModal();
+    if (rename) { af_newname.focus(); af_newname.select(); }
+    else cancel.focus();
+  }
+  window.renameItem = rel => fileAction(rel, true);
+  window.deleteItem = rel => fileAction(rel, false);
 </script>
 </div>
 </body></html>

@@ -1,3 +1,4 @@
+const tecDialogs = require('./tec-dialog-browser.cjs');
 const editor = require('./editor-browser.cjs');
 // Multi-document editing and CSS projects, including the school's insecure HTTP mode.
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -16,7 +17,7 @@ const fs = require('node:fs/promises');
       const errors = [], alerts = [];
       let acceptDiscard = true, promptValue = 'style.css';
       page.on('pageerror', error => errors.push(error.message));
-      page.on('dialog', dialog => {
+      await tecDialogs(page, dialog => {
         if (dialog.type() === 'alert') alerts.push(dialog.message());
         return dialog.type() === 'prompt' ? dialog.accept(promptValue)
           : dialog.type() === 'confirm' && !acceptDiscard ? dialog.dismiss() : dialog.accept();
@@ -102,9 +103,9 @@ const fs = require('node:fs/promises');
       assert.equal(await tabs.count(), 3); assert(await add.isHidden());
       await code.fill('third unsaved');
       acceptDiscard = false;
-      await page.locator('.document-close').last().click(); assert.equal(await tabs.count(), 3);
+      await page.locator('.document-close').last().click(); await tecDialogs.settled(page); assert.equal(await tabs.count(), 3);
       acceptDiscard = true;
-      await page.locator('.document-close').last().click(); assert.equal(await tabs.count(), 2); assert(await add.isVisible());
+      await page.locator('.document-close').last().click(); await tecDialogs.settled(page); assert.equal(await tabs.count(), 2); assert(await add.isVisible());
       await page.locator('#' + firstId).click();
       // Changes made while an asynchronous write is pending remain unsaved.
       await page.evaluate(() => { fileTest.hold = true; });
@@ -155,7 +156,7 @@ const fs = require('node:fs/promises');
       const fp = await fallback.newPage();
       const fallbackErrors = [];
       fp.on('pageerror', error => fallbackErrors.push(error.message));
-      fp.on('dialog', dialog => dialog.type() === 'prompt' ? dialog.accept('style.css') : dialog.accept());
+      await tecDialogs(fp, dialog => dialog.type() === 'prompt' ? dialog.accept('style.css') : dialog.accept());
       await fp.route('**/*', route => new URL(route.request().url()).hostname === 'atelier.test' ? route.continue() : route.fulfill({status: 200, body: '{}'}));
       await fp.goto(shared, {waitUntil: 'load'});
       assert((await editor(fp).inputValue()).includes('edited during save'));

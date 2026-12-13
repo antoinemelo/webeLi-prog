@@ -150,6 +150,7 @@
 
   function finish(current, interrupted = false) {
     if (active !== current) return;
+    current.input?.abort();
     clearTimeout(current.timer);
     clearInterval(current.heartbeat);
     closeRelay(current.relay);
@@ -261,7 +262,11 @@
       let value;
       if (kind === 'file_read') value = window.pythonFiles.read(payload.name);
       else if (kind === 'file_write') window.pythonFiles.update(payload.name, payload.content);
-      else if (kind === 'input') value = window.prompt(payload.message, '');
+      else if (kind === 'input') {
+        current.input = new AbortController();
+        value = await TecDialog.prompt(payload.message, '', current.input.signal);
+        current.input = null;
+      }
       else if (kind === 'turtle') {
         await loadTurtle();
         if (active !== current) return;

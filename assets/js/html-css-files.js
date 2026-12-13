@@ -125,13 +125,13 @@
       : link + '\n' + editor.value;
     editor.dispatchEvent(new Event('input', {bubbles: true}));
   }
-  function newFile() {
+  async function newFile() {
     if (window.workshopDocuments?.busy()) return;
     const missing = linkedNames(document.getElementById('code').value).find(name => valid(name) && !files.has(name));
-    let name = prompt(msg('cssNamePrompt'), missing || 'style.css');
+    let name = await TecDialog.prompt(msg('cssNamePrompt'), missing || 'style.css');
     if (name === null) return;
     name = name.trim();
-    if (!valid(name)) { alert(msg('cssInvalidName')); return; }
+    if (!valid(name)) { await TecDialog.alert(msg('cssInvalidName')); return; }
     if (!files.has(name)) addFile(name, name === 'style_ini.css'
       ? 'header, footer { background:#BEBEBE; color:white; padding:0.5rem; }\nmain { padding:1rem; }\nh1 { color:red; }' : '');
     open(name); attach(name); changed();
@@ -146,8 +146,8 @@
       for (const {file, handle} of picked) {
         const matches = linkedNames(document.getElementById('code').value).filter(name => name === file.name || name.endsWith('/' + file.name));
         const name = matches.length === 1 ? matches[0] : file.name;
-        if (!valid(name)) { alert(msg('cssInvalidName')); continue; }
-        if (files.has(name) && !confirm(`${msg('pyReplaceFile')} ${name} ?`)) continue;
+        if (!valid(name)) { await TecDialog.alert(msg('cssInvalidName')); continue; }
+        if (files.has(name) && !await TecDialog.confirm(`${msg('pyReplaceFile')} ${name} ?`)) continue;
         const value = await file.text();
         open(name).value = value;
         handles[name] = handle;
@@ -171,10 +171,10 @@
     const file = files.get(activeName);
     if (file) workshopDownload(file.name, file.editor.value, 'text/css;charset=utf-8');
   });
-  document.getElementById('deleteCssFile').addEventListener('click', () => {
+  document.getElementById('deleteCssFile').addEventListener('click', async () => {
     if (workshopDocuments.busy()) return;
     const file = files.get(activeName);
-    if (!file || !confirm(`${msg('pyDeleteConfirm')} ${file.name} ?`)) return;
+    if (!file || !await TecDialog.confirm(`${msg('pyDeleteConfirm')} ${file.name} ?`)) return;
     files.delete(file.name); delete window.openCssFiles[file.name]; delete handles[file.name];
     file.editor.disposeEditor?.();
     file.tab.remove(); file.pane.remove(); render(); changed();
@@ -219,10 +219,10 @@
     }
     persist();
   }
-  function merge(state) {
+  async function merge(state) {
     for (const data of validate(state).files) {
       const existing = files.get(data.name);
-      if (existing && existing.editor.value !== data.value && !confirm(`${msg('pyReplaceFile')} ${data.name} ?`)) continue;
+      if (existing && existing.editor.value !== data.value && !await TecDialog.confirm(`${msg('pyReplaceFile')} ${data.name} ?`)) continue;
       const editor = open(data.name);
       editor.value = data.value;
       delete handles[data.name];

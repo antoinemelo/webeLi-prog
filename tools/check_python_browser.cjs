@@ -1,3 +1,4 @@
+const tecDialogs = require('./tec-dialog-browser.cjs');
 const editor = require('./editor-browser.cjs');
 // Optional end-to-end regression suite. Start ServeurHTTP_Web.py first.
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -40,7 +41,7 @@ const assert = require('node:assert/strict');
     });
     let promptAnswer = 'essai.txt';
     const dialogs = [];
-    page.on('dialog', dialog => {
+    await tecDialogs(page, dialog => {
       dialogs.push(dialog.message());
       if (dialog.message() === 'Attente réseau') {
         // Exceed one server long-poll to exercise a pupil thinking before typing.
@@ -92,11 +93,11 @@ const assert = require('node:assert/strict');
     assert(await page.locator('#addTextFileTab').isHidden(), 'Plus stays hidden until a first file is opened.');
     promptAnswer = null;
     await page.locator('#projectMenu').click();
-    await page.locator('#newTextFile').click();
+    await page.locator('#newTextFile').click(); await tecDialogs.settled(page);
     assert(await page.locator('#addTextFileTab').isHidden(), 'Cancelling New keeps plus hidden.');
     promptAnswer = 'essai.txt';
     await page.locator('#projectMenu').click();
-    await page.locator('#newTextFile').click();
+    await page.locator('#newTextFile').click(); await tecDialogs.settled(page);
     assert(await page.locator('#addTextFileTab').isVisible(), 'Creating the first file reveals plus.');
     const text = page.locator('textarea[aria-label="essai.txt"]');
     await text.click();
@@ -280,10 +281,10 @@ const assert = require('node:assert/strict');
     const addFile = page.locator('#addTextFileTab');
     const closeFile = name => page.getByRole('button', {name: `Fermer l’onglet ${name}`, exact: true}).click();
     promptAnswer = 'notes.txt';
-    await addFile.click();
+    await addFile.click(); await tecDialogs.settled(page);
     await page.getByRole('textbox', {name: 'notes.txt', exact: true}).fill('Été conservé');
     promptAnswer = 'autre.txt';
-    await addFile.click();
+    await addFile.click(); await tecDialogs.settled(page);
     await page.getByRole('textbox', {name: 'autre.txt', exact: true}).fill('Autre contenu');
     await closeFile('notes.txt');
     assert.equal(await page.getByRole('tab', {name: 'autre.txt', exact: true}).getAttribute('aria-selected'), 'true',
@@ -319,26 +320,26 @@ const assert = require('node:assert/strict');
     await page.locator('#closedTextFileList').getByRole('button', {name: 'notes.txt', exact: true}).click();
     assert.equal(await page.getByRole('textbox', {name: 'notes.txt', exact: true}).inputValue(), 'Été conservé + Python');
     promptAnswer = 'notes.txt';
-    await addFile.click();
+    await addFile.click(); await tecDialogs.settled(page);
     assert.equal(await page.getByRole('tab', {name: 'notes.txt', exact: true}).count(), 1, 'Plus never duplicates an existing file.');
     promptAnswer = 'autre.txt';
-    await addFile.click();
+    await addFile.click(); await tecDialogs.settled(page);
     assert.equal(await page.getByRole('textbox', {name: 'autre.txt', exact: true}).inputValue(), 'Autre contenu');
     await closeFile('autre.txt');
     assert.equal(await page.getByRole('tab', {name: 'notes.txt', exact: true}).getAttribute('aria-selected'), 'true');
     await page.locator('#projectMenu').click();
-    await page.locator('#deleteTextFile').click();
+    await page.locator('#deleteTextFile').click(); await tecDialogs.settled(page);
     assert((await run('open("notes.txt")')).includes('FileNotFoundError'), 'Deleting remains distinct from closing.');
     assert.equal(await page.locator('#closedTextFileList').getByRole('button', {name: 'notes.txt', exact: true}).count(), 0);
 
     promptAnswer = 'donnees.txt';
     assert(await addFile.isHidden(), 'Deleting the last open file hides plus.');
     await page.locator('#projectMenu').click();
-    await page.locator('#newTextFile').click();
+    await page.locator('#newTextFile').click(); await tecDialogs.settled(page);
     assert(await addFile.isVisible(), 'New reveals plus again.');
     await page.getByRole('textbox', {name: 'donnees.txt', exact: true}).fill('Première ligne\nDeuxième ligne\n');
     promptAnswer = 'resultats.txt';
-    await addFile.click();
+    await addFile.click(); await tecDialogs.settled(page);
     await page.getByRole('textbox', {name: 'resultats.txt', exact: true}).fill('Résultats du programme');
     await page.screenshot({path: '/tmp/tec-python-tabs-desktop.png', fullPage: true});
     await page.setViewportSize({width: 390, height: 844});
@@ -348,7 +349,7 @@ const assert = require('node:assert/strict');
     assert(await addFile.isVisible());
     await closeFile('resultats.txt');
     promptAnswer = null;
-    await addFile.click();
+    await addFile.click(); await tecDialogs.settled(page);
     assert.equal(await page.locator('#fileTabs [role="tab"]').count(), 1, 'Cancelling plus does not create a file.');
     assert.deepEqual(errors, []);
     console.log('OK: plus, tab closing/reopening, retained contents and ZIP, reload, deletion and mobile controls.');

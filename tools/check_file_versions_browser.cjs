@@ -1,3 +1,4 @@
+const tecDialogs = require('./tec-dialog-browser.cjs');
 // Run against ServeurHTTP_Web.py with a temporary browser profile.
 const assert = require('node:assert/strict');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -11,8 +12,7 @@ const base = process.env.WORKSHOP_BASE_URL || 'http://127.0.0.1:8000/';
       const errors = [], questions = [];
       let accept = false;
       page.on('pageerror', e => errors.push(e.message));
-      page.on('dialog', async dialog => {
-        if (dialog.type() === 'beforeunload') return dialog.accept();
+      await tecDialogs(page, async dialog => {
         questions.push(dialog.message());
         if (accept) await dialog.accept(); else await dialog.dismiss();
       });
@@ -27,11 +27,19 @@ const base = process.env.WORKSHOP_BASE_URL || 'http://127.0.0.1:8000/';
         const file = new File([text], 'Élève.' + ext, {lastModified:modified});
         const data = new DataTransfer();
         data.items.add(file);
-        document.getElementById('code').dispatchEvent(new DragEvent('drop', {dataTransfer:data, bubbles:true, cancelable:true}));
+        const drop = () => document.getElementById('code').dispatchEvent(
+          new DragEvent('drop', {dataTransfer:data, bubbles:true, cancelable:true}));
+        if (!window.pythonScripts && !window.workshopDocuments) {
+          // The single-document JavaScript workshop exposes its asynchronous import directly.
+          const open = EditorFS.open;
+          let imported;
+          EditorFS.open = (...args) => (imported = open(...args));
+          try { drop(); await imported; } finally { EditorFS.open = open; }
+          return;
+        }
+        drop();
         // File reads and confirmation handling finish after the DOM drop handler.
-        if (window.pythonScripts || window.workshopDocuments) {
-          while ((window.pythonScripts || window.workshopDocuments).busy()) await new Promise(r => setTimeout(r, 10));
-        } else await new Promise(r => setTimeout(r, 80));
+        while ((window.pythonScripts || window.workshopDocuments).busy()) await new Promise(r => setTimeout(r, 10));
       }, {text, modified, ext});
       await page.goto(new URL('labs/' + lab + '/', base).href);
       await ready();

@@ -213,9 +213,9 @@
     }
     placement(host,n);
     if(n.kind!=='group'){
-      const remove=button('Supprimer '+({language:'la langue',theme:'l’atelier',chapter:'le chapitre',sub:'le sous-chapitre',term:'le terme',error:'l’erreur'})[n.kind],()=>{
+      const remove=button('Supprimer '+({language:'la langue',theme:'l’atelier',chapter:'le chapitre',sub:'le sous-chapitre',term:'le terme',error:'l’erreur'})[n.kind],async()=>{
         const scope=n.kind==='theme'?' et son contenu dans toutes les langues':n.children.length?' et tout son contenu':'';
-        if(!confirm('Retirer « '+n.title+' »'+scope+' du brouillon ?'))return;
+        if(!await TecDialog.confirm('Retirer « '+n.title+' »'+scope+' du brouillon ?'))return;
         model.remove(n,tree);mark();rebuild(n.parent?.key);
       },'trash');remove.className='ref-delete';host.append(remove);
     }
@@ -230,7 +230,7 @@
     $('summary').textContent=result.summary.join('\n');$('summary').hidden=false;
     status(source+(result.draft?' · modifications à enregistrer.':' · base active identique.'));
   }
-  const replaceDraft=()=>!dirty || confirm('Remplacer les modifications du brouillon en cours ?');
+  const replaceDraft=async()=>!dirty || await TecDialog.confirm('Remplacer les modifications du brouillon en cours ?');
   $('preview').onclick=action(async()=>{
     const result=await preview(model.data());
     setDirty(Boolean(result.draft));
@@ -255,7 +255,7 @@
   $('import').onclick=()=>{if(model)$('file').click();};
   $('file').onchange=action(async()=>{
     const file=$('file').files[0];$('file').value='';
-    if(!file || !replaceDraft())return;
+    if(!file || !await replaceDraft())return;
     if(file.size>2*1024*1024)throw new Error('La taille maximale est de 2 Mio.');
     let data;
     if(lex && !file.name.toLowerCase().endsWith('.json')){
@@ -279,7 +279,7 @@
     status(remote>installedVersion?'Version '+remote+' disponible sur webe.li.':'Votre base est à jour.');
   });
   $('download').onclick=action(async()=>{
-    if(!replaceDraft())return;
+    if(!await replaceDraft())return;
     const data=await post(lex?'lex_remote':'diagnostics_remote');
     if(data.version<=installedVersion)throw new Error('Aucune version plus récente disponible.');
     await stage(data,'Version '+data.version+' téléchargée');$('transfer').open=false;
@@ -302,7 +302,7 @@
     await stage(data,'Fiches et exemples manquants ajoutés au brouillon');$('transfer').open=false;
   });
   $('restore').onclick=action(async()=>{
-    if(!replaceDraft())return;
+    if(!await replaceDraft())return;
     await stage(await request('./?'+kind+'=previous'),'Version précédente chargée');$('transfer').open=false;
   });
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});

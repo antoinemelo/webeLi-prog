@@ -1,3 +1,4 @@
+const tecDialogs = require('./tec-dialog-browser.cjs');
 const editor = require('./editor-browser.cjs');
 // Run against ServeurHTTP_Complet.py; all profiles and file handles are test-only.
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -18,7 +19,7 @@ const assert = require('node:assert/strict');
     const alerts = [];
     let acceptDiscard = true;
     page.on('pageerror', error => errors.push(error.message));
-    page.on('dialog', dialog => {
+    await tecDialogs(page, dialog => {
       if (dialog.type() === 'alert') alerts.push(dialog.message());
       return dialog.type() === 'confirm' && !acceptDiscard ? dialog.dismiss() : dialog.accept();
     });
@@ -107,7 +108,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#output').innerText(), 'premier\n', 'Selecting a script keeps the shared result.');
     assert.equal(await run(secondCode), 'donnée partagée\n');
     await page.locator('#share').click();
-    await page.locator('#copyLink').click();
+    await page.locator('#copyLink').click(); await tecDialogs.settled(page);
     const shared = new URL(await page.evaluate(() => window.scriptFileTest.shared));
     assert.equal(Buffer.from(shared.searchParams.get('c'), 'base64url').toString('utf8'), secondCode);
     console.log('OK: scoped undo and sharing; sequential execution with common files and results.');
@@ -137,7 +138,7 @@ const assert = require('node:assert/strict');
     await add.dispatchEvent('click');
     assert.equal(await tabs.count(), 3, 'The limit also holds if an event bypasses the hidden button.');
     await code.fill('# Chloé / Troisieme\nprint("troisième")');
-    await page.locator('#reset').click();
+    await page.locator('#reset').click(); await tecDialogs.settled(page);
     assert((await code.inputValue()).includes('Hello world'));
     await first.click();
     assert.equal(await code.inputValue(), firstCode, 'Reset leaves other scripts intact.');
@@ -145,11 +146,11 @@ const assert = require('node:assert/strict');
     await code.fill('print("à conserver")');
     const closeThird = third.locator('..').locator('.python-script-close');
     acceptDiscard = false;
-    await closeThird.click();
+    await closeThird.click(); await tecDialogs.settled(page);
     assert.equal(await tabs.count(), 3);
     assert.equal(await code.inputValue(), 'print("à conserver")');
     acceptDiscard = true;
-    await closeThird.click();
+    await closeThird.click(); await tecDialogs.settled(page);
     assert.equal(await tabs.count(), 2);
     assert(await add.isVisible());
     console.log('OK: selection locked during execution, three-script limit, scoped reset and safe closing.');
@@ -215,7 +216,7 @@ const assert = require('node:assert/strict');
 
     const fallback = await browser.newPage({locale: 'fr-CH'});
     let fallbackLink = null;
-    fallback.on('dialog', dialog => {
+    await tecDialogs(fallback, dialog => {
       if (dialog.type() === 'prompt') fallbackLink = dialog.defaultValue();
       return dialog.accept();
     });
@@ -239,7 +240,7 @@ const assert = require('node:assert/strict');
     await fallback.locator('#scriptBadges [role="tab"]').first().click();
     assert.equal(await editor(fallback).inputValue(), '# Élève / Réseau\nprint(42)');
     await fallback.locator('#share').click();
-    await fallback.locator('#copyLink').click();
+    await fallback.locator('#copyLink').click(); await tecDialogs.settled(fallback);
     assert.equal(Buffer.from(new URL(fallbackLink).searchParams.get('c'), 'base64url').toString('utf8'), '# Élève / Réseau\nprint(42)');
     await fallback.close();
     assert.deepEqual(errors, []);

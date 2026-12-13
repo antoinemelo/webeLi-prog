@@ -23,7 +23,7 @@
 	// --- Petit utilitaire de partage/copie (UX propre) ---
 	async function copyOrShareURL(url, title='LAB Markdown'){
 	  if (url.length > 1800) {
-		const cont = confirm(
+		const cont = await TecDialog.confirm(
 		  "/!\\ Votre script est assez long; le lien sera volumineux et pourrait ne pas fonctionner dans tous les navigateurs.\n\n" +
 		  "Voulez-vous quand même créer le lien ?"
 		);
@@ -37,7 +37,7 @@
 		await navigator.clipboard.writeText(url);
 		(window.toast || alert)('Lien copié dans le presse-papiers');
 	  } catch(_) {
-		window.prompt('Copiez le lien :', url);
+		await TecDialog.prompt('Copiez le lien :', url);
 	  }
 	}
 
@@ -384,7 +384,7 @@ return `#### Prénom / Thème-ObjetTPxx
 }
 
       function restore() {
-        createWorkshopDocuments({prefix: 'md_editor', title: 'Markdown', extension: 'md', projectName: 'markdown',
+        return createWorkshopDocuments({prefix: 'md_editor', title: 'Markdown', extension: 'md', projectName: 'markdown',
           template: initialTemplate(), linked: readCodeFromURL(), filename: () => computeFilename('md'),
           saveAsId: 'saveAs', mime: 'text/markdown;charset=utf-8', accept: '.md,.markdown,.txt',
           types: [{description: 'Markdown', accept: {'text/markdown': ['.md', '.markdown'], 'text/plain': ['.txt']}}],
@@ -485,8 +485,8 @@ return `#### Prénom / Thème-ObjetTPxx
 	});
 
       // Init + watch
-		window.addEventListener('load', ()=>{
-		  restore();                 // existant
+		window.addEventListener('load', async ()=>{
+		  await restore();
 		  if (isViewOnlyFromURL()) { // active le mode "aperçu seul"
 			document.body.classList.add('view-only');
 			// S'assure que la preview a bien le contenu à jour :

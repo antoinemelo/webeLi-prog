@@ -43,7 +43,7 @@
       'Load the selected file in this tab? Cancel keeps the workshop version.');
     const warning = dirty ? '\n' + tr('Charger remplacera vos modifications non enregistrées.',
       'Beim Laden werden ungespeicherte Änderungen ersetzt.', 'Loading will replace your unsaved edits.') : '';
-    return confirm(next.name + '\n' + info + '\n' + tr('Fichier', 'Datei', 'File') + ' · ' + format(next.modified) +
+    return await TecDialog.confirm(next.name + '\n' + info + '\n' + tr('Fichier', 'Datei', 'File') + ' · ' + format(next.modified) +
       '\n' + tr('Atelier', 'Atelier', 'Workshop') + ' · ' + format(local) + '\n\n' + prompt + warning) ? 'reload' : 'keep';
   }
   async function mayWrite(handle, doc) {
@@ -54,7 +54,7 @@
     const question = tr('Ce fichier a changé sur le disque. Le remplacer par la version de l’atelier ?',
       'Die Datei auf dem Datenträger wurde geändert. Durch die Version im Atelier ersetzen?',
       'This file changed on disk. Replace it with the workshop version?');
-    if (!confirm(file.name + '\n' + question + '\n' + format(file.lastModified))) return false;
+    if (!await TecDialog.confirm(file.name + '\n' + question + '\n' + format(file.lastModified))) return false;
     if (handle.inspect && (await handle.getFile()).lastModified !== file.lastModified) {
       throw new Error(tr('Le fichier a encore changé. Réessayez.', 'Die Datei wurde erneut geändert.', 'The file changed again. Try again.'));
     }

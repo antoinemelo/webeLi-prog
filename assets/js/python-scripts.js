@@ -157,10 +157,10 @@
     show();
   }
 
-  function closeScript(script) {
+  async function closeScript(script) {
     if (busyNow() || scripts.length <= 1) return;
     capture();
-    if (dirty(script) && !window.confirm(`${message('pyCloseUnsavedScript')} ${label(script)} ?`)) return;
+    if (dirty(script) && !await TecDialog.confirm(`${message('pyCloseUnsavedScript')} ${label(script)} ?`)) return;
     const index = scripts.indexOf(script);
     scripts.splice(index, 1);
     if (active === script) {
@@ -170,7 +170,7 @@
     nodes.get(active.id).button.focus();
   }
 
-  function restore(defaultCode, linked) {
+  async function restore(defaultCode, linked) {
     template = defaultCode;
     try {
       const stored = JSON.parse(localStorage.getItem(storageKey) || 'null');
@@ -210,7 +210,7 @@
         Object.assign(active, {code: linked, savedCode: linked, start: linked.length, end: linked.length});
       }
       else if (scripts.length < 3) { active = create(linked); scripts.push(active); }
-      else if (window.confirm(message('pyReplaceSharedScript'))) {
+      else if (await TecDialog.confirm(message('pyReplaceSharedScript'))) {
         Object.assign(active, {code: linked, savedCode: linked, name: null, handle: null, source:null, editedAt:null,
           start: linked.length, end: linked.length, scrollTop: 0, scrollLeft: 0, history: null});
       }
@@ -243,8 +243,8 @@
       }
     } else if (fromDesktop && (active.name || dirty(active) || active.code !== template)) {
       addScript = scripts.length < 3;
-      if (!addScript && !window.confirm(message('docReplace'))) return;
-    } else if (dirty(active) && !window.confirm(message('docReplace'))) return;
+      if (!addScript && !await TecDialog.confirm(message('docReplace'))) return;
+    } else if (dirty(active) && !await TecDialog.confirm(message('docReplace'))) return;
     let name = file.name, text;
     if (/\.zip$/i.test(name)) {
       const zip = await JSZip.loadAsync(await file.arrayBuffer());
@@ -263,7 +263,7 @@
     try {
       const handle = await window.tecDesktopFiles.document(id);
       await openFile(await handle.getFile(), handle, true);
-    } catch (error) { window.alert(error.message); }
+    } catch (error) { await TecDialog.alert(error.message); }
     finally { fileOperation = false; render(); }
   }
 

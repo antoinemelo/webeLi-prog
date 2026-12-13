@@ -23,7 +23,7 @@
     input.addEventListener('cancel', () => resolve([]), {once: true});
     input.click();
   });
-  window.createWorkshopDocuments = options => {
+  window.createWorkshopDocuments = async options => {
     const editor = document.getElementById('code');
     const badges = document.getElementById('documentBadges');
     const add = document.getElementById('addDocument');
@@ -74,10 +74,10 @@
           });
           const close = document.createElement('button');
           close.type = 'button'; close.className = 'document-close'; close.textContent = '×';
-          close.addEventListener('click', () => {
+          close.addEventListener('click', async () => {
             if (locked || documents.length < 2) return;
             capture();
-            if (dirty(doc) && !confirm(`${msg('docCloseUnsaved')} ${label(doc)} ?`)) return;
+            if (dirty(doc) && !await TecDialog.confirm(`${msg('docCloseUnsaved')} ${label(doc)} ?`)) return;
             const index = documents.indexOf(doc);
             documents.splice(index, 1);
             if (active === doc) { active = documents[Math.min(index, documents.length - 1)]; show(); }
@@ -162,7 +162,7 @@
       if (!begin()) return;
       try { return await callback(); }
       catch (error) {
-        if (error?.name !== 'AbortError') { console.error(error); alert(msg('docFileError')); }
+        if (error?.name !== 'AbortError') { console.error(error); await TecDialog.alert(msg('docFileError')); }
       } finally { end(); }
     }
     async function saveFile(saveAs = false) {
@@ -208,7 +208,7 @@
           editor.focus();
           return;
         }
-      } else if (dirty(active) && !confirm(msg('docReplace'))) return;
+      } else if (dirty(active) && !await TecDialog.confirm(msg('docReplace'))) return;
       const accept = (...args) => {
         loaded(...args);
         active.source = versions.source(file, handle);
@@ -243,8 +243,8 @@
         event.preventDefault(); saveFile(event.shiftKey);
       }
     });
-    document.getElementById('reset').addEventListener('click', () => {
-      if (!locked && confirm(msg('docReset'))) loaded(options.template);
+    document.getElementById('reset').addEventListener('click', async () => {
+      if (!locked && await TecDialog.confirm(msg('docReset'))) loaded(options.template);
     });
     add.addEventListener('click', () => {
       if (locked || documents.length >= 3) return;
@@ -312,7 +312,7 @@
       else if (documents.length === 1 && !active.name && active.code === options.template) {
         documents[0] = active = fresh(linked);
       } else if (documents.length < 3) { active = fresh(linked); documents.push(active); }
-      else if (confirm(msg('docReplaceShared'))) {
+      else if (await TecDialog.confirm(msg('docReplaceShared'))) {
         const index = documents.indexOf(active);
         documents[index] = active = fresh(linked);
       }

@@ -755,12 +755,12 @@ function highlightHTMLLike(raw){
       window.addEventListener('beforeunload', persist);
 
 		// --- Partage ---
-		function handleShare(type) {
+		async function handleShare(type) {
 		  const ta = document.getElementById('code');
 		  const url = makeShareURL(ta.value);
 
 		  if (url.length > 1800) {
-			const cont = confirm(
+			const cont = await TecDialog.confirm(
 			  "/!\\ Votre code est assez long; le lien sera volumineux et pourrait ne pas fonctionner dans tous les navigateurs.\n\n" +
 			  "Voulez-vous quand même créer le lien ?"
 			);
@@ -769,13 +769,13 @@ function highlightHTMLLike(raw){
 
 		  if (type === "link") {
 			navigator.clipboard.writeText(url).then(() => {
-			  alert("Lien copié dans le presse-papiers !");
+			  return TecDialog.alert("Lien copié dans le presse-papiers !");
 			});
 		  } else if (type === "iframe") {
 			// en HTML on ajoute &light=1 pour iframe
 			const iframeCode = `<iframe src="${url}&light=1" width="100%" height="600" style="border:0;"></iframe>`;
 			navigator.clipboard.writeText(iframeCode).then(() => {
-			  alert("Code iframe copié dans le presse-papiers !");
+			  return TecDialog.alert("Code iframe copié dans le presse-papiers !");
 			});
 		  }
 		}
@@ -787,7 +787,7 @@ function highlightHTMLLike(raw){
 		  const url = makeShareURL(ta.value);
 
 		  if (url.length > 1800) {
-			const cont = confirm(
+			const cont = await TecDialog.confirm(
 			  "/!\\ Votre code est assez long; le lien sera volumineux et pourrait ne pas fonctionner dans tous les navigateurs.\n\n" +
 			  "Voulez-vous quand même créer le lien ?"
 			);
@@ -837,8 +837,8 @@ function highlightHTMLLike(raw){
 		
       document.getElementById('download').addEventListener('click', downloadFile);
       
-		document.getElementById('reset').addEventListener('click', ()=>{
-		  if (!confirm('Réinitialiser l’éditeur ?')) return;
+		document.getElementById('reset').addEventListener('click', async ()=>{
+		  if (!await TecDialog.confirm('Réinitialiser l’éditeur ?')) return;
 		  try{
 			localStorage.removeItem(LS_CODE);
 			localStorage.removeItem(LS_CARET);
@@ -1201,7 +1201,7 @@ function highlightHTMLLike(raw){
       const zip = await JSZip.loadAsync(await file.arrayBuffer());
       const names = Object.keys(zip.files).filter(key => !zip.files[key].dir && /\.html?$/i.test(key));
       if (!names.length) throw new Error('Aucun fichier HTML dans ce ZIP.');
-      name = names.length === 1 ? names[0] : prompt('Fichier HTML à ouvrir :', names[0]);
+      name = names.length === 1 ? names[0] : await TecDialog.prompt('Fichier HTML à ouvrir :', names[0]);
       if (name === null) return;
       if (!names.includes(name)) throw new Error('Fichier HTML introuvable.');
       text = await zip.files[name].async('string');
@@ -1274,7 +1274,7 @@ function highlightHTMLLike(raw){
         multiple: false
       });
       await importLocal(await handle.getFile(), handle);
-    } catch (error) { if (error.name !== 'AbortError') alert(error.message); }
+    } catch (error) { if (error.name !== 'AbortError') await TecDialog.alert(error.message); }
   }
 
   async function saveToExistingHandle(){
@@ -1319,7 +1319,7 @@ function highlightHTMLLike(raw){
 		  return; // annulation utilisateur, pas d'alerte
 		}
 		console.error("Erreur saveAs:", e);
-		alert('Échec de "Enregistrer sous…".');
+		await TecDialog.alert('Échec de "Enregistrer sous…".');
 	  }
 	}
 
@@ -1329,7 +1329,7 @@ function pickFileFallback() {
     input.type = 'file';
     input.accept = '.html,.htm,.css,.txt,.zip';
     input.addEventListener('change', () => {
-      if (input.files[0]) importLocal(input.files[0]).catch(error => alert(error.message));
+      if (input.files[0]) importLocal(input.files[0]).catch(error => TecDialog.alert(error.message));
     }, {once:true});
     input.click();
   }
@@ -1349,7 +1349,7 @@ function pickFileFallback() {
 	btnSave?.addEventListener('click', async ()=>{
 	  const expected = computeFilename();   // nom basé sur la 1ère ligne
 	  if (!window.tecDesktopFiles && fileName && fileName !== expected){
-		alert(
+		await TecDialog.alert(
 		  "/!\\ Le nom défini par la 1ère ligne a changé.\n" +
 		  "Avant   : " + fileName + "\n" +
 		  "Nouveau : " + expected + "\n\n" +
@@ -1367,7 +1367,7 @@ function pickFileFallback() {
 		  }
 		}
 	  } catch(e) {
-		  if(String(e?.message) !== 'cancel'){ console.error(e); alert('Échec de "Enregistrer".'); }
+		  if(String(e?.message) !== 'cancel'){ console.error(e); await TecDialog.alert('Échec de "Enregistrer".'); }
 	  }
 	});
 
@@ -1376,7 +1376,7 @@ function pickFileFallback() {
 		  if(supportsFS) await saveAsWithFSAccess();
 		  else saveAsFallback();
 		}catch(e){
-		  if(String(e?.message) !== 'cancel'){ console.error(e); alert('Échec de "Enregistrer sous...".'); }
+		  if(String(e?.message) !== 'cancel'){ console.error(e); await TecDialog.alert('Échec de "Enregistrer sous...".'); }
 		}
 	  });
 

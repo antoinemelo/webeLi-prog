@@ -39,7 +39,7 @@ async function initDactyloDB() {
 }
 
 function reportFileError(error) {
-  if (error?.name !== "AbortError") alert("Progression Dactylo : " + (error?.message || error));
+  if (error?.name !== "AbortError") TecDialog.alert("Progression Dactylo : " + (error?.message || error));
 }
 
 // Typing and navigation do not require SQLite. Open it when a progress file is used.

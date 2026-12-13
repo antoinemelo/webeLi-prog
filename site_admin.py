@@ -449,7 +449,7 @@ def reference_panel(csrf, kind):
 <section class="ref-sheet" aria-label="Fiche sélectionnée"><div id="ref-detail"></div></section>
 </div></section>
 {sql}<script defer src="../assets/js/reference-model.js?v=1"></script>
-<script defer src="../assets/js/reference-editor.js?v=2"></script>'''
+<script defer src="../assets/js/reference-editor.js?v=tec-dialog-1"></script>'''
 
 
 def versions_panel(admin, csrf, candidate=None):

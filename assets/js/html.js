@@ -270,7 +270,7 @@
       function persist(){ window.workshopDocuments?.save(); }
 
       function restore() {
-        createWorkshopDocuments({
+        return createWorkshopDocuments({
           prefix: 'html_editor', title: 'HTML/CSS', extension: 'html', template: initialTemplate(),
           linked: readCodeFromURL(), filename: () => window.computeFilename(), saveAsId: 'saveAsLocal',
           mime: 'text/html;charset=utf-8', accept: '.html,.htm,.txt,.zip',
@@ -316,13 +316,13 @@
             const zip = await JSZip.loadAsync(await file.arrayBuffer());
             const names = Object.keys(zip.files).filter(name => !zip.files[name].dir && /\.html?$/i.test(name));
             if (!names.length) throw new Error('Aucun fichier HTML dans ce ZIP.');
-            const name = names.length === 1 ? names[0] : prompt('Fichier HTML à ouvrir :', names[0]);
+            const name = names.length === 1 ? names[0] : await TecDialog.prompt('Fichier HTML à ouvrir :', names[0]);
             if (name === null) return;
             if (!names.includes(name)) throw new Error('Fichier HTML introuvable.');
             const folder = name.slice(0, name.lastIndexOf('/') + 1);
             const cssNames = Object.keys(zip.files).filter(path => !zip.files[path].dir && path.startsWith(folder) && /\.css$/i.test(path));
             const files = await Promise.all(cssNames.map(async path => ({name: path.slice(folder.length), value: await zip.files[path].async('string'), closed: false})));
-            htmlCssFiles.merge({files});
+            await htmlCssFiles.merge({files});
             loaded(await zip.files[name].async('string'), name.split('/').pop(), null);
           }
         });
@@ -704,12 +704,12 @@
       window.addEventListener('beforeunload', persist);
 
 		// --- Partage ---
-		function handleShare(type) {
+		async function handleShare(type) {
 		  const ta = document.getElementById('code');
 		  const url = makeShareURL(htmlCssFiles.inline(ta.value));
 
 		  if (url.length > 1800) {
-			const cont = confirm(
+			const cont = await TecDialog.confirm(
 			  "/!\\ Votre code est assez long; le lien sera volumineux et pourrait ne pas fonctionner dans tous les navigateurs.\n\n" +
 			  "Voulez-vous quand même créer le lien ?"
 			);
@@ -718,7 +718,7 @@
 
       const value = type === 'link' ? url : `<iframe src="${url}&light=1" width="100%" height="600" style="border:0;"></iframe>`;
       Promise.resolve().then(() => navigator.clipboard.writeText(value))
-        .then(() => alert('Copié !')).catch(() => prompt('Copier :', value));
+        .then(() => TecDialog.alert('Copié !')).catch(() => TecDialog.prompt('Copier :', value));
     }
 
 		// Écouteur global sur le bouton principal
@@ -728,7 +728,7 @@
 		  const url = makeShareURL(htmlCssFiles.inline(ta.value));
 
 		  if (url.length > 1800) {
-			const cont = confirm(
+			const cont = await TecDialog.confirm(
 			  "/!\\ Votre code est assez long; le lien sera volumineux et pourrait ne pas fonctionner dans tous les navigateurs.\n\n" +
 			  "Voulez-vous quand même créer le lien ?"
 			);
